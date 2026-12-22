@@ -5,7 +5,10 @@ import {
   createConfiguredRouteProvider,
   createMapboxTrafficRouteProvider,
   createValhallaRouteProvider,
+  RouteNotFoundError,
+  RouteProviderError,
 } from '../src/route-provider.js';
+import recordedClosures from './fixtures/valhalla/official-closures-local382.json' with { type: 'json' };
 
 function valhallaRoute(
   distance: number,
@@ -313,6 +316,39 @@ describe('Valhalla route provider', () => {
       { distanceMeters: 8_000, durationSeconds: 600, label: 'fastest' },
       { distanceMeters: 9_000, durationSeconds: 600, label: 'alternative' },
     ]);
+  });
+
+  it('reads the recorded no-route answer to an osrm-format request as no road route', async () => {
+    // Valhalla 3.8.2 answered this legacy (`format: osrm`) request with OSRM's error body.
+    const { request: sent, response, status } = recordedClosures.boundaries.cutSet;
+    expect(sent.format).toBe('osrm');
+    expect(response).toEqual({ code: 'NoRoute', message: 'Impossible route between points' });
+    const request: RouteRequest = {
+      alternatives: 0,
+      destination: { latitude: 53.077596, longitude: -122.505086 },
+      origin: { latitude: 52.9796, longitude: -122.4937 },
+      preferences: {
+        avoidFerries: false,
+        avoidHighways: false,
+        avoidTolls: false,
+        avoidUnpaved: false,
+      },
+    };
+    const answering = (body: unknown) =>
+      createValhallaRouteProvider({
+        endpoint: 'https://valhalla.test/route',
+        fetchImplementation: () => Promise.resolve(new Response(JSON.stringify(body), { status })),
+      });
+
+    await expect(answering(response).getRoutes(request)).rejects.toBeInstanceOf(
+      RouteNotFoundError,
+    );
+    // A point that snaps to no road (Valhalla 171) is still not "no road route".
+    const other = await answering({ code: 'NoSegment', message: response.message })
+      .getRoutes(request)
+      .catch((error: unknown) => error);
+    expect(other).toBeInstanceOf(RouteProviderError);
+    expect(other).not.toBeInstanceOf(RouteNotFoundError);
   });
 });
 
