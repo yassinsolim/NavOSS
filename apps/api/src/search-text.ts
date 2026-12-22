@@ -96,7 +96,7 @@ export function normalizeSearchText(value: string): string {
     .replace(/[^\p{Letter}\p{Number}]+/gu, ' ')
     .trim()
     .split(/\s+/)
-    .map((token) => TOKEN_ALIASES[token] ?? token)
+    .map((token) => (Object.hasOwn(TOKEN_ALIASES, token) ? TOKEN_ALIASES[token] : token))
     .join(' ');
 }
 
