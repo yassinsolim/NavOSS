@@ -140,7 +140,7 @@ final class NavigationSpeechPlanner {
       return nil
     }
 
-    let instruction = Self.maneuverPrompt(trip.steps[maneuverIndex])
+    let instruction = Self.maneuverPrompt(trip, maneuverIndex)
     let maneuverPoint = Self.maneuverPoint(trip, maneuverIndex)
     // The same turn was just announced at this urgency (typically on the route a reroute
     // replaced): it counts as announced for this route too.
@@ -160,7 +160,7 @@ final class NavigationSpeechPlanner {
       trip.steps[maneuverIndex].distanceMeters <= (isHighway ? 400 : 150),
       !Self.containsThen(text)
     {
-      let following = Self.maneuverPrompt(trip.steps[followingIndex])
+      let following = Self.maneuverPrompt(trip, followingIndex)
       text = "\(Self.trimmingSentenceEnd(text)), then \(Self.lowercasingFirst(following))"
       let followingKey = "\(trip.id):\(followingIndex)"
       if (announcedLevels[followingKey] ?? .early) < .prepare {
@@ -269,6 +269,18 @@ final class NavigationSpeechPlanner {
         options: [.caseInsensitive, .regularExpression]
       )
     }
+  }
+
+  /// The prompt for step `index` of `trip`. The provider ends every leg at "your destination",
+  /// but an arrival with another one after it is a stop on the way, as on the CarPlay card.
+  private static func maneuverPrompt(_ trip: NavOSSCarPlayTrip, _ index: Int) -> String {
+    let prompt = maneuverPrompt(trip.steps[index])
+    let isArrival = { (step: NavOSSCarPlayRouteStep) in step.maneuverType.lowercased() == "arrive" }
+    guard isArrival(trip.steps[index]), trip.steps[(index + 1)...].contains(where: isArrival) else {
+      return prompt
+    }
+    return prompt.replacingOccurrences(
+      of: "\\byour destination\\b", with: "Your stop", options: [.caseInsensitive, .regularExpression])
   }
 
   /// What to say for the maneuver that begins `step`. The provider's spoken text is used as it

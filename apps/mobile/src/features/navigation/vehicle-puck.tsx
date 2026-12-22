@@ -2,6 +2,7 @@ import { Layer, LayerAnnotation } from '@maplibre/maplibre-react-native';
 import type { Coordinate } from '@navoss/contracts';
 import { memo } from 'react';
 
+import { mapLayerSlotId } from '@/features/map/map-layer-slots';
 import { NAVIGATION_CAMERA_TRANSITION } from '@/features/navigation/navigation-camera';
 
 export type VehicleStyle = 'arrow' | 'car';
@@ -27,6 +28,7 @@ export const VehiclePuck = memo(function VehiclePuck({
       lngLat={[coordinate.longitude, coordinate.latitude]}
     >
       <Layer
+        beforeId={mapLayerSlotId('vehicle')}
         id="navoss-vehicle-puck-symbol"
         layout={{
           'icon-allow-overlap': true,
