@@ -85,6 +85,20 @@ export function feedbackKey(reviewId) {
   return `feedback-${createHash('sha256').update(reviewId).digest('hex').slice(0, 20)}`;
 }
 
+/**
+ * What resolving or rejecting `key` changes: the server row still in review, if any, and the
+ * approved items left. The retention sweep deletes rows after 90 days, so an approved item can
+ * outlive its row and must still be removable.
+ */
+export function feedbackStatusChange(key, reviewedIds, items) {
+  const reviewId = reviewedIds.find((candidate) => feedbackKey(candidate) === key);
+  const remaining = items.filter((item) => item.key !== key);
+  if (reviewId === undefined && remaining.length === items.length) {
+    throw new Error(`No reviewed feedback exists for ${key}.`);
+  }
+  return { remaining, reviewId };
+}
+
 export function validateRawFeedback(item) {
   if (
     typeof item !== 'object' ||

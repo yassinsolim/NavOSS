@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline/promises';
 import {
   approvedFeedbackDocument,
   approvedFeedbackItem,
-  feedbackKey,
+  feedbackStatusChange,
   psqlScalar,
   validateApprovedFeedbackDocument,
   validateRawFeedback,
@@ -168,19 +168,21 @@ async function setStatus(key, status) {
     throw new Error('Status must be resolved or rejected.');
   }
   await withWorkflowLock(async () => {
-    const candidates = remotePsql(
+    const reviewedIds = remotePsql(
       "SELECT id FROM contribution_submissions WHERE status = 'reviewed' ORDER BY id;",
     )
       .split('\n')
       .filter(Boolean);
-    const reviewId = candidates.find((candidate) => feedbackKey(candidate) === key);
-    if (reviewId === undefined) throw new Error(`No reviewed feedback exists for ${key}.`);
     const previous = await approvedItems();
-    const remaining = previous.filter((item) => item.key !== key);
+    const { remaining, reviewId } = feedbackStatusChange(key, reviewedIds, previous);
     await atomicWrite(
       approvedPath,
       `${JSON.stringify(approvedFeedbackDocument(remaining), null, 2)}\n`,
     );
+    if (reviewId === undefined) {
+      console.log(`${key} is no longer in review on the server; removed it from the inbox.`);
+      return;
+    }
     try {
       updateStatus(reviewId, 'reviewed', status);
     } catch (error) {
