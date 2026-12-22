@@ -434,7 +434,9 @@ public final class NavOSSOfflineStore: NSObject, @unchecked Sendable {
   // MARK: - Download pipeline
 
   private func pumpQueue() {
-    guard activeRegion == nil, let regionId = downloadQueue.first,
+    // A region is still downloading: it keeps its background time.
+    guard activeRegion == nil else { return }
+    guard let regionId = downloadQueue.first,
       let manifest, let region = manifest.region(id: regionId)
     else {
       endBackgroundTaskIfIdle()
@@ -813,11 +815,14 @@ public final class NavOSSOfflineStore: NSObject, @unchecked Sendable {
         // Out of background time: pause cleanly so the partial file resumes later.
         guard let self else { return }
         self.queue.sync {
-          if let regionId = self.transfer?.regionId {
+          if self.transfer != nil {
             self.cancelTransfer()
             self.activeRegion = nil
-            if let next = navOSSOfflineTransition(self.activities[regionId] ?? .idle, .pause) {
-              self.activities[regionId] = next
+            // The regions waiting behind it too, or they stay "queued" and ignore a new request.
+            for regionId in self.downloadQueue {
+              if let next = navOSSOfflineTransition(self.activities[regionId] ?? .idle, .pause) {
+                self.activities[regionId] = next
+              }
             }
             self.downloadQueue.removeAll()
             self.publish()
