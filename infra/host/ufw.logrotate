@@ -1,0 +1,16 @@
+# Replaces Ubuntu's /etc/logrotate.d/ufw (weekly, rotate 4) under the same name: logrotate rejects
+# a log listed in two files. `ifempty` keeps rotating a quiet log, so old copies still age out.
+/var/log/ufw.log
+{
+        daily
+        rotate 6
+        maxage 7
+        missingok
+        ifempty
+        compress
+        delaycompress
+        sharedscripts
+        postrotate
+                /usr/lib/rsyslog/rsyslog-rotate
+        endscript
+}

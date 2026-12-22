@@ -1,0 +1,10 @@
+# Logins and reboots. Replaces Ubuntu's /etc/logrotate.d/wtmp (monthly, minsize 1M) under the same
+# name: logrotate rejects a log listed in two files. `ifempty` lets old copies age out.
+/var/log/wtmp {
+        daily
+        rotate 6
+        maxage 7
+        missingok
+        ifempty
+        create 0664 root utmp
+}

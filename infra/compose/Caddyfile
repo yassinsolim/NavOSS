@@ -27,6 +27,9 @@
 
   header {
     -Server
+    # Browsers honour this only over HTTPS, which Cloudflare terminates. No includeSubDomains or
+    # preload: this host does not speak for the rest of yassin.app.
+    Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options nosniff
     X-Frame-Options DENY
     Referrer-Policy no-referrer
