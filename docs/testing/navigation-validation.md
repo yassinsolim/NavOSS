@@ -207,6 +207,102 @@ first (it was dropped while the rule allowed any shorter answer). The recorded C
 the whole recorded route from its start, installs once (2 before): the first answer is longer
 than the rest of the route, and the second is the route just replaced.
 
+## CarPlay restore / departure follow-up proof
+
+`--carplay-followups` selects the actual-map follow-up suite instead of the phone and static
+CarPlay capture lists. It still runs the native suite, and builds/installs unless `--reuse-build`
+is set. Use a dedicated simulator, not a personal device. Reuse only an app built from the
+integrated source with `NAVOSS_CARPLAY_ENABLED=1`, `NAVOSS_CARPLAY_ENTITLEMENT_ENABLED=0`, and the
+API URL `http://127.0.0.1:3001`. The runner starts the local API; its normal routing backend and
+style sources must be available. Maestro is required here for the visible proposal buttons,
+unlike the static `--carplay-only` suite.
+
+```bash
+NAVOSS_SIMULATOR_NAME='NavOSS iPhone 15 Pro Max' \
+NAVOSS_ARTIFACTS_DIR=artifacts/navoss-hub44-followups \
+pnpm --filter @navoss/mobile validate:ios:navigation --carplay-followups --reuse-build
+```
+
+The exact selected IDs are checked in at
+`apps/mobile/test/fixtures/carplay-followups/scenarios.json`:
+
+| ID | Production preference | Proof |
+| --- | --- | --- |
+| `restore-2-automatic` | `adaptive` | Cold restore off route, then a replacement with guidance. |
+| `restore-3-ask-first-accept` | `ask-first` | Cold restore, paused proposal, tap **Use new route**, then replacement guidance. |
+| `restore-3-ask-first-decline` | `ask-first` | Cold restore, tap **Keep mine**, remain paused, then rejoin the same route. |
+| `restore-4-keep-route` | `keep-route` | Cold restore, production Keep my route request, then replacement guidance. |
+| `restore-7b-early-progress` | `adaptive` | Early checkpoint, 40 s killed, fix about 100 m west of the destination; the trip must not falsely end. |
+| `departure-automatic` | `adaptive` | Established trip, leave its route mid-trip, then replacement guidance. |
+| `departure-ask-first-accept` | `ask-first` | Mid-trip departure, paused proposal, accept, then replacement guidance. |
+| `departure-ask-first-decline` | `ask-first` | Mid-trip departure, decline, then guidance resumes on the same route when rejoined. |
+| `departure-keep-route` | `keep-route` | Mid-trip departure using Keep my route, then replacement guidance. |
+
+This explicitly covers the C3 Ask first and Keep my route configurations rather than assuming
+an Automatic run covers them. To rerun only those modes, use:
+
+```bash
+NAVOSS_CARPLAY_PROOF_SCENARIOS=restore-3-ask-first-accept,restore-3-ask-first-decline,restore-4-keep-route,departure-ask-first-accept,departure-ask-first-decline,departure-keep-route \
+NAVOSS_SIMULATOR_NAME='NavOSS iPhone 15 Pro Max' \
+NAVOSS_ARTIFACTS_DIR=artifacts/navoss-hub44-c3 \
+pnpm --filter @navoss/mobile validate:ios:navigation --carplay-followups --reuse-build
+```
+
+All fixes are synthetic points from the existing public Calgary `turnTrip` harness fixture;
+no personal position or device logs are needed. The seed phase calls the production service's
+`startNavigation`, waits for an actual 8–30% progress checkpoint, and clears simulator location
+before killing the process. Restore cases wait 22 s (past the 15 s live-fix window), or 40 s for
+7b, so a cached seed fix cannot resolve the locating screen. The observer phase does not start
+another trip: the production service restores its persisted trip. Both phases observe the real
+trip store and live guidance, and call the same map-input selection as the production scene.
+
+The launch contract, also recorded in console logs, is:
+
+- `NAVOSS_CARPLAY_VISUAL_SCENARIO=<selected ID>`;
+- `NAVOSS_CARPLAY_PROOF_MODE=adaptive|ask-first|keep-route` from that ID's fixture entry;
+- `NAVOSS_CARPLAY_PROOF_PHASE=seed|observe` (the runner supplies these via `SIMCTL_CHILD_…`).
+
+The runner captures a real guided seed, locating after restore, an accepted-position checkpoint,
+then the proposal/decision/rejoin or installed replacement. It waits for service state instead
+of taking screenshots after a fixed launch delay. An unexpected ended trip, retained paused
+map readout, missed state, or state changing during capture fails the run and retains its logs.
+`carplay-followup-configuration.json` records the selected IDs, modes and traces;
+`carplay-followup-captures.json` records the native state immediately before and after each
+screen capture. Per-launch logs contain `NAVOSS_CARPLAY_PROOF_STATE` and decision results.
+
+The selected mid-trip banner policy is **Off route after five seconds of confirmed off-route
+fix time**, or **Finding a new route** while a request is in flight; request spacing is unchanged.
+Guidance returns on a same-route rejoin or when a replacement is installed. A paused scene clears
+its maneuver, lane, road and route-estimate readouts; the production CarPlay session sends the
+documented negative `CPTravelEstimates` unavailable values instead of retaining the last ETA or
+pretending the trip has zero distance left. A prompt router may install a route before a
+five-second pause is needed; that is not a requirement to delay the response.
+
+These are proof scenarios/configuration, not a claim that the captures have already run. Review
+the captured transitions (and a simulator recording when checking for a transient stale flash).
+The map is the production view; the conspicuously labelled template/card chrome is still a
+harness mock. Keep actual CarPlay and physical controls checks open until run on those surfaces.
+End keeps the existing camera behaviour; this work does not change it.
+
+### Map-only marker pixels
+
+The analyzer uses the existing screenshot-pixel `map-frames.json` rectangle for MapLibre-blue
+and NavOSS-teal marker counts, as well as `mapSignature`. Marker ratios are normalized to the
+sampled map area, not the letterboxed screenshot. Simulator status-bar location badges outside
+that rectangle cannot fail the map puck gate. Other image metrics remain whole-image metrics,
+and captures without a map frame retain whole-image marker sampling. The existing pixel
+thresholds are unchanged. The focused macOS regression is:
+
+```bash
+pnpm --filter @navoss/mobile exec vitest run test/analyze-navigation-png.test.js
+```
+
+Its synthetic PNGs independently cover outside-only badge colours, real in-map marker colours,
+clipped map bounds, the map-normalized denominator and the unframed fallback. The paused card
+fixtures first draw a guided map with a road, speed limit and arrow, then pass stale nonempty
+live values through the actual shared production paused branch, so clearing those fields in a
+test-only reconstruction cannot hide a production regression.
+
 ## Artifact layout
 
 ```text

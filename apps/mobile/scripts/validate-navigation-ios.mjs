@@ -28,7 +28,8 @@ const stagedAppPath = join(stagedAppDirectory, 'NavOSS.app');
 const simulatorName = process.env.NAVOSS_SIMULATOR_NAME ?? 'NavOSS iPhone 15 Pro Max';
 const developerDirectory =
   process.env.DEVELOPER_DIR ?? '/Applications/Xcode.app/Contents/Developer';
-const carPlayOnly = process.argv.includes('--carplay-only');
+const carPlayFollowups = process.argv.includes('--carplay-followups');
+const carPlayOnly = process.argv.includes('--carplay-only') || carPlayFollowups;
 const phoneOnly = process.argv.includes('--phone-only');
 const reuseBuild = process.argv.includes('--reuse-build');
 // Also captures CarPlay on the installed offline style. Needs a region installed on the simulator
@@ -323,6 +324,7 @@ async function runMaestroFlow(flowPath, logPath, timeoutMs) {
 
 /** Each CarPlay capture's map rectangle in screenshot pixels, keyed by file name. */
 const carPlayMapFrames = {};
+const carPlayProofCaptures = [];
 
 async function waitForCarPlayScenarioReady(name, scenario, outputPath, timeoutMs = 120_000) {
   const token = `NAVOSS_CARPLAY_VISUAL_READY ${scenario}`;
@@ -351,7 +353,7 @@ async function waitForCarPlayScenarioReady(name, scenario, outputPath, timeoutMs
   );
 }
 
-async function captureCarPlayScenario(name, scenario, appearance, readyTimeoutMs = 120_000) {
+async function launchCarPlayScenario(name, scenario, appearance, extraEnvironment = {}) {
   // The harness prints a ready token once its scenario has rendered. Screenshotting after a fixed
   // delay instead captured the splash screen on hosted runners, which are slower to launch than a
   // developer Mac, and two such checkpoints came out byte-identical.
@@ -378,12 +380,18 @@ async function captureCarPlayScenario(name, scenario, appearance, readyTimeoutMs
         SIMCTL_CHILD_NAVOSS_CARPLAY_VISUAL_SCENARIO: scenario,
         // Recorded /v2/routes responses for the real-* scenarios; the simulator reads host paths.
         SIMCTL_CHILD_NAVOSS_ROUTE_FIXTURES_DIR: join(mobileDirectory, 'test/fixtures/routes-v2'),
+        ...extraEnvironment,
       },
       logPath: join(logsDirectory, 'carplay.log'),
       // The first launch on a newly created hosted-runner simulator can exceed 30 s.
       timeoutMs: 120_000,
     },
   );
+  return outputPath;
+}
+
+async function captureCarPlayScenario(name, scenario, appearance, readyTimeoutMs = 120_000) {
+  const outputPath = await launchCarPlayScenario(name, scenario, appearance);
   carPlayMapFrames[`${name}.png`] = await waitForCarPlayScenarioReady(
     name,
     scenario,
@@ -392,6 +400,137 @@ async function captureCarPlayScenario(name, scenario, appearance, readyTimeoutMs
   );
   await screenshot(name);
   return outputPath;
+}
+
+function readCarPlayProofOutput(output) {
+  const lines = output.split('\n');
+  const failure = lines.find((line) => line.startsWith('NAVOSS_CARPLAY_VISUAL_FAILED'));
+  if (failure !== undefined) throw new Error(failure);
+  const stateLine = lines.findLast((line) => line.startsWith('NAVOSS_CARPLAY_PROOF_STATE '));
+  const frameLine = lines.findLast((line) => line.startsWith('NAVOSS_CARPLAY_VISUAL_MAP_FRAME '));
+  return {
+    state: stateLine && JSON.parse(stateLine.slice('NAVOSS_CARPLAY_PROOF_STATE '.length)),
+    frame: frameLine && JSON.parse(frameLine.slice('NAVOSS_CARPLAY_VISUAL_MAP_FRAME '.length)),
+  };
+}
+
+async function waitForCarPlayProofState(outputPath, predicate, checkpoint, timeoutMs = 120_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const observed = readCarPlayProofOutput(await readFile(outputPath, 'utf8').catch(() => ''));
+    if (observed.state !== undefined) {
+      if (!observed.state.trip) throw new Error(`${checkpoint}: navigation ended unexpectedly.`);
+      if (!observed.state.pausedMapClean) {
+        throw new Error(`${checkpoint}: paused guidance retained maneuver/road/limit map inputs.`);
+      }
+      if (observed.frame !== undefined && predicate(observed.state)) return observed;
+    }
+    await delay(250);
+  }
+  throw new Error(`CarPlay proof never reached ${checkpoint}; see ${outputPath}`);
+}
+
+async function captureCarPlayProof(name, outputPath, predicate) {
+  const before = await waitForCarPlayProofState(outputPath, predicate, name);
+  await screenshot(name);
+  const after = readCarPlayProofOutput(await readFile(outputPath, 'utf8'));
+  if (after.state === undefined || !predicate(after.state)) {
+    throw new Error(`${name}: state changed during capture; preserve logs and rerun this scenario.`);
+  }
+  carPlayMapFrames[`${name}.png`] = before.frame;
+  carPlayProofCaptures.push({ file: `${name}.png`, before: before.state, after: after.state });
+}
+
+async function driveCarPlayProofTrace(configuration, trace) {
+  await run(
+    'xcrun',
+    [
+      'simctl', 'location', simulatorId, 'start',
+      `--speed=${configuration.speedMetersPerSecond}`,
+      `--distance=${configuration.sampleDistanceMeters}`, ...configuration[trace],
+    ],
+    { logPath: join(logsDirectory, 'carplay-proof-location.log'), timeoutMs: 30_000 },
+  );
+}
+
+async function clearCarPlayProofLocation() {
+  await run('xcrun', ['simctl', 'location', simulatorId, 'clear'], {
+    logPath: join(logsDirectory, 'carplay-proof-location.log'), timeoutMs: 30_000,
+  });
+}
+
+async function runCarPlayFollowups() {
+  const configuration = JSON.parse(await readFile(
+    join(mobileDirectory, 'test/fixtures/carplay-followups/scenarios.json'), 'utf8',
+  ));
+  const selectedIds = process.env.NAVOSS_CARPLAY_PROOF_SCENARIOS?.split(',').filter(Boolean);
+  if (selectedIds?.some((id) => !configuration.scenarios.some((scenario) => scenario.id === id))) {
+    throw new Error('NAVOSS_CARPLAY_PROOF_SCENARIOS contains an unknown scenario ID.');
+  }
+  const scenarios = configuration.scenarios.filter(
+    (scenario) => selectedIds === undefined || selectedIds.includes(scenario.id),
+  );
+  await writeFile(join(temporaryArtifacts, 'carplay-followup-configuration.json'),
+    `${JSON.stringify({ ...configuration, scenarios }, null, 2)}\n`);
+  try {
+    for (const scenario of scenarios) {
+      await clearCarPlayProofLocation();
+      const launchEnvironment = {
+        SIMCTL_CHILD_NAVOSS_CARPLAY_PROOF_MODE: scenario.mode,
+        SIMCTL_CHILD_NAVOSS_CARPLAY_PROOF_PHASE: 'seed',
+      };
+      let outputPath = await launchCarPlayScenario(
+        `${scenario.id}-seed`, scenario.id, 'light', launchEnvironment,
+      );
+      await waitForCarPlayProofState(outputPath, (state) => state.trip, `${scenario.id} seeded`);
+      await driveCarPlayProofTrace(configuration, 'seedTrace');
+      const seeded = (state) => state.guidance && state.position && state.checkpointReady;
+      await waitForCarPlayProofState(outputPath, seeded, `${scenario.id} early progress`);
+      await clearCarPlayProofLocation();
+      await captureCarPlayProof(`carplay-proof-${scenario.id}-seed`, outputPath, seeded);
+      if (scenario.restoreAfterSeconds !== undefined) {
+        await run('xcrun', ['simctl', 'terminate', simulatorId, 'org.navoss.mobile'], {
+          logPath: join(logsDirectory, 'carplay.log'), timeoutMs: 30_000,
+        });
+        // More than the native 15 s live-fix window, so the simulator's cached seed cannot
+        // resolve the restored trip before the locating capture. Countercase 7b uses 40 s.
+        await delay(scenario.restoreAfterSeconds * 1_000);
+        outputPath = await launchCarPlayScenario(`${scenario.id}-restore`, scenario.id, 'light', {
+          ...launchEnvironment, SIMCTL_CHILD_NAVOSS_CARPLAY_PROOF_PHASE: 'observe',
+        });
+        await captureCarPlayProof(`carplay-proof-${scenario.id}-locating`, outputPath,
+          (state) => state.navigating && !state.guidance && state.pause === 'locating' && !state.position);
+      }
+      await driveCarPlayProofTrace(configuration, scenario.trace);
+      await captureCarPlayProof(`carplay-proof-${scenario.id}-first-fix`, outputPath,
+        (state) => state.navigating && state.position);
+      if (scenario.decision !== undefined) {
+        const proposed = (state) => state.proposal && !state.guidance && state.pause !== '';
+        await waitForCarPlayProofState(outputPath, proposed, `${scenario.id} paused proposal`);
+        await clearCarPlayProofLocation();
+        await captureCarPlayProof(`carplay-proof-${scenario.id}-proposal`, outputPath, proposed);
+        await runMaestroFlow(
+          join(rootDirectory, `.maestro/navigation-validation/carplay-proof-${scenario.decision}.yaml`),
+          join(logsDirectory, `carplay-proof-${scenario.id}-decision.log`), 60_000,
+        );
+        const decided = (state) => !state.proposal && (scenario.decision === 'accept'
+          ? state.routeChanged && state.guidance : !state.routeChanged && !state.guidance);
+        await captureCarPlayProof(`carplay-proof-${scenario.id}-${scenario.decision}`, outputPath, decided);
+        if (scenario.decision === 'decline') {
+          await driveCarPlayProofTrace(configuration, 'rejoinTrace');
+          await captureCarPlayProof(`carplay-proof-${scenario.id}-rejoin`, outputPath,
+            (state) => state.guidance && !state.routeChanged && state.pause === '');
+        }
+      } else {
+        await captureCarPlayProof(`carplay-proof-${scenario.id}-rerouted`, outputPath,
+          (state) => state.routeChanged && state.guidance && state.pause === '');
+      }
+    }
+  } finally {
+    await clearCarPlayProofLocation();
+    await writeFile(join(temporaryArtifacts, 'carplay-followup-captures.json'),
+      `${JSON.stringify(carPlayProofCaptures, null, 2)}\n`);
+  }
 }
 
 async function sha256(path) {
@@ -442,11 +581,10 @@ try {
       if (Number(process.versions.node.split('.')[0]) !== 24) {
         throw new Error(`Node 24 is required; found ${process.versions.node}`);
       }
-      // Maestro drives the phone flows only. `--carplay-only` captures CarPlay scenarios by
-      // launching the app directly with scenario environment variables, so requiring Maestro
-      // there fails preflight on any machine that has no reason to have it installed.
+      // The focused live proof taps Ask-first actions on the harness's actual map surface.
+      // Static --carplay-only scenarios still need no Maestro installation.
       const requiredCommands = ['xcodebuild', 'xcrun', 'corepack', 'swift'];
-      if (!carPlayOnly) requiredCommands.push('maestro');
+      if (!carPlayOnly || carPlayFollowups) requiredCommands.push('maestro');
       for (const command of requiredCommands) {
         const result = spawnSync('sh', ['-c', `command -v ${command}`], {
           encoding: 'utf8',
@@ -676,7 +814,7 @@ try {
     });
   }
 
-  if (!phoneOnly) {
+  if (!phoneOnly && !carPlayFollowups) {
     await phase('carplay-visuals', async () => {
       if (carPlayOnly && !reuseBuild) {
         await installSimulatorApp();
@@ -816,6 +954,18 @@ try {
       const pacing = pacingLine.slice('NAVOSS_CARPLAY_FRAME_PACING '.length);
       await writeFile(join(temporaryArtifacts, 'carplay-frame-pacing.json'), `${pacing}\n`);
       console.log(`CarPlay frame pacing (simulator): ${pacing}`);
+    });
+  }
+
+  if (carPlayFollowups) {
+    await phase('carplay-followups', async () => {
+      if (!reuseBuild) await installSimulatorApp();
+      await setLocationPrivacy('grant');
+      startService('api', 'corepack', ['pnpm', '--filter', '@navoss/api', 'dev'], rootDirectory, {
+        PORT: '3001',
+      });
+      await waitForUrl('http://127.0.0.1:3001/health');
+      await runCarPlayFollowups();
     });
   }
 
@@ -1001,6 +1151,18 @@ try {
         );
       }
     }
+    // The same map-only marker gate covers live restore/departure captures, not the simulator's
+    // location-in-use badge. Presence is required once the native service has a position.
+    for (const capture of carPlayProofCaptures) {
+      const metric = metricsByName.get(capture.file);
+      if (metric === undefined) throw new Error(`Missing CarPlay proof image: ${capture.file}`);
+      if (metric.mapLibrePuckRatio > 0.00002) {
+        throw new Error(`${capture.file} draws MapLibre's user-location dot inside the map.`);
+      }
+      if (capture.after.position && metric.vehicleMarkerRatio < 0.0001) {
+        throw new Error(`${capture.file} has a native position but no NavOSS vehicle marker.`);
+      }
+    }
     for (const [first, second] of [
       ['carplay-preview-light.png', 'carplay-preview-dark.png'],
       ['carplay-progress-05.png', 'carplay-progress-60.png'],
@@ -1055,7 +1217,7 @@ try {
   const summary = {
     failures,
     finishedAt: new Date().toISOString(),
-    mode: carPlayOnly ? 'carplay-only' : phoneOnly ? 'phone-only' : 'all',
+    mode: carPlayFollowups ? 'carplay-followups' : carPlayOnly ? 'carplay-only' : phoneOnly ? 'phone-only' : 'all',
     reuseBuild,
     passed: failures.length === 0,
     phases,
