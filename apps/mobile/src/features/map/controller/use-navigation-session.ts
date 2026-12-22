@@ -18,6 +18,7 @@ import {
   routeSourceForNativeTrip,
   type RouteSource,
   type RouteUiState,
+  tripChange,
 } from '@/features/navigation/route-ui-state';
 
 export type NavigationRouteStatus = NativeNavigationSnapshot['routeStatus'];
@@ -45,14 +46,17 @@ export interface NavigationSession {
 export function useNavigationSession({
   onFix,
   onTripEnded,
+  onTripStartedElsewhere,
   routeState,
   setRouteSource,
   setRouteState,
 }: {
   /** Every snapshot: the phone mirrors its position, and keeps it for the vehicle after End. */
   onFix: (snapshot: NativeNavigationSnapshot) => void;
-  /** Called on every snapshot without a trip; `reason` once when the core ended a trip itself. */
+  /** Called once when a trip ends; `reason` when the core ended it itself, even before adoption. */
   onTripEnded: (reason?: NativeNavigationSnapshot['tripEndReason']) => void;
+  /** A trip the phone did not start (CarPlay, or restored) takes the route state over. */
+  onTripStartedElsewhere: () => void;
   routeState: RouteUiState;
   setRouteSource: (source: RouteSource | undefined) => void;
   setRouteState: Dispatch<SetStateAction<RouteUiState>>;
@@ -76,6 +80,7 @@ export function useNavigationSession({
     setRerouteCount(next.rerouteCount);
     onFix(next);
     setStepIndex(next.guidance?.stepIndex ?? 0);
+    const change = tripChange(adoptedTripRef.current?.id, next.trip?.id);
     if (next.trip === undefined) {
       adoptedTripRef.current = undefined;
       const reason = tripEndToReport(
@@ -84,14 +89,15 @@ export function useNavigationSession({
         TRIP_END_NOTICE,
       );
       reportedEndReasonRef.current = next.tripEndReason;
-      onTripEnded(reason);
+      // Snapshots without a trip also follow settings changes; only an end moves the camera.
+      if (change === 'ended' || reason !== undefined) onTripEnded(reason);
       setRouteState((current) =>
         current.type === 'navigating' || current.type === 'arrived' ? { type: 'idle' } : current,
       );
       return;
     }
+    if (change === 'started') onTripStartedElsewhere();
     reportedEndReasonRef.current = undefined;
-    TRIP_END_NOTICE.tripActive();
     // Snapshots arrive about once a second. Rebuilding the route copies every polyline, so it
     // happens only when the core reports a different route or a different phase of it.
     const trip = next.trip;

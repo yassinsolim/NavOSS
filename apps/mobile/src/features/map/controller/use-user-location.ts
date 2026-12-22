@@ -39,6 +39,11 @@ import {
 } from '@/features/map/map-region';
 import { lookUpRouteOrigin } from '@/features/map/route-origin-lookup';
 import {
+  type MapPosition,
+  positionAfterPhoneFix,
+  positionAfterSnapshot,
+} from '@/features/map/trip-position';
+import {
   currentLocationFix,
   deviceLacksGps,
   routeOriginFailureMessage,
@@ -49,6 +54,7 @@ import {
 } from '@/features/navigation/route-origin';
 import {
   getLocationAvailability,
+  isSimulatedTrip,
   type NativeNavigationSnapshot,
 } from '@/features/navigation/native-navigation';
 import { RouteOriginUnavailableError } from '@/features/navigation/route-ui-state';
@@ -135,7 +141,8 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
   const [locationState, setLocationState] = useState<LocationState>('idle');
   const [locationPermission, setLocationPermission] = useState<LocationPermission>('unknown');
   const lookupLedgerRef = useRef<LookupLedger>(EMPTY_LOOKUP_LEDGER);
-  const [userCoordinate, setUserCoordinate] = useState<Coordinate>();
+  const [position, setPosition] = useState<MapPosition>({ coordinate: undefined });
+  const userCoordinate = position.coordinate;
   const [userHeading, setUserHeading] = useState(0);
   const [deviceHasNoGps, setDeviceHasNoGps] = useState(false);
 
@@ -167,7 +174,7 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
       fixesApplied: lookupLedgerRef.current.fixesApplied + 1,
     };
     routeOriginSampleRef.current = sample;
-    setUserCoordinate(sample.coordinate);
+    setPosition((current) => positionAfterPhoneFix(current, sample.coordinate));
     if (sample.headingDegrees !== undefined) setUserHeading(sample.headingDegrees);
   };
 
@@ -295,7 +302,8 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
 
   const setNavigationFix = (snapshot: NativeNavigationSnapshot) => {
     freeDriveTrackStore.set(trackWithTripSnapshot(freeDriveTrackStore.get(), snapshot));
-    if (snapshot.rawCoordinate !== undefined) setUserCoordinate(snapshot.rawCoordinate);
+    const simulated = snapshot.trip !== undefined && isSimulatedTrip();
+    setPosition((current) => positionAfterSnapshot(current, snapshot, simulated));
     const course = tripVehicleCourseDegrees(snapshot);
     if (course !== undefined) setUserHeading(course);
   };

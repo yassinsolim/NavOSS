@@ -8,8 +8,8 @@ The 2026-11-15 Release simulator Canada pass on `14dae86` against production was
 
 ## Next build (after build 87)
 
-This list is not complete: it holds only the phone changes below. Their logic has unit tests; the
-screens around it have not been run.
+This list is not complete: it holds only the phone changes below. Most of their logic has unit
+tests; the screens around it have not been run.
 
 - [ ] **Search and tabs.** Tap a category and switch tab before it answers: the map does not move
       and Explore is not left on "loading". Clear a search just as it answers: the map stays put.
@@ -20,6 +20,20 @@ screens around it have not been run.
       panning inside the region.
 - [ ] **Android updates.** With an update offered, turn the network off and tap **Check now**: the
       offer stays.
+- [ ] **Report drafts.** Save a draft in Contribute, then one from a trip, and share one: all of
+      them are still there after a relaunch.
+- [ ] **Map after an outage.** Open the app with no network over Calgary, Kelowna or Toronto, then
+      restore it: the map style and that area's cameras appear without moving the map. Pan across
+      the edge of the Calgary area: the road events stay on the map.
+- [ ] **Trip from the car.** While the phone plans a route, start another trip from CarPlay: the
+      phone's route does not replace it. Change a setting with no trip: the map does not move.
+- [ ] **Home and Work.** With Home saved, start setting Work and tap Home: Home opens and Work is
+      not changed.
+- [ ] **Reports on the map.** Vote on one report and open another before the answer: the second
+      stays open.
+- [ ] **Center on my location.** Tap it, then drag the map before the fix arrives: the map stays
+      where it was dragged.
+- [ ] **Android simulated drive.** End one: the location dot returns to the phone's real position.
 
 ## Build 87, in testers' hands
 
