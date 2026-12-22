@@ -553,8 +553,8 @@ The composite action `.github/actions/build-android-core` is the one implementat
    `Package.swift`, `ios/Core/**`, `android-core/Facade/**`, `android-core/JNI/**`,
    `build-android-core.sh`, `android-core-toolchain.env`, the action itself and
    `install-toolchain-linux.sh`. The release workflow passes `library-cache: false` and always
-   compiles: the build is not reproducible and the checks are structural, so a stale or poisoned
-   cache entry would otherwise be signed. A cache entry is only as trustworthy as the run that
+   compiles: the checks are structural and a cached build is not compared with a fresh one, so a
+   stale or poisoned cache entry would otherwise be signed. A cache entry is only as trustworthy as the run that
    saved it; GitHub scopes entries to the branch that made them (pull requests cannot write
    `main`'s), which is why CI may use them and a release may not;
 3. installs NDK r30 with `sdkmanager` and fails unless its `source.properties` revision is the
@@ -651,9 +651,14 @@ run as two parallel legs. The core libraries' cache entry is about 24 MB.
 ### Reproducibility and ICU footprint
 
 `build-android-core.sh` remaps package and scratch paths (`-file-prefix-map`, `-debug-prefix-map`),
-sets `ZERO_AR_DATE=1`, and links with `--build-id=none` so host paths and random ELF build IDs do
-not cause `libNavOSSCore.so` to differ across clean builds. Every check still compares the APK with
-the libraries that job verified, and the release notes record the checksum of the shipped library.
+sets `ZERO_AR_DATE=1`, links with `--build-id=none`, and turns off incremental LLVM code
+generation (`-disable-incremental-llvm-codegen`). Without that last flag each object's
+`.swift_modhash` (one 16-byte hash per source file, used only to skip unchanged code generation)
+differed between checkouts even with the prefix maps; with it the section is left zeroed. On
+2026-12-23 two clean builds of the same commit from different checkout and scratch paths (macOS,
+Swift 6.4.3, NDK r30) gave byte-identical copies of all 18 libraries. A Linux runner has not been
+compared with a Mac. Every check still compares the APK with the libraries that job verified, and
+the release notes record the checksum of the shipped library.
 
 Dropping `libFoundationInternationalization.so` and `lib_FoundationICU.so` (~40 MB of the release
 APK) requires migrating the Android core subset from `import Foundation` to `FoundationEssentials`
