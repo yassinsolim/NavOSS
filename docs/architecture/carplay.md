@@ -695,7 +695,7 @@ The config plugin configures the native API URL and `location` background mode f
 
 When CarPlay is disabled, the plugin clears any prior CarPlay/NavOSS scene manifest and entitlement so Expo's `ios.enableSceneSupport` owns the phone scene manifest cleanly, even across `expo prebuild --no-clean` flavour switches. Background location is not a CarPlay entitlement: it supports an active trip on the phone and stops on End or confirmed arrival.
 
-Moving CarPlay builds themselves onto `EXExpoAppSceneDelegate` (or SDK 58's template scene delegate) waits until Expo resolves scene-reconnect duplicate-root handling (`expo/expo#55145`) and provides a clean hook for CarPlay's window/harness setup.
+In CarPlay builds, `NavOSSPhoneSceneDelegate` forwards cold-launch URL contexts, universal-link user activities, and quick actions to `AppDelegate`, which populates `ExpoLinkingRegistry.shared.initialURL` for `expo-router` (`ExpoLinking.getLinkingURL()`). Only React Native's legacy `RCTLinkingManager.getInitialURL()` (which reads `launchOptions` captured at `didFinishLaunching` and is unused by `expo-router` on iOS or by NavOSS JS code) would still see empty `launchOptions` in CarPlay builds; moving CarPlay builds themselves onto `EXExpoAppSceneDelegate` (or SDK 58's template scene delegate) waits until Expo resolves scene-reconnect duplicate-root handling (`expo/expo#55145`) and provides a clean hook for CarPlay's window/harness setup.
 
 The ignored generated `ios/` directory remains disposable. All native behavior and configuration must regenerate from the module and plugin.
 

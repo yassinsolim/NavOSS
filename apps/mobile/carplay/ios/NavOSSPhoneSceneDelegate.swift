@@ -56,8 +56,19 @@ final class NavOSSPhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
     appDelegate.window = sceneWindow
     window = sceneWindow
     sceneWindow.makeKeyAndVisible()
+    // Under the scene life cycle UIKit delivers cold-start URLs and universal links here rather
+    // than in `didFinishLaunching`'s launch options. Forwarding to `AppDelegate` populates
+    // `ExpoLinkingRegistry.shared.initialURL` via `LinkingAppDelegateSubscriber`, which
+    // `expo-router` reads synchronously on iOS via `ExpoLinking.getLinkingURL()`.
     open(connectionOptions.urlContexts)
     continueActivities(connectionOptions.userActivities)
+    if let shortcutItem = connectionOptions.shortcutItem {
+      appDelegate.application(
+        UIApplication.shared,
+        performActionFor: shortcutItem,
+        completionHandler: { _ in }
+      )
+    }
   }
 
   func sceneDidBecomeActive(_ scene: UIScene) {
@@ -84,6 +95,22 @@ final class NavOSSPhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
     continueActivities([userActivity])
   }
 
+  func windowScene(
+    _ windowScene: UIWindowScene,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    guard let appDelegate else {
+      completionHandler(false)
+      return
+    }
+    appDelegate.application(
+      UIApplication.shared,
+      performActionFor: shortcutItem,
+      completionHandler: completionHandler
+    )
+  }
+
   private func open(_ urlContexts: Set<UIOpenURLContext>) {
     for context in urlContexts {
       var options: [UIApplication.OpenURLOptionsKey: Any] = [:]
@@ -93,6 +120,7 @@ final class NavOSSPhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
       if let annotation = context.options.annotation {
         options[.annotation] = annotation
       }
+      options[.openInPlace] = context.options.openInPlace
       _ = appDelegate?.application(
         UIApplication.shared,
         open: context.url,
