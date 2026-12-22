@@ -649,6 +649,23 @@ export function showTrafficRowStatus(availability: CommunityFeatureState): Commu
       : { detail: 'Not available yet', enabled: false };
 }
 
+/** "Reset community identity": what it would delete, or why there is nothing to delete. */
+export function resetIdentityRowDetail(
+  availability: CommunityFeatureState,
+  hasIdentity: boolean,
+): string {
+  if (availability !== 'live') return 'Not available yet';
+  return hasIdentity
+    ? 'Deletes your shared reports and answers from NavOSS'
+    : `This ${DEVICE_NOUN} has not shared anything`;
+}
+
+/** Why a phone that just registered does not share traffic at once. */
+export const newDeviceTrafficSharing = {
+  body: `A newly registered ${DEVICE_NOUN} starts sharing the day after it registers.`,
+  title: `New on this ${DEVICE_NOUN}`,
+};
+
 /** "Share traffic speeds": the switch's honest state, including "starts tomorrow". */
 export function trafficSharingRowStatus(
   availability: CommunityFeatureState,

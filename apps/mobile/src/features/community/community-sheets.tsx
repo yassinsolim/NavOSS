@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   type CommunityAvailability,
+  newDeviceTrafficSharing,
   reportSharingRowStatus,
+  resetIdentityRowDetail,
   showReportsRowStatus,
   showTrafficRowStatus,
   trafficSharingRowStatus,
@@ -143,9 +145,7 @@ export function TrafficSharingSheet({
             at most 15 minutes, with its speed rounded to 5 km/h. Never a vehicle, a trip, a count
             of contributors or who contributed.
           </Point>
-          <Point title="New on this iPhone">
-            A newly registered iPhone starts sharing the day after it registers.
-          </Point>
+          <Point title={newDeviceTrafficSharing.title}>{newDeviceTrafficSharing.body}</Point>
           <Point title="How to turn it off">
             Turn off Share traffic speeds in Map appearance › Community. Uploads stop immediately
             and anything not yet sent is discarded. Ending navigation does the same.
@@ -314,13 +314,7 @@ export function CommunitySettings({
           icon={{ android: 'restart_alt', ios: 'arrow.counterclockwise' }}
           {...(resetAvailable && !resetting ? { onPress: confirmReset } : {})}
           subtitle={
-            resetting
-              ? 'Resetting…'
-              : resetAvailable
-                ? 'Deletes your shared reports and answers from NavOSS'
-                : availability.reports === 'live'
-                  ? 'This iPhone has not shared anything'
-                  : 'Not available yet'
+            resetting ? 'Resetting…' : resetIdentityRowDetail(availability.reports, hasIdentity)
           }
           title="Reset community identity"
         />
