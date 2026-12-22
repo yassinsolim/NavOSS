@@ -75,7 +75,11 @@ const NativeSignSchema = z.object({
   guideTowardLocations: z.array(z.object({ text: z.string().min(1) })).default([]),
   junctionNames: z.array(z.object({ text: z.string().min(1) })).default([]),
 });
-const BearingSchema = z.number().min(0).lt(360);
+// Valhalla rounds a heading to whole degrees, so just west of due north arrives as 360.
+const BearingSchema = z.preprocess(
+  (value) => (value === 360 ? 0 : value),
+  z.number().min(0).lt(360),
+);
 const NativeSpeedLimitsSchema = z.object({ speedLimit: z.array(UIntSchema.max(255)).min(1) });
 const NativeLanesSchema = z.array(NativeLaneSchema).min(1);
 const NativeStreetNamesSchema = z.array(StreetNameSchema);
@@ -339,7 +343,12 @@ export function normalizeValhallaPbfResponse(payload: unknown): RouteAlternative
         const stepGeometry = shape.slice(maneuver.beginShapeIndex, maneuver.endShapeIndex + 1);
         if (stepGeometry.length === 1 && stepGeometry[0] !== undefined)
           stepGeometry.push(stepGeometry[0]);
-        const pathIndex = UIntSchema.safeParse(maneuver.beginPathIndex);
+        // Protobuf leaves a zero off the wire, so the first maneuver's path index and a due-north
+        // edge heading arrive absent. Every edge Valhalla returns has both headings: absent on an
+        // edge is 0, not unknown. A maneuver's own heading can be unset, so it stays missing.
+        const pathIndex = UIntSchema.safeParse(
+          maneuver.beginPathIndex ?? (maneuverIndex === 0 ? 0 : undefined),
+        );
         const incoming =
           pathIndex.success && pathIndex.data > 0
             ? edgeAt(metadata?.node ?? [], pathIndex.data - 1)
@@ -348,8 +357,12 @@ export function normalizeValhallaPbfResponse(payload: unknown): RouteAlternative
           ? edgeAt(metadata?.node ?? [], pathIndex.data)
           : undefined;
         const laneData = lanesFor(incoming?.turnLanes);
-        const before = BearingSchema.safeParse(incoming?.endHeading);
-        const after = BearingSchema.safeParse(outgoing?.beginHeading ?? maneuver.beginHeading);
+        const before = BearingSchema.safeParse(
+          incoming === undefined ? undefined : (incoming.endHeading ?? 0),
+        );
+        const after = BearingSchema.safeParse(
+          outgoing === undefined ? maneuver.beginHeading : (outgoing.beginHeading ?? 0),
+        );
         const roundabout = PositiveUIntSchema.safeParse(maneuver.roundaboutExitCount);
         const names = primaryRoadName(maneuver.streetName);
         const edgeNames = NativeStreetNamesSchema.safeParse(outgoing?.name);

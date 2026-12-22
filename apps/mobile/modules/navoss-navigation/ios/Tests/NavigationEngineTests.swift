@@ -1082,6 +1082,29 @@ final class NavigationEngineTests: XCTestCase {
     }
   }
 
+  /// Speeding needs two readings. A position extrapolated through a gap in fixes carries the
+  /// last fix's speed again, and is not a second one.
+  func testOneFastFixAndAGapInFixesDoNotConfirmSpeeding() throws {
+    let rig = Rig(speedingAudibleWarning: true)
+    try rig.start(Self.trip(id: "speeding-gap", speedLimitKph: 50))
+    try rig.drive([(0, 0), (0, 96)])
+    // 72 km/h in a 50 zone with the default 5 km/h tolerance, once.
+    try rig.fix(0, 116, course: 0, speed: 20)
+    XCTAssertEqual(rig.state.speedingState, .withinLimit)
+    rig.clock.advance(3)
+    rig.engine.clockTick()
+    XCTAssertTrue(rig.state.navigation.isDeadReckoning, "the clock moved the position")
+    XCTAssertEqual(rig.state.speedingState, .withinLimit)
+    XCTAssertEqual(rig.host.spoken.filter { $0.text.hasPrefix("Speed limit") }, [])
+
+    // The next real fix at that speed is the second reading.
+    try rig.fix(0, 196, course: 0, speed: 20)
+    XCTAssertEqual(rig.state.speedingState, .overLimit)
+    XCTAssertEqual(
+      rig.host.spoken.filter { $0.text.hasPrefix("Speed limit") },
+      [NavigationEngineSpeech(text: "Speed limit 50.", kind: .alert)])
+  }
+
   /// The camera list is fetched when a trip starts; a failed fetch is retried from the clock
   /// no more often than once a minute, and a fetched list is not fetched again.
   func testAFailedCameraFetchIsRetriedFromTheClockOnceAMinute() throws {

@@ -17,6 +17,26 @@ describe('maneuver direction', () => {
     expect(maneuverDirection('arrive', 'You have arrived at your destination.')).toBe('arrive');
     expect(maneuverDirection('depart', 'Head north.')).toBe('straight');
   });
+
+  it('does not read a direction out of a road name when the step states none', () => {
+    // `/v2/routes` gives these maneuver types no modifier.
+    expect(maneuverDirection('new name', 'Continue onto New Brighton Drive Southeast.')).toBe(
+      'straight',
+    );
+    expect(maneuverDirection('depart', 'Drive east on New Brighton Drive Southeast.')).toBe(
+      'straight',
+    );
+    expect(maneuverDirection('merge', 'Merge onto Wright Road.')).toBe('straight');
+    expect(maneuverDirection('new name', 'Macleod Trail becomes Cartwright Avenue.')).toBe(
+      'straight',
+    );
+  });
+
+  it('takes the first stated side when a later road name holds the other', () => {
+    expect(maneuverDirection('turn', 'Turn right onto Left Bank Road.')).toBe('right');
+    expect(maneuverDirection('turn', 'Turn left onto Right Angle Road.')).toBe('left');
+    expect(maneuverDirection('fork', 'Keep left at the fork.')).toBe('left');
+  });
 });
 
 describe('maneuver direction from route data', () => {

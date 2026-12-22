@@ -18,6 +18,12 @@ function normalize(value: string): string {
 }
 
 function textConfidence(fixture: SearchFixture, query: string): number | undefined {
+  // Text with no letter or digit ("??", an emoji) names nothing, yet every name starts with the
+  // empty text it normalises to.
+  if (query === '') {
+    return undefined;
+  }
+
   const candidates = [fixture.result.name, fixture.result.label, ...fixture.aliases].map(normalize);
 
   if (candidates.some((candidate) => candidate === query)) {

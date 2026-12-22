@@ -79,49 +79,76 @@ function remainingStepFraction(
   return Math.max(0, Math.min(1, (totalLength - completedLength) / totalLength));
 }
 
+const routeVertexMeters = new WeakMap<RouteAlternativeV2['geometry'], Float64Array>();
+
+/**
+ * Metres along a route to each of its vertices. Measured once per geometry: a route keeps its
+ * geometry array for the whole trip, and measuring it again on every location fix is a haversine
+ * per vertex (30,000 of them from Toronto to Vancouver).
+ */
+function vertexMeters(geometry: RouteAlternativeV2['geometry']): Float64Array {
+  const known = routeVertexMeters.get(geometry);
+  if (known !== undefined) return known;
+
+  const along = new Float64Array(geometry.length);
+  for (let index = 1; index < geometry.length; index += 1) {
+    const start = geometry[index - 1];
+    along[index] =
+      along[index - 1] +
+      distanceMeters({ latitude: start[1], longitude: start[0] }, geometry[index]);
+  }
+  routeVertexMeters.set(geometry, along);
+  return along;
+}
+
 export function getRemainingRouteGeometry(
   route: RouteAlternativeV2,
   routeProgress: number,
   matchedCoordinate?: Coordinate,
 ): RouteAlternativeV2['geometry'] {
   const geometry = route.geometry;
-  const segmentLengths = geometry
-    .slice(0, -1)
-    .map((position, index) =>
-      distanceMeters({ latitude: position[1], longitude: position[0] }, geometry[index + 1]),
-    );
-  const totalLength = segmentLengths.reduce((sum, length) => sum + length, 0);
-  const completedLength = Math.max(0, Math.min(1, routeProgress)) * totalLength;
-  let traversedLength = 0;
+  const along = vertexMeters(geometry);
+  const segmentCount = Math.max(0, geometry.length - 1);
+  const totalLength = segmentCount === 0 ? 0 : along[segmentCount];
+  // Progress that is not a number draws the whole route rather than a line from nowhere.
+  const progress = Number.isFinite(routeProgress) ? Math.max(0, Math.min(1, routeProgress)) : 0;
+  const completedLength = progress * totalLength;
 
-  for (let index = 0; index < segmentLengths.length; index += 1) {
-    const segmentLength = segmentLengths[index];
-    if (traversedLength + segmentLength < completedLength) {
-      traversedLength += segmentLength;
-      continue;
-    }
-
-    const start = geometry[index];
-    const end = geometry[index + 1];
-    const segmentProgress =
-      segmentLength === 0 ? 0 : (completedLength - traversedLength) / segmentLength;
-    const routePosition: [longitude: number, latitude: number] = [
-      start[0] + (end[0] - start[0]) * segmentProgress,
-      start[1] + (end[1] - start[1]) * segmentProgress,
-    ];
+  if (segmentCount === 0) {
+    const destination = geometry.at(-1) ?? [0, 0];
     const firstPosition: [longitude: number, latitude: number] =
       matchedCoordinate === undefined
-        ? routePosition
+        ? destination
         : [matchedCoordinate.longitude, matchedCoordinate.latitude];
-    return [firstPosition, ...geometry.slice(index + 1)];
+    return [firstPosition, destination];
   }
 
-  const destination = geometry.at(-1) ?? [0, 0];
-  const firstPosition: [longitude: number, latitude: number] =
-    matchedCoordinate === undefined
-      ? destination
-      : [matchedCoordinate.longitude, matchedCoordinate.latitude];
-  return [firstPosition, destination];
+  // The first segment that ends at or beyond the completed length.
+  let index = 0;
+  let upper = segmentCount - 1;
+  while (index < upper) {
+    const middle = (index + upper) >> 1;
+    if (along[middle + 1] < completedLength) index = middle + 1;
+    else upper = middle;
+  }
+
+  const remaining = geometry.slice(index);
+  if (matchedCoordinate !== undefined) {
+    remaining[0] = [matchedCoordinate.longitude, matchedCoordinate.latitude];
+    return remaining;
+  }
+  const start = geometry[index];
+  const end = geometry[index + 1];
+  const segmentLength = along[index + 1] - along[index];
+  const segmentProgress =
+    segmentLength === 0
+      ? 0
+      : Math.max(0, Math.min(1, (completedLength - along[index]) / segmentLength));
+  remaining[0] = [
+    start[0] + (end[0] - start[0]) * segmentProgress,
+    start[1] + (end[1] - start[1]) * segmentProgress,
+  ];
+  return remaining;
 }
 
 export function findNearestStepIndex(route: RouteAlternativeV2, coordinate: Coordinate): number {
@@ -265,15 +292,19 @@ export function formatTrafficDelay(delaySeconds: number): string | undefined {
   return minutes < 1 ? undefined : `+${String(minutes)} min traffic`;
 }
 
-/** "350 m", "9.4 km", then whole kilometres from 10 km: "4,392 km". */
+/** "350 m", "1.0 km", "9.4 km", then whole kilometres from 10 km: "4,392 km". */
 export function formatDistance(distanceMetersValue: number): string {
-  if (distanceMetersValue < 1_000) {
-    return `${String(Math.max(10, Math.round(distanceMetersValue / 10) * 10))} m`;
+  // Decide the unit from the rounded value: 995 m rounds to 1,000 and reads "1.0 km", and the
+  // tenths round half up like the CarPlay label (`navOSSCarPlayDistanceLabel`) so both agree.
+  const tens = Math.round(distanceMetersValue / 10) * 10;
+  if (tens < 1_000) {
+    return `${String(Math.max(10, tens))} m`;
   }
 
-  const kilometres = distanceMetersValue / 1_000;
-  const tenths = kilometres.toFixed(1);
-  return Number(tenths) < 10 ? `${tenths} km` : `${WHOLE_KILOMETRES.format(kilometres)} km`;
+  const tenths = Math.round(distanceMetersValue / 100) / 10;
+  return tenths < 10
+    ? `${tenths.toFixed(1)} km`
+    : `${WHOLE_KILOMETRES.format(distanceMetersValue / 1_000)} km`;
 }
 
 /** "8:53 a.m." today; "Tue 8:53 a.m." later this week; "Nov 23 8:53 a.m." beyond it. */

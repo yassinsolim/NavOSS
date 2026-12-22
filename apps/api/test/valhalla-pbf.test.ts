@@ -216,6 +216,48 @@ describe('real Valhalla lossless response fixtures', () => {
     expect(step).not.toHaveProperty('exitNumber');
     expect(RouteAlternativeV2Schema.safeParse(route).success).toBe(true);
   });
+  it('keeps a due-north heading, which protobuf leaves off the wire and Valhalla can round to 360', () => {
+    // Recorded routes: 17A Street NE runs due north and the road before 16 Avenue NE ends due
+    // north, so both edge headings are 0 and absent once encoded; Peacekeepers Way SW starts
+    // just west of north, which Valhalla reports as 360 on the first maneuver (path index 0,
+    // also absent).
+    const route = fixtureValue(parseValhallaPbf(bytes(calgary.response))[0]);
+    const step = (instruction: string) =>
+      fixtureValue(route.steps.find((candidate) => candidate.instruction === instruction));
+    expect(step('Turn left onto 17A Street NE.')).toMatchObject({
+      bearingAfterDegrees: 0,
+      bearingBeforeDegrees: 89,
+    });
+    expect(step('Turn left onto 1/16 Avenue NE.')).toMatchObject({
+      bearingAfterDegrees: 271,
+      bearingBeforeDegrees: 0,
+    });
+    // Nothing is driven after arriving or before departing: those stay missing.
+    expect(route.steps.at(-1)).not.toHaveProperty('bearingAfterDegrees');
+    expect(route.steps[0]).not.toHaveProperty('bearingBeforeDegrees');
+    expect(RouteAlternativeV2Schema.safeParse(route).success).toBe(true);
+
+    const departure = fixtureValue(
+      fixtureValue(parseValhallaPbf(bytes(roundabout.response))[0]).steps[0],
+    );
+    expect(departure.instruction).toBe('Drive north on Peacekeepers Way SW.');
+    expect(departure.bearingAfterDegrees).toBe(0);
+    expect(departure).not.toHaveProperty('bearingBeforeDegrees');
+  });
+  it('does not read a later maneuver without a path index as the start of the route', () => {
+    const response = structuredClone(calgary.response) as unknown as {
+      directions: { routes: { legs: { maneuver: Record<string, unknown>[] }[] }[] };
+    };
+    const maneuver = fixtureValue(
+      fixtureValue(fixtureValue(response.directions.routes[0]).legs[0]).maneuver[1],
+    );
+    delete maneuver.beginPathIndex;
+    const step = fixtureValue(fixtureValue(normalizeValhallaPbfResponse(response)[0]).steps[1]);
+    expect(step.instruction).toBe('Turn right onto 12 Avenue NE.');
+    expect(step).not.toHaveProperty('bearingBeforeDegrees');
+    expect(step).not.toHaveProperty('lanes');
+    expect(step.bearingAfterDegrees).toBe(60);
+  });
   it('distinguishes unlimited limits from unknown without changing the legacy zero semantics', () => {
     const response = structuredClone(calgary.response);
     fixtureValue(

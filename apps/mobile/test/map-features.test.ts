@@ -1,5 +1,5 @@
 import type { RoadEvent, RouteAlternativeV2, SearchResult } from '@navoss/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   cameraDetailMessage,
@@ -258,5 +258,73 @@ describe('congestion features', () => {
     const coordinates = features?.features[0]?.geometry.coordinates;
     expect(coordinates?.[0]?.[0]).toBeCloseTo(-114.08, 5);
     expect(coordinates?.at(-1)).toEqual([-114.06, 51.0]);
+  });
+
+  it('cuts the run the vehicle is on and keeps the runs ahead whole', () => {
+    // 0.375 of four equal segments: halfway along the second.
+    const features = congestionFeatures(
+      { congestion: ['slow', 'slow', 'free', 'heavy'], geometry },
+      0.375,
+    );
+    expect(features?.features.map((feature) => feature.properties)).toEqual([
+      { level: 'slow' },
+      { level: 'heavy' },
+    ]);
+    const slow = features?.features[0]?.geometry.coordinates;
+    expect(slow).toHaveLength(2);
+    expect(slow?.[0]?.[0]).toBeCloseTo(-114.085, 6);
+    expect(slow?.[1]).toEqual([-114.08, 51.0]);
+    expect(features?.features[1]?.geometry.coordinates).toEqual(geometry.slice(3));
+  });
+
+  it('answers for the progress and congestion of each call on one route', () => {
+    const heavy: Pick<RouteAlternativeV2, 'congestion' | 'geometry'> = {
+      congestion: ['heavy', 'heavy', 'heavy', 'heavy'],
+      geometry,
+    };
+    expect(congestionFeatures(heavy, 1)?.features).toEqual([]);
+    expect(congestionFeatures(heavy, 0)?.features[0]?.geometry.coordinates).toEqual(geometry);
+    expect(congestionFeatures(heavy, Number.NaN)?.features[0]?.geometry.coordinates).toEqual(
+      geometry,
+    );
+    const stopped = congestionFeatures({
+      congestion: ['stopped', 'free', 'free', 'free'],
+      geometry,
+    });
+    expect(stopped?.features).toHaveLength(1);
+    expect(stopped?.features[0]?.properties).toEqual({ level: 'stopped' });
+    expect(stopped?.features[0]?.geometry.coordinates).toEqual(geometry.slice(0, 2));
+  });
+
+  it('starts after a repeated vertex the vehicle has reached', () => {
+    const repeated: RouteAlternativeV2['geometry'] = [
+      [-114.1, 51.0],
+      [-114.09, 51.0],
+      [-114.09, 51.0],
+      [-114.08, 51.0],
+    ];
+    const features = congestionFeatures(
+      { congestion: ['slow', 'slow', 'slow'], geometry: repeated },
+      0.5,
+    );
+    expect(features?.features).toHaveLength(1);
+    expect(features?.features[0]?.geometry.coordinates).toEqual(repeated.slice(2));
+  });
+
+  it('measures a route once, not on every progress update', () => {
+    const route: Pick<RouteAlternativeV2, 'congestion' | 'geometry'> = {
+      congestion: ['heavy', 'free', 'slow', 'slow'],
+      geometry: geometry.map(([longitude, latitude]) => [longitude, latitude]),
+    };
+    const hypot = vi.spyOn(Math, 'hypot');
+    try {
+      congestionFeatures(route, 0);
+      expect(hypot).toHaveBeenCalledTimes(4);
+      congestionFeatures(route, 0.3);
+      congestionFeatures(route, 0.8);
+      expect(hypot).toHaveBeenCalledTimes(4);
+    } finally {
+      hypot.mockRestore();
+    }
   });
 });

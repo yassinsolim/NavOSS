@@ -148,7 +148,9 @@ export const CommunityReportQuerySchema = z
     if (query.east <= query.west) {
       context.addIssue({ code: 'custom', message: 'east must exceed west', path: ['east'] });
     }
-    if (query.north - query.south > 0.5 || query.east - query.west > 0.5) {
+    // The margin is for doubles: -63.9 - -64.4 is 0.5000000000000071, though it is ten 0.05° cells.
+    const maximumSpan = 0.5 + 1e-9;
+    if (query.north - query.south > maximumSpan || query.east - query.west > maximumSpan) {
       context.addIssue({
         code: 'custom',
         message: 'bounding box must span at most 0.5 degrees on each axis',

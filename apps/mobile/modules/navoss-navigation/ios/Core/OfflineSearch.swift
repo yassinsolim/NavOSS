@@ -220,7 +220,9 @@ public struct NavOSSOfflineCategoryParameters: Equatable, Sendable {
       guard let uri = components?.url?.absoluteString,
         sqlite3_open_v2(uri, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK
       else {
+        // `deinit` runs when this initializer throws and must not close the connection again.
         sqlite3_close(handle)
+        handle = nil
         throw NavOSSOfflineSearchError.unavailable
       }
       guard try pragma("application_id") == 0x4e56_4f53, try pragma("user_version") == 1 else {

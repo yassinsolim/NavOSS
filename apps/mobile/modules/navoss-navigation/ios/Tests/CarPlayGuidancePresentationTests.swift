@@ -445,6 +445,14 @@ final class CarPlayGuidancePresentationTests: XCTestCase {
     XCTAssertEqual(navOSSCarPlayDistanceLabel(1_240), "1.2 km")
     XCTAssertEqual(navOSSCarPlayDistanceLabel(12_400), "12 km")
     XCTAssertEqual(navOSSCarPlayDistanceLabel(.nan), "")
+    // The phone's `formatDistance` is tested with the same values.
+    XCTAssertEqual(navOSSCarPlayDistanceLabel(994.9), "990 m")
+    XCTAssertEqual(navOSSCarPlayDistanceLabel(995), "1.0 km")
+    XCTAssertEqual(navOSSCarPlayDistanceLabel(999.9), "1.0 km")
+    XCTAssertEqual(navOSSCarPlayDistanceLabel(1_049), "1.0 km")
+    XCTAssertEqual(navOSSCarPlayDistanceLabel(2_550), "2.6 km")
+    XCTAssertEqual(navOSSCarPlayDistanceLabel(9_949), "9.9 km")
+    XCTAssertEqual(navOSSCarPlayDistanceLabel(9_950), "10 km")
   }
 
   func testLongTripLabelsGroupKilometresAndCountDays() {

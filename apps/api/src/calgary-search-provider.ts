@@ -152,6 +152,24 @@ function fuzzyThreshold(normalizedQuery: string): number {
   return 0.66;
 }
 
+/**
+ * `statement_timeout` is enforced by PostgreSQL; `query_timeout` is the client-side margin for a
+ * server that stops answering, which would otherwise leave a search waiting without end.
+ */
+function createSearchPool(connectionString: string | undefined): Pool {
+  const pool = new Pool({
+    ...(connectionString === undefined ? {} : { connectionString }),
+    connectionTimeoutMillis: 2_000,
+    idleTimeoutMillis: 30_000,
+    max: 4,
+    query_timeout: 3_000,
+    statement_timeout: 2_000,
+  });
+  // An idle connection the server drops is reported here; unheard, it would end the process.
+  pool.on('error', () => undefined);
+  return pool;
+}
+
 export function createPostgresCalgarySearchProvider(
   options: CalgarySearchProviderOptions = {},
 ): SearchProvider {
@@ -164,15 +182,7 @@ export function createPostgresCalgarySearchProvider(
     throw new Error('PostgreSQL search database configuration is required.');
   }
 
-  const database: SearchDatabase =
-    options.database ??
-    new Pool({
-      ...(connectionString === undefined ? {} : { connectionString }),
-      connectionTimeoutMillis: 2_000,
-      idleTimeoutMillis: 30_000,
-      max: 4,
-      statement_timeout: 2_000,
-    });
+  const database: SearchDatabase = options.database ?? createSearchPool(connectionString);
   const clock = options.clock ?? Date.now;
   const metadataCacheMs = options.metadataCacheMs ?? DEFAULT_METADATA_CACHE_MS;
   const staleAfterMs = options.staleAfterMs ?? DEFAULT_STALE_AFTER_MS;

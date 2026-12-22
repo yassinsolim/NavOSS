@@ -146,6 +146,55 @@ describe('rendered map places', () => {
     expect(enrichMapPlace(place, candidates)).toBe(place);
   });
 
+  it('does not give a place another place’s details when neither name has Latin letters', () => {
+    const place = {
+      category: 'poi' as const,
+      center: { latitude: 49.1837, longitude: -123.1336 },
+      confidence: 1,
+      id: 'map-poi:茶館:49.18370:-123.13360',
+      label: 'Restaurant',
+      name: '茶館',
+    };
+    const neighbour = {
+      ...place,
+      center: { latitude: 49.1841, longitude: -123.1336 },
+      details: { address: '1 Test Way', phone: '+1 604 555 0100' },
+      id: 'nominatim:node:1',
+    };
+
+    for (const otherName of ['書店', 'Кафе', 'مقهى']) {
+      expect(enrichMapPlace(place, [{ ...neighbour, name: otherName }])).toBe(place);
+    }
+    // The same name still matches, in any script and whatever its case or accents.
+    expect(enrichMapPlace(place, [neighbour]).details).toEqual(neighbour.details);
+    expect(
+      enrichMapPlace({ ...place, name: 'КАФЕ' }, [{ ...neighbour, name: 'Кафе' }]).details,
+    ).toEqual(neighbour.details);
+    expect(
+      enrichMapPlace({ ...place, name: 'Café Été' }, [{ ...neighbour, name: 'cafe ete' }]).details,
+    ).toEqual(neighbour.details);
+  });
+
+  it('matches nothing by a name that has no letters or digits', () => {
+    const place = {
+      category: 'poi' as const,
+      center: { latitude: 51.0447, longitude: -114.0719 },
+      confidence: 1,
+      id: 'map-poi:?:51.04470:-114.07190',
+      label: 'Point Of Interest',
+      name: '?',
+    };
+    const neighbour = {
+      ...place,
+      center: { latitude: 51.0449, longitude: -114.0719 },
+      details: { address: '1 Test Way' },
+      id: 'nominatim:node:1',
+      name: '!!',
+    };
+
+    expect(enrichMapPlace(place, [neighbour])).toBe(place);
+  });
+
   it('prefers a matching OSM identity over branch proximity', () => {
     const place = {
       category: 'poi' as const,

@@ -10,8 +10,9 @@ export type ManeuverDirection =
 
 /**
  * The arrow for a maneuver. A `/v2/routes` step states its direction (`maneuverModifier`); that
- * wins over reading the instruction, which cannot tell "Take exit 248" from going straight and
- * reads "Turn right onto Left Bank Road" as a left turn.
+ * wins over reading the instruction, which cannot tell "Take exit 248" from going straight.
+ * Without one, the first whole word "left" or "right" decides: "Turn right onto Left Bank Road"
+ * is a right turn, and "Continue onto New Brighton Drive" is not a turn.
  */
 export function maneuverDirection(
   maneuverType: string,
@@ -51,11 +52,9 @@ export function maneuverDirection(
   if (normalized.includes('roundabout') || normalized.includes('rotary')) {
     return 'roundabout';
   }
-  if (normalized.includes('left')) {
-    return 'left';
-  }
-  if (normalized.includes('right')) {
-    return 'right';
+  const side = /\b(?:left|right)\b/.exec(normalized)?.[0];
+  if (side === 'left' || side === 'right') {
+    return side;
   }
   if (normalized.includes('arrive') || normalized.includes('destination')) {
     return 'arrive';
