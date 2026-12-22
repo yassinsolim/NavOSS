@@ -461,9 +461,13 @@ export async function loadCustomizedMapStyle(
   try {
     const url = mapStyleUrl(preferences.stylePreset, colorScheme);
     const style = await loadHostedMapStyle(url, fetchImplementation);
+    // Landmarks come from a second style. Losing them must not lose the style that did load,
+    // with the driver's places, transit and buildings choices.
     const landmarkStyle = hasLandmarkLayers(style)
       ? style
-      : await loadHostedMapStyle(mapStyleUrl('day', colorScheme), fetchImplementation);
+      : await loadHostedMapStyle(mapStyleUrl('day', colorScheme), fetchImplementation).catch(
+          () => style,
+        );
     return {
       offline: false,
       style: customizeMapStyle(style, preferences, colorScheme, landmarkStyle),

@@ -202,7 +202,7 @@ export function MapPreferencesSheet({
         <View key={`section-4-${String(fontScale)}`} style={styles.section}>
           <SectionTitle>Route colour</SectionTitle>
           <View
-            accessibilityLabel="Route color"
+            accessibilityLabel="Route colour"
             accessibilityRole="radiogroup"
             style={styles.swatchRow}
           >
