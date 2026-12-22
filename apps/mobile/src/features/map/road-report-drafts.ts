@@ -133,11 +133,16 @@ export function createRoadReportDraft(
   };
 }
 
+/**
+ * The stored drafts. Rejects when storage itself cannot be read: callers write the list back, so
+ * answering "none" there would erase drafts that are still on the phone.
+ */
 export async function loadRoadReportDrafts(now: Date = new Date()): Promise<RoadReportDraft[]> {
+  await pendingWrite;
+  const stored = await AsyncStorage.getItem(STORAGE_KEY);
+  if (stored === null) return [];
   try {
-    await pendingWrite;
-    const stored = await AsyncStorage.getItem(STORAGE_KEY);
-    return stored === null ? [] : normalizeRoadReportDrafts(JSON.parse(stored), now);
+    return normalizeRoadReportDrafts(JSON.parse(stored), now);
   } catch {
     return [];
   }
