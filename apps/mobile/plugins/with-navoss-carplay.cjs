@@ -8,7 +8,7 @@ const {
   withXcodeProject,
 } = require('@expo/config-plugins');
 const { withBuildSourceFile } = require('@expo/config-plugins/build/ios/XcodeProjectFile');
-const { withIosSceneSupport } = require('expo-build-properties/build/iosSceneSupport');
+const { withBuildProperties } = require('expo-build-properties');
 const sourceDirectory = path.join(__dirname, '..', 'carplay', 'ios');
 const vehicleArrowSource = path.join(__dirname, '..', 'assets', 'images', 'vehicle-arrow.png');
 const vehicleCarSource = path.join(__dirname, '..', 'assets', 'images', 'vehicle-car.png');
@@ -206,8 +206,8 @@ function withNavOSSCarPlay(config) {
   if (!carPlayEnabled) {
     // Non-CarPlay builds adopt Expo's supported SDK 57 scene lifecycle (`EXExpoAppSceneDelegate`).
     // `applySceneManifest` above cleared any prior CarPlay/NavOSSPhoneSceneDelegate manifest so
-    // `withIosSceneSupport` owns `UIApplicationSceneManifest` cleanly across `--no-clean` switches.
-    return withIosSceneSupport(config, { ios: { enableSceneSupport: true } });
+    // Expo owns `UIApplicationSceneManifest` cleanly across `--no-clean` switches.
+    return withBuildProperties(config, { ios: { enableSceneSupport: true } });
   }
 
   for (const filePath of sourceFiles) {
