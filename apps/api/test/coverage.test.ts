@@ -23,12 +23,16 @@ const route = vi.fn(() =>
 let app: FastifyInstance;
 
 beforeAll(async () => {
+  // Every case below comes from one address within seconds.
+  vi.stubEnv('SEARCHES_PER_NETWORK_PER_MINUTE', '10000');
+  vi.stubEnv('ROUTES_PER_NETWORK_PER_MINUTE', '10000');
   app = await buildApp({
     searchProvider: { search },
     routeProvider: { getRoutes: route, getEnrichedRoutes: route },
   });
 });
 afterAll(async () => {
+  vi.unstubAllEnvs();
   await app.close();
 });
 beforeEach(() => {

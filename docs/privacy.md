@@ -177,6 +177,10 @@ Before a Google build loads any Google component (the automatic panel, the searc
 
 An enabled build links GooglePlacesSwift 10.15.0 and its underlying Google Places SDK. The SDK's embedded Apple privacy manifest declares Google collection of precise and coarse location for analytics and app functionality; device ID linked to identity for analytics and app functionality; other data linked to identity for analytics; and unlinked performance data, product interaction, and search history for analytics. The manifest declares no tracking. These are Google-controlled SDK declarations beyond the place details NavOSS displays, and App Privacy answers for a Google build must include them.
 
+### Request limits
+
+To stop one network from using up search, routing, Google details or feedback for everyone, the NavOSS API counts these requests by the network they come from: a block of neighbouring internet addresses, not one phone. It keeps a salted fingerprint of that network with the request times in the server's memory: about one minute for searches, tapped places and routes, one hour for feedback, and one day for Google query grants, plus up to one minute until the next cleanup. While a search or route is being processed, the network itself is also held in memory so that requests running at once can be counted. None of this includes search text, places or coordinates, and none of it is logged or stored in PostgreSQL. A request over the limit is refused and can be tried again later. Google query grants also have a daily limit across everyone.
+
 ### Map, road-event, and camera requests
 
 The phone requests map styles, tiles, fonts, and sprites directly from the public OpenFreeMap service. OpenFreeMap therefore receives ordinary network information and the requested map resources, which can indicate the viewed map area. Its policy says regular logs are anonymized without IP addresses, while IP logging may be enabled during a security incident for no more than 30 days.
