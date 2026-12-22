@@ -27,6 +27,10 @@ services:
       COMMUNITY_TRAFFIC_MODE: ${COMMUNITY_TRAFFIC_MODE:-off}
       COMMUNITY_TRAFFIC_ROUTE_MIN_COVERAGE: ${COMMUNITY_TRAFFIC_ROUTE_MIN_COVERAGE:-}
       COMMUNITY_TRAFFIC_TRIP_TRIM_METERS: ${COMMUNITY_TRAFFIC_TRIP_TRIM_METERS:-}
+      # Per-network request limits; blank keeps the defaults (docs/operations/request-limits.md).
+      CONTRIBUTIONS_PER_NETWORK_PER_HOUR: ${CONTRIBUTIONS_PER_NETWORK_PER_HOUR:-}
+      GOOGLE_GRANTS_PER_DAY: ${GOOGLE_GRANTS_PER_DAY:-}
+      GOOGLE_GRANTS_PER_NETWORK_PER_DAY: ${GOOGLE_GRANTS_PER_NETWORK_PER_DAY:-}
       HOST: 0.0.0.0
       MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN:-}
       MAPBOX_VEHICLE_LICENSE_CONFIRMED: ${MAPBOX_VEHICLE_LICENSE_CONFIRMED:-0}
@@ -45,9 +49,13 @@ services:
       PGPASSWORD: ${REPORTS_POSTGRES_PASSWORD}
       PGUSER: navoss
       PORT: 3000
+      ROUTES_CONCURRENT_PER_NETWORK: ${ROUTES_CONCURRENT_PER_NETWORK:-}
+      ROUTES_PER_NETWORK_PER_MINUTE: ${ROUTES_PER_NETWORK_PER_MINUTE:-}
       # off (default), shadow (count only), on (avoid confidently placed official full closures).
       ROUTE_AVOID_CLOSURES: ${ROUTE_AVOID_CLOSURES:-off}
       SEARCH_DATABASE_ENABLED: '1'
+      SEARCHES_CONCURRENT_PER_NETWORK: ${SEARCHES_CONCURRENT_PER_NETWORK:-}
+      SEARCHES_PER_NETWORK_PER_MINUTE: ${SEARCHES_PER_NETWORK_PER_MINUTE:-}
       VALHALLA_STATUS_URL: http://valhalla:8002/status
       VALHALLA_TRACE_URL: http://valhalla:8002/trace_attributes
       VALHALLA_URL: http://valhalla:8002/route
@@ -62,6 +70,7 @@ services:
       - ALL
     mem_limit: 768m
     cpus: 0.75
+    pids_limit: 256
     networks:
       - backend
       - egress
@@ -104,6 +113,7 @@ services:
       - ALL
     mem_limit: 512m
     cpus: 0.5
+    pids_limit: 128
     networks:
       - backend
       - egress
@@ -136,6 +146,7 @@ services:
       - NET_BIND_SERVICE
     mem_limit: 192m
     cpus: 0.25
+    pids_limit: 128
     networks:
       - ingress
     ports:
@@ -169,6 +180,7 @@ services:
     cap_drop:
       - ALL
     cpus: 2
+    pids_limit: 256
     # 2g serves the Alberta+BC graph; the Canada graph needs 4g (docs/architecture/north-america.md).
     mem_limit: ${VALHALLA_MEM_LIMIT:-2g}
     networks:
@@ -191,6 +203,12 @@ services:
       retries: 5
 
   nominatim:
+    # Only what its root start script (useradd, sudo, PostgreSQL's service) has no use for. A full
+    # drop is untested against this image.
+    cap_drop:
+      - MKNOD
+      - NET_RAW
+      - SETFCAP
     image: mediagis/nominatim:5.3
     # The image's start.sh runs under `bash -ex` and traces `useradd -p <password>` in every new
     # container; started as `bash -e` it prints no command. A cluster here is already imported.
@@ -219,11 +237,16 @@ services:
       UPDATE_MODE: none
       WARMUP_ON_STARTUP: 'false'
     cpus: 2.5
+    # PostgreSQL's 30 connections and parallel workers, Gunicorn, and the import's own workers.
+    pids_limit: 1024
     # 6g serves the Alberta+BC index; 8g gives the Canada index more cache.
     mem_limit: ${NOMINATIM_MEM_LIMIT:-6g}
     networks:
       - backend
       - egress
+    # No core dumps: a crash must not write search text to disk.
+    ulimits:
+      core: 0
     security_opt:
       - no-new-privileges:true
     volumes:
@@ -260,10 +283,23 @@ services:
       - log_min_error_statement=panic
       - -c
       - log_parameter_max_length_on_error=0
+    # The entrypoint starts as root, takes ownership of the data directory and switches to postgres.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     cpus: 0.5
+    pids_limit: 256
     mem_limit: 768m
     networks:
       - backend
+    # No core dumps: a crash must not write reports to disk.
+    ulimits:
+      core: 0
     security_opt:
       - no-new-privileges:true
     volumes:

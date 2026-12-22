@@ -156,6 +156,18 @@
           displays, and App Privacy answers for a Google build must include them.
         </p>
         <p>
+          To stop one network from using up search, routing, Google details or feedback for
+          everyone, the NavOSS API counts these requests by the network they come from: a block of
+          neighbouring internet addresses, not one phone. It keeps a salted fingerprint of that
+          network with the request times in the server's memory: about one minute for searches,
+          tapped places and routes, one hour for feedback, and one day for Google query grants, plus
+          up to one minute until the next cleanup. While a search or route is being processed, the
+          network itself is also held in memory so that requests running at once can be counted.
+          None of this includes search text, places or coordinates, and none of it is logged or
+          stored in PostgreSQL. A request over the limit is refused and can be tried again later.
+          Google query grants also have a daily limit across everyone.
+        </p>
+        <p>
           Map style, navigation orientation, tilt, map-content visibility, safety-camera marker
           visibility, and route-color choices are stored only inside the app on the device. NavOSS
           does not receive these settings or use them for analytics. Hiding camera markers does not
@@ -182,12 +194,13 @@
         <p>
           Contribute sends private beta feedback to NavOSS without an account, device identifier, or
           precise coordinate. To limit abuse, the API keeps a salted, process-local fingerprint of
-          the source network address for up to one hour; it is not logged or stored in PostgreSQL.
-          Accepted submissions contain a fixed type, description, optional place or road label,
-          timestamps, random identifiers, and review status. They are not public and are scheduled
-          for deletion from the live database after 90 days; bounded backups may retain a deleted
-          row for up to 14 additional days. Failed submissions remain only on the device for retry,
-          up to 25 attempts.
+          the source network address for up to one hour after the last submission, plus up to one
+          minute until the next cleanup; it is not logged or stored in PostgreSQL. Accepted
+          submissions contain a fixed type, description, optional place or road label, timestamps,
+          random identifiers, and review status. They are not public and are scheduled for deletion
+          from the live database after 90 days; bounded backups may retain a deleted row for up to
+          14 additional days. Failed submissions remain only on the device for retry, up to 25
+          attempts.
         </p>
         <p>
           NavOSS does not automatically transmit raw feedback descriptions to an AI provider.
