@@ -39,7 +39,9 @@ callback, a JSON key or an error code changes meaning. The JS contract version (
 build its capabilities from the core it actually loaded.
 An added optional snapshot key changes neither: the Kotlin side passes the snapshot JSON through
 untouched, and JS reading an older core finds the key absent and behaves as before
-(`rawCourseDegrees` was added this way under ABI 2 and contract v11).
+(`rawCourseDegrees` was added this way under ABI 2 and contract v11, and so were `fixTimestampMs`,
+the time the trip's raw fix was measured, and `rerouteDeclined`, set after "Keep mine" until a
+new offer, a rejoin or a mode change).
 
 Version 2 (review of the first implementation) changed, against version 1:
 

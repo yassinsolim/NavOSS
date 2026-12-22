@@ -37,12 +37,14 @@ grep -qx "$SWIFT_ANDROID_SDK_ID" <<<"$(swift sdk list 2>/dev/null)" ||
 # NAVOSS_HOST_HTTP: HTTP goes through the Kotlin host, so the URLSession adapter and with it
 # FoundationNetworking (libcurl) are left out. The test builds keep the adapter: the iOS tests
 # stub URLSession; the facade tests and the Kotlin test use the host transport this build ships.
-# Prefix-map the checkout and scratch paths and omit the ELF build-id so two clean builds of the
-# same commit do not diverge on host checkout paths or random build IDs.
+# Prefix-map the checkout and scratch paths, omit the ELF build-id, and turn off incremental LLVM
+# codegen, whose per-object `.swift_modhash` hashes the IR before the prefix maps apply, so two
+# clean builds of the same commit do not diverge on host checkout paths or random build IDs.
 build=(swift build -c release --product NavOSSCore --swift-sdk "$SWIFT_ANDROID_SDK_ID"
   --triple "$SWIFT_ANDROID_TRIPLE" --scratch-path "$scratch"
   -Xswiftc -DNAVOSS_HOST_HTTP
   -Xswiftc -file-prefix-map -Xswiftc "$package=/src/navoss-navigation"
+  -Xswiftc -Xfrontend -Xswiftc -disable-incremental-llvm-codegen
   -Xswiftc -debug-prefix-map -Xswiftc "$package=/src/navoss-navigation"
   -Xswiftc -debug-prefix-map -Xswiftc "$scratch=/build/swiftpm"
   -Xcc "-ffile-prefix-map=$package=/src/navoss-navigation"
