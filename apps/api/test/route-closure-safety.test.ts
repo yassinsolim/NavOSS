@@ -375,6 +375,32 @@ describe('closure safety review: detached shadow and cached refreshes', () => {
       feed.stop();
     }
   });
+
+  it('answers the ordinary route when the service closes while the baseline is on its way', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const sources = recordedClosureSources(() => pointCase.now);
+    await sources.ready();
+    const replay = recordedClosureProvider();
+    const baseline = Promise.withResolvers<typeof pointCase.before>();
+    const routing = remember(
+      createClosureRouting(
+        { ...replay.provider, getEnrichedRoutes: () => baseline.promise },
+        sources.service,
+        { mode: 'on', clock: () => pointCase.now },
+      ),
+    );
+    try {
+      const answer = enriched(routing)(pointCase.request);
+      routing.close();
+      baseline.resolve(pointCase.before);
+      expect(await answer).toEqual(pointCase.before);
+      await nextTurn();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
 });
 
 describe('closure safety review: barricade direction and private counters', () => {
