@@ -58,10 +58,9 @@ public final class NavOSSOfflineRouter: @unchecked Sendable {
             let trips = try navOSSOfflineTrips(
               fromValhallaJSON: data, destination: destination, waypoints: waypoints,
               preferences: preferences)
-            guard navOSSOfflineTripsStayInside(trips, region: installed.region) else {
-              throw NavOSSOfflineRoutingError.routeLeavesCoverage
-            }
-            return trips
+            let covered = navOSSOfflineTripsInside(trips, region: installed.region)
+            guard !covered.isEmpty else { throw NavOSSOfflineRoutingError.routeLeavesCoverage }
+            return covered
           })
       }
     }
