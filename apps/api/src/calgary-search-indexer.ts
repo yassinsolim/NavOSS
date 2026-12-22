@@ -19,6 +19,9 @@ const DEFAULT_PAGE_SIZE = 10_000;
 const DEFAULT_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1_000;
 const DEFAULT_RETRY_INTERVAL_MS = 15 * 60 * 1_000;
 const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
+/** Far longer than a refresh takes, so another indexer's tables are never mistaken for leftovers. */
+const STAGING_TABLE_MAX_AGE_MS = 6 * 60 * 60 * 1_000;
+const STAGING_TABLE_PATTERN = /^calgary_search_(?:places|metadata)_([0-9a-z]+)_[0-9a-z]+$/;
 
 const PointSchema = z.object({
   coordinates: z.tuple([z.coerce.number(), z.coerce.number()]),
@@ -272,6 +275,37 @@ async function currentSourceCounts(
   );
 }
 
+/**
+ * Whether a table is a staging table that a refresh created long enough ago to have been abandoned
+ * (its process was killed or lost its connection). The live and `_previous` tables never match.
+ */
+export function isAbandonedStagingTable(tableName: string, now: number): boolean {
+  const createdAt = STAGING_TABLE_PATTERN.exec(tableName)?.[1];
+  return createdAt !== undefined && now - parseInt(createdAt, 36) > STAGING_TABLE_MAX_AGE_MS;
+}
+
+/** Drops abandoned staging tables, each about the size of the live index. */
+export async function dropAbandonedStagingTables(client: PoolClient, now: number): Promise<void> {
+  const response = await client.query(
+    `SELECT relname AS name FROM pg_class
+     WHERE relkind = 'r' AND relname LIKE 'calgary\\_search\\_%' AND pg_table_is_visible(oid)`,
+  );
+  const abandoned = z
+    .array(z.object({ name: z.string() }))
+    .parse(response.rows)
+    .filter(({ name }) => isAbandonedStagingTable(name, now));
+  if (abandoned.length === 0) return;
+  // A session PostgreSQL has not yet noticed is dead may still hold a lock: leave it for next time.
+  await client.query("SET lock_timeout = '5s'");
+  try {
+    for (const { name } of abandoned) {
+      await client.query(`DROP TABLE IF EXISTS ${name}`);
+    }
+  } finally {
+    await client.query('RESET lock_timeout');
+  }
+}
+
 async function createStagingTables(client: PoolClient, suffix: string): Promise<void> {
   await client.query('CREATE EXTENSION IF NOT EXISTS pg_trgm');
   await client.query(`
@@ -472,6 +506,12 @@ export async function syncCalgarySearchIndex(options: IndexerOptions): Promise<{
     ]);
     validateDatasetSnapshot('business', businessSnapshot, previousCounts.business);
     validateDatasetSnapshot('address', addressSnapshot, previousCounts.address);
+    await dropAbandonedStagingTables(client, Date.now()).catch((error: unknown) => {
+      // Leftovers cost only disk space, so they never stop a refresh.
+      console.warn(
+        `Abandoned Calgary search tables were not removed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    });
     await createStagingTables(client, suffix);
     const businesses = await ingestDataset(client, {
       datasetId: BUSINESS_DATASET_ID,

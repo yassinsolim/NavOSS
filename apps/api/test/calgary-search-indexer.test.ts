@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   assertDatasetSnapshotStable,
+  isAbandonedStagingTable,
   normalizeAddressRow,
   normalizeBusinessRow,
   validateDatasetSnapshot,
@@ -25,6 +26,27 @@ describe('Calgary search index normalization', () => {
         { count: 418_470, updatedAt },
       );
     }).toThrow('changed during indexing');
+  });
+
+  it('recognises only staging tables left by an indexer that is long gone', () => {
+    const now = Date.parse('2026-12-14T12:00:00Z');
+    const stagedHoursAgo = (hours: number) => `${(now - hours * 3_600_000).toString(36)}_1a`;
+
+    expect(isAbandonedStagingTable(`calgary_search_places_${stagedHoursAgo(7)}`, now)).toBe(true);
+    expect(isAbandonedStagingTable(`calgary_search_metadata_${stagedHoursAgo(7)}`, now)).toBe(true);
+    // Another indexer may still be filling these.
+    expect(isAbandonedStagingTable(`calgary_search_places_${stagedHoursAgo(5)}`, now)).toBe(false);
+    expect(isAbandonedStagingTable(`calgary_search_places_${stagedHoursAgo(-1)}`, now)).toBe(false);
+    for (const kept of [
+      'calgary_search_places',
+      'calgary_search_metadata',
+      'calgary_search_places_previous',
+      'calgary_search_metadata_previous',
+      `calgary_search_other_${stagedHoursAgo(7)}`,
+      `my_calgary_search_places_${stagedHoursAgo(7)}`,
+    ]) {
+      expect(isAbandonedStagingTable(kept, now)).toBe(false);
+    }
   });
 
   it('normalizes Cosmos Collision from the official business dataset', () => {
