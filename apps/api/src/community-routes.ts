@@ -34,6 +34,7 @@ import {
 import { networkBucket } from './community-trust.js';
 import { createContributionRateLimiter } from './contribution-rate-limiter.js';
 import { createProblem } from './problem.js';
+import { registerRequestLimits, requestLimitsFromEnvironment } from './request-limits.js';
 
 type TypedApp = FastifyInstance<
   RawServerDefault,
@@ -159,6 +160,7 @@ export interface CommunityRouteOptions {
 
 export function registerCommunityRoutes(app: TypedApp, options: CommunityRouteOptions): void {
   const clockMs = (): number => options.clock().getTime();
+  registerRequestLimits(app, { clock: clockMs, settings: requestLimitsFromEnvironment() });
   // In-memory network risk buckets (IPv4 /24, IPv6 /48), salted and hashed, never persisted.
   const writeLimiter = createContributionRateLimiter({
     clock: clockMs,
