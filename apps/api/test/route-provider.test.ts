@@ -340,9 +340,7 @@ describe('Valhalla route provider', () => {
         fetchImplementation: () => Promise.resolve(new Response(JSON.stringify(body), { status })),
       });
 
-    await expect(answering(response).getRoutes(request)).rejects.toBeInstanceOf(
-      RouteNotFoundError,
-    );
+    await expect(answering(response).getRoutes(request)).rejects.toBeInstanceOf(RouteNotFoundError);
     // A point that snaps to no road (Valhalla 171) is still not "no road route".
     const other = await answering({ code: 'NoSegment', message: response.message })
       .getRoutes(request)
