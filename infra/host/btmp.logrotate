@@ -1,0 +1,10 @@
+# Failed logins. Replaces Ubuntu's /etc/logrotate.d/btmp (monthly) under the same name: logrotate
+# rejects a log listed in two files. `ifempty` lets old copies age out when nobody fails to log in.
+/var/log/btmp {
+        daily
+        rotate 6
+        maxage 7
+        missingok
+        ifempty
+        create 0660 root utmp
+}
