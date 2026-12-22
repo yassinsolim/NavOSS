@@ -297,6 +297,47 @@ final class CommunityTrafficTripRestrictionTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(resumedAt.timeIntervalSince(pausedAt), 300)
   }
 
+  func testAServiceUnavailableCredentialAfterARefusedUploadOnlyPauses() async {
+    let clock = Clock(start)
+    let transport = RuleTransport(clock: clock)
+    // The first upload is answered 401 and the request for a new credential 503.
+    await transport.configure(
+      credentials: [
+        .success(NavOSSTrafficCredential(expiresAt: start.addingTimeInterval(7_200), value: "c1")),
+        .failure(.serviceUnavailable(retryAfterSeconds: nil)),
+      ],
+      uploads: [.unauthorized])
+    let session = NavOSSTrafficSharingSession(transport: transport, now: { clock.value })
+    await session.setEnabled(true)
+    await session.startTrip(protectedPoints: [origin])
+    var pausedAt: Date?
+    var resumedAt: Date?
+    for fix in drive(from: start, count: 600) {
+      clock.value = fix.timestamp
+      await session.ingest(fix)
+      await session.drain()
+      let sent = await transport.transmitted.count
+      if sent == 1, pausedAt == nil {
+        pausedAt = fix.timestamp
+        let state = await session.state
+        XCTAssertEqual(
+          state,
+          .paused(
+            until: fix.timestamp.addingTimeInterval(
+              NavOSSTrafficSharingSession.unavailablePauseSeconds)),
+          "a 503 pauses; it does not end sharing for the trip")
+      }
+      if sent == 2, resumedAt == nil { resumedAt = fix.timestamp }
+    }
+    guard let pausedAt else { return XCTFail("the first batch was sent") }
+    guard let resumedAt else { return XCTFail("sharing resumes once the pause is over") }
+    XCTAssertGreaterThanOrEqual(resumedAt.timeIntervalSince(pausedAt), 300)
+    let state = await session.state
+    let credentials = await transport.credentialRequests
+    XCTAssertEqual(state, .sharing)
+    XCTAssertEqual(credentials, 3, "one new credential is asked for after the pause")
+  }
+
   func testARateLimitHoldsForTheRestOfTheTripWhateverTheSwitchDoes() async {
     let clock = Clock(start)
     let transport = RuleTransport(clock: clock)
