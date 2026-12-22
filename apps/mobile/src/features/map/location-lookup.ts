@@ -32,6 +32,12 @@ export function phoneWatchFix(
   return { state: state === 'denied' ? 'denied' : 'visible', stopsFirstFixSearch: true };
 }
 
+export interface LookupOutcome {
+  applyFix: boolean;
+  /** None: leave the location state as it is. */
+  state?: Extract<LocationState, 'error' | 'visible'>;
+}
+
 /**
  * What a settled lookup may change: whether to put its fix on the map, and the location state
  * (none: leave everything as it is).
@@ -57,7 +63,7 @@ export function lookupOutcome({
   found: boolean;
   now: LookupLedger;
   started: LookupLedger;
-}): { applyFix: boolean; state?: Extract<LocationState, 'error' | 'visible'> } {
+}): LookupOutcome {
   if (!android)
     return found ? { applyFix: true, state: 'visible' } : { applyFix: false, state: 'error' };
   if (now.latestLookup !== started.latestLookup) return { applyFix: false };

@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import NavOSSNavigation, {
   type NativeCarPlayTrip,
   type NativeOfflinePlace,
+  type NativeOfflineRegion,
   type NativeOfflineState,
 } from '../../../modules/navoss-navigation';
 import { isStyleSpecification } from '../map/map-preferences';
@@ -105,20 +106,59 @@ export function setPreferOfflineMaps(prefer: boolean): void {
   NavOSSNavigation.setPreferOfflineMaps(prefer);
 }
 
+/**
+ * Which map a view centred on `near` draws: `'hosted'`, or the id of the downloaded region to draw
+ * instead. The native store decides the same way; this answer only says when to ask it again.
+ *
+ * Without a network every view is drawn from a download. "Prefer offline maps" applies only inside
+ * a downloaded region, because the rest of the map would be blank.
+ */
+export function offlineMapChoice(
+  { networkAvailable, preferOffline, regions }: NativeOfflineState,
+  near: Coordinate | undefined,
+): string {
+  const installed = regions.filter((region) => region.installedVersion !== undefined);
+  if (installed.length === 0) return 'hosted';
+  if (networkAvailable) {
+    if (!preferOffline) return 'hosted';
+    if (near !== undefined && !offlineRegionCovers([near])) return 'hosted';
+  }
+  const containing =
+    near === undefined
+      ? []
+      : installed.filter(
+          ({ bounds: [west, south, east, north] }) =>
+            near.longitude >= west &&
+            near.longitude <= east &&
+            near.latitude >= south &&
+            near.latitude <= north,
+        );
+  const area = ({ bounds: [west, south, east, north] }: NativeOfflineRegion) =>
+    (east - west) * (north - south);
+  return (containing.length > 0 ? containing : installed).reduce((widest, region) =>
+    area(region) > area(widest) ? region : widest,
+  ).id;
+}
+
 /** An installed offline style, bound to local files, and whether the map should use it now. */
 export interface OfflineStyleSource {
   style: (slug: string) => StyleSpecification | undefined;
   use: boolean;
 }
 
-export function offlineStyleSource(): OfflineStyleSource | undefined {
+/** The offline style for a view centred on `near` (unknown: the widest installed region). */
+export function offlineStyleSource(near?: Coordinate): OfflineStyleSource | undefined {
   let use = false;
   const cache = new Map<string, StyleSpecification | undefined>();
   const style = (slug: string) => {
     if (!cache.has(slug)) {
       let parsed: StyleSpecification | undefined;
       try {
-        const bound = NavOSSNavigation.getOfflineMapStyle(slug, null, null);
+        const bound = NavOSSNavigation.getOfflineMapStyle(
+          slug,
+          near?.latitude ?? null,
+          near?.longitude ?? null,
+        );
         if (bound !== null) {
           use = bound.use;
           const value: unknown = JSON.parse(bound.style);

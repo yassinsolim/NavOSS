@@ -349,7 +349,18 @@ export function useMapController() {
   const [isIdleCameraFollowing, setIsIdleCameraFollowing] = useState(true);
 
   const { preferences: mapPreferences, updatePreferences } = useMapPreferences();
-  const { darkMap, mapStyle, offline: mapStyleOffline } = useMapStyle(mapPreferences, colorScheme);
+  const viewCenter =
+    visibleBox === undefined
+      ? undefined
+      : {
+          latitude: (visibleBox.south + visibleBox.north) / 2,
+          longitude: (visibleBox.west + visibleBox.east) / 2,
+        };
+  const {
+    darkMap,
+    mapStyle,
+    offline: mapStyleOffline,
+  } = useMapStyle(mapPreferences, colorScheme, viewCenter);
 
   // A notice that stays until dismissed keeps its own slot: a later transient notice cannot
   // replace it (see `map-notice-slots`).
@@ -700,9 +711,8 @@ export function useMapController() {
   };
 
   const handleChangeQuery = (value: string) => {
-    search.setCategorySearchActive(false);
+    search.endCategorySearch();
     invalidatePlaceInteraction();
-    search.setSelectedCategoryId(undefined);
     search.setQuery(value);
     setSelectedResult(undefined);
     if (value.trim().length > 0) setIsIdleCameraFollowing(false);
@@ -718,15 +728,11 @@ export function useMapController() {
   const handleClear = () => {
     cameraAlerts.reset();
     stopNavigationAnnouncements();
-    search.setCategorySearchActive(false);
-    search.invalidate();
+    search.clear();
     invalidatePlaceInteraction();
     planner.abort();
     setIsNavigationCameraFollowing(true);
     setIsIdleCameraFollowing(true);
-    search.setQuery('');
-    search.resetResults();
-    search.setSelectedCategoryId(undefined);
     setShortcutBeingSet(undefined);
     setSelectedResult(undefined);
     setRouteState({ type: 'idle' });
@@ -734,15 +740,12 @@ export function useMapController() {
 
   const handleSelectResult = (result: SearchResult) => {
     Keyboard.dismiss();
-    search.setCategorySearchActive(false);
-    search.invalidate();
+    search.clear();
     const interactionId = invalidatePlaceInteraction();
     planner.abort();
     setIsIdleCameraFollowing(false);
     setRouteState({ type: 'idle' });
     search.setQuery(result.name);
-    search.resetResults();
-    search.setSelectedCategoryId(undefined);
     setSelectedResult(result);
     if (shortcutBeingSet !== undefined) {
       if (shortcutBeingSet === 'home') setHomeDestination(result);
@@ -771,7 +774,7 @@ export function useMapController() {
       return;
     }
     Keyboard.dismiss();
-    search.setCategorySearchActive(true);
+    search.beginCategorySearch();
     invalidatePlaceInteraction();
     planner.abort();
     setIsIdleCameraFollowing(false);
@@ -788,15 +791,11 @@ export function useMapController() {
   };
 
   const beginShortcutSetup = (shortcut: 'home' | 'work') => {
-    search.setCategorySearchActive(false);
-    search.invalidate();
+    search.clear();
     setActiveTab('explore');
     setIsMoreCategoriesVisible(false);
-    search.setSelectedCategoryId(undefined);
     setSelectedResult(undefined);
     setIsIdleCameraFollowing(false);
-    search.setQuery('');
-    search.resetResults();
     setShortcutBeingSet(shortcut);
   };
 
@@ -847,8 +846,7 @@ export function useMapController() {
     Keyboard.dismiss();
     invalidatePlaceInteraction();
     const destination = droppedPinResult(coordinate);
-    search.setQuery('');
-    search.resetResults();
+    search.clear();
     setSelectedResult(destination);
     haptics.impact();
     void planner.calculateRoute(destination);
@@ -970,8 +968,7 @@ export function useMapController() {
     }
 
     Keyboard.dismiss();
-    search.setQuery('');
-    search.resetResults();
+    search.clear();
     setSelectedResult(place);
     setIsIdleCameraFollowing(false);
     setSelectedPlaceSaved(isFavoriteDestination(place.id));
@@ -1012,7 +1009,7 @@ export function useMapController() {
     }
     const parkingCategory = exploreCategoryById('parking');
     Keyboard.dismiss();
-    search.setCategorySearchActive(true);
+    search.beginCategorySearch();
     invalidatePlaceInteraction();
     setSelectedPlaceSaved(false);
     setSelectedResult(undefined);
@@ -1083,7 +1080,7 @@ export function useMapController() {
     setIsIdleCameraFollowing(true);
     setRouteState({ type: 'idle' });
     setSelectedResult(undefined);
-    search.setQuery('');
+    search.clear();
     if (userCoordinate === undefined) {
       cameraRef.current?.flyTo({ center: CANADA_CENTER, duration: 650, zoom: 3.2 });
     }
@@ -1390,7 +1387,7 @@ export function useMapController() {
     resetTrip();
     setIsIdleCameraFollowing(true);
     setSelectedResult(undefined);
-    search.setQuery('');
+    search.clear();
     setRouteState({ type: 'idle' });
   };
 
@@ -1450,8 +1447,9 @@ export function useMapController() {
   const handleSelectTab = (tab: AppTab) => {
     Keyboard.dismiss();
     if (tab !== 'explore') {
-      search.setCategorySearchActive(false);
-      search.invalidate();
+      // A typed search may finish behind the other tab. A category search would also move the
+      // map there, so it is dropped instead of being left on "loading".
+      if (search.isCategorySearchPending()) search.clear();
       setShortcutBeingSet(undefined);
     }
     setActiveTab(tab);

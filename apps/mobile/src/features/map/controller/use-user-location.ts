@@ -37,10 +37,10 @@ import {
   mapRegionForCoordinate,
   TORONTO_CAMERA_BOUNDS,
 } from '@/features/map/map-region';
+import { lookUpRouteOrigin } from '@/features/map/route-origin-lookup';
 import {
   currentLocationFix,
   deviceLacksGps,
-  newestValidRouteOriginSample,
   routeOriginFailureMessage,
   routeOriginSampleFromLocation,
   routeRequestOriginFromSample,
@@ -203,66 +203,47 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
   const getFreshLocationSample = async (
     signal: AbortSignal,
   ): Promise<RouteOriginSample | undefined> => {
-    // Read through a function: the signal flips while these lookups are awaiting.
-    const aborted = () => signal.aborted;
-    if (aborted()) return undefined;
-    const cached = routeOriginSampleRef.current;
-    if (routeRequestOriginFromSample(cached) !== undefined) return cached;
-
-    setLocationState('locating');
-    const started = beginLookup();
-    const granted = await ensureForegroundLocationPermission(
-      Location.getForegroundPermissionsAsync,
-      Location.requestForegroundPermissionsAsync,
-    );
-    setLocationPermission(granted ? 'granted' : 'denied');
-    if (aborted()) return undefined;
-    if (!granted) {
-      setLocationState('denied');
+    const found = await lookUpRouteOrigin(signal, {
+      applySample,
+      begin: beginLookup,
+      cachedSample: () => routeOriginSampleRef.current,
+      ensurePermission: () =>
+        ensureForegroundLocationPermission(
+          Location.getForegroundPermissionsAsync,
+          Location.requestForegroundPermissionsAsync,
+        ),
+      findFix: async () =>
+        (await Location.getLastKnownPositionAsync({ maxAge: 15_000, requiredAccuracy: 100 })) ??
+        (await currentLocationFix(
+          {
+            currentPosition: () =>
+              Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+            servicesEnabled: Location.hasServicesEnabledAsync,
+          },
+          IS_ANDROID,
+        )),
+      isNewest: (started) => started.latestLookup === lookupLedgerRef.current.latestLookup,
+      outcomeOf,
+      recordFix: recordFreeDriveFix,
+      sampleFrom: routeOriginSampleFromLocation,
+      setPermission: (granted) => {
+        setLocationPermission(granted ? 'granted' : 'denied');
+      },
+      setState: setLocationState,
+    });
+    if (found === 'denied') {
       throw new RouteOriginUnavailableError(
         `Allow NavOSS to use your location in ${IS_ANDROID ? 'Settings' : 'iPhone Settings'} to calculate a route.`,
       );
     }
-
-    const lastKnown = await Location.getLastKnownPositionAsync({
-      maxAge: 15_000,
-      requiredAccuracy: 100,
-    });
-    const location =
-      lastKnown ??
-      (await currentLocationFix(
-        {
-          currentPosition: () =>
-            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-          servicesEnabled: Location.hasServicesEnabledAsync,
-        },
-        IS_ANDROID,
-      ));
-    if (aborted()) return undefined;
-    if (location === 'no-fix' || location === 'services-off') {
-      const failed = outcomeOf(started, false);
-      if (failed.state !== undefined) setLocationState(failed.state);
+    if (found === 'no-fix' && IS_ANDROID && getLocationAvailability() === 'no-gps') {
       // Android: a device without GPS (a handheld) can only have a Wi-Fi position; say so.
-      const failure =
-        location === 'no-fix' && IS_ANDROID && getLocationAvailability() === 'no-gps'
-          ? 'no-gps'
-          : location;
-      throw new RouteOriginUnavailableError(routeOriginFailureMessage(failure));
+      throw new RouteOriginUnavailableError(routeOriginFailureMessage('no-gps'));
     }
-    const sample = routeOriginSampleFromLocation(location);
-    // A stale lookup (Android: a newer one has started) still answers its route request, but
-    // leaves the map to the newer one.
-    const found = outcomeOf(started, true);
-    if (found.applyFix) recordFreeDriveFix(location);
-    const selectedSample = newestValidRouteOriginSample(sample, routeOriginSampleRef.current);
-    const routeOrigin = routeRequestOriginFromSample(selectedSample);
-    if (selectedSample === undefined || routeOrigin === undefined) {
-      throw new RouteOriginUnavailableError(routeOriginFailureMessage('stale-fix'));
+    if (typeof found === 'string') {
+      throw new RouteOriginUnavailableError(routeOriginFailureMessage(found));
     }
-    if (aborted()) return undefined;
-    if (found.applyFix) applySample(selectedSample);
-    if (found.state !== undefined) setLocationState(found.state);
-    return selectedSample;
+    return found;
   };
 
   const getCurrentRouteOrigin = async (

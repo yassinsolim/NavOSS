@@ -8,7 +8,18 @@ The 2026-11-15 Release simulator Canada pass on `14dae86` against production was
 
 ## Next build (after build 87)
 
-Nothing has been merged to `main` after build 87's commit (`9088968`) at the time of writing.
+This list is not complete: it holds only the phone changes below. Their logic has unit tests; the
+screens around it have not been run.
+
+- [ ] **Search and tabs.** Tap a category and switch tab before it answers: the map does not move
+      and Explore is not left on "loading". Clear a search just as it answers: the map stays put.
+- [ ] **Location dot.** Ask for a route, cancel at once: the location control does not stay on
+      "locating".
+- [ ] **Offline map.** With Alberta or Calgary downloaded and "Prefer offline maps" on, pan out of
+      the region and back: the map changes to the hosted style and back, without reloading while
+      panning inside the region.
+- [ ] **Android updates.** With an update offered, turn the network off and tap **Check now**: the
+      offer stays.
 
 ## Build 87, in testers' hands
 
