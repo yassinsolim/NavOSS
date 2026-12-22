@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CommunityReportQuerySchema,
   communityAssertionClientData,
   CommunityReportResponseSchema,
   CommunityReportSubmissionRequestSchema,
@@ -81,5 +82,21 @@ describe('community report contracts', () => {
     expect(communityAssertionClientData('c2', { kind: 'delete-installation' })).not.toBe(
       communityAssertionClientData('c1', { kind: 'delete-installation' }),
     );
+  });
+
+  it('accepts every 0.5° box on the 0.05° grid, which doubles can measure as slightly wider', () => {
+    const refused: string[] = [];
+    // The longitudes of Canada, each as the phone and the native client write it.
+    for (let cell = -2_820; cell <= -1_040; cell += 1) {
+      const west = Number((cell * 0.05).toFixed(2));
+      const east = Number(((cell + 10) * 0.05).toFixed(2));
+      const query = { east: String(east), north: '51.25', south: '50.75', west: String(west) };
+      if (!CommunityReportQuerySchema.safeParse(query).success) refused.push(query.west);
+    }
+    expect(refused).toEqual([]);
+
+    const box = { east: '-63.9', north: '51.25', south: '50.75', west: '-64.4' };
+    expect(CommunityReportQuerySchema.safeParse({ ...box, east: '-63.85' }).success).toBe(false);
+    expect(CommunityReportQuerySchema.safeParse({ ...box, north: '51.3' }).success).toBe(false);
   });
 });

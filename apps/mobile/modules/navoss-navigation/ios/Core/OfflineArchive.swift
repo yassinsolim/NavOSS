@@ -119,6 +119,10 @@ private final class GzipInflater {
             throw NavOSSOfflineArchiveError.corrupt("data after gzip member")
           }
           return
+        case Z_BUF_ERROR where stream.avail_in == 0:
+          // The chunk ended exactly as the output buffer filled: nothing is wrong, the next
+          // chunk continues the stream (and `finish` reports a stream that never ends).
+          return
         case Z_DATA_ERROR where stream.total_out == 0 && produced == 0:
           throw NavOSSOfflineArchiveError.notGzip
         default:

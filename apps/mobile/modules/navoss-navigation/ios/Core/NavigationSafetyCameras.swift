@@ -97,26 +97,48 @@ struct NavigationSafetyCameraIndex {
   init(cameras: [NavOSSSafetyCamera], route: RoutePolyline) {
     self.cameras = cameras
     var approaches: [Approach] = []
+    let maximumOffset = navigationSafetyCameraMaximumRouteOffsetMeters
     for (cameraIndex, camera) in cameras.enumerated() where camera.coordinate.isValid {
-      for segmentIndex in route.segmentIndices(
-        near: camera.coordinate,
-        radiusMeters: navigationSafetyCameraMaximumRouteOffsetMeters
-      ) {
-        guard let approach = Self.approach(
-          of: camera.coordinate,
-          onto: route.segments[segmentIndex]
-        ), approach.offsetMeters <= navigationSafetyCameraMaximumRouteOffsetMeters
-        else {
+      for segmentIndex in route.segmentIndices(near: camera.coordinate, radiusMeters: maximumOffset)
+      {
+        let segment = route.segments[segmentIndex]
+        guard let projection = Self.projection(of: camera.coordinate, onto: segment) else {
           continue
         }
-        approaches.append(
-          Approach(
-            alongMeters: approach.alongMeters,
-            cameraIndex: cameraIndex,
-            courseDegrees: route.segments[segmentIndex].courseDegrees,
-            offsetMeters: approach.offsetMeters
+        if projection.fraction > 0, projection.fraction <= 1 {
+          guard projection.offsetMeters <= maximumOffset else { continue }
+          approaches.append(
+            Approach(
+              alongMeters: segment.cumulativeDistanceMeters
+                + segment.lengthMeters * projection.fraction,
+              cameraIndex: cameraIndex,
+              courseDegrees: segment.courseDegrees,
+              offsetMeters: projection.offsetMeters
+            )
           )
-        )
+        } else if projection.fraction > 1, projection.endOffsetMeters <= maximumOffset,
+          segmentIndex + 1 < route.segments.count
+        {
+          // Past the end of this segment and before the start of the next: the outside of a
+          // bend. Where the road only curves, that is still beside it, at the shared vertex; at
+          // a turn it is beyond the corner and stays out.
+          let next = route.segments[segmentIndex + 1]
+          guard
+            navigationCourseDifferenceDegrees(segment.courseDegrees, next.courseDegrees)
+              <= navigationSafetyCameraMaximumDirectionDeltaDegrees,
+            let onto = Self.projection(of: camera.coordinate, onto: next), onto.fraction <= 0
+          else {
+            continue
+          }
+          approaches.append(
+            Approach(
+              alongMeters: next.cumulativeDistanceMeters,
+              cameraIndex: cameraIndex,
+              courseDegrees: segment.courseDegrees,
+              offsetMeters: projection.endOffsetMeters
+            )
+          )
+        }
       }
     }
     self.approaches = approaches.sorted { $0.alongMeters < $1.alongMeters }
@@ -178,13 +200,15 @@ struct NavigationSafetyCameraIndex {
     return best
   }
 
-  /// Projection of `coordinate` onto `segment` without clamping to it. A camera projecting
-  /// before or past a segment does not sit beside that segment; a shared vertex belongs to the
-  /// incoming segment, not to the road turned onto.
-  private static func approach(
+  /// Projection of `coordinate` onto the line through `segment`, without clamping to it: the
+  /// fraction of the segment at the foot of the perpendicular, the offset from that foot, and the
+  /// offset from the segment's end. A camera projecting before or past a segment does not sit
+  /// beside that segment; a shared vertex belongs to the incoming segment, not to the road
+  /// turned onto.
+  private static func projection(
     of coordinate: NavigationCoordinate,
     onto segment: RouteSegment
-  ) -> (alongMeters: Double, offsetMeters: Double)? {
+  ) -> (fraction: Double, offsetMeters: Double, endOffsetMeters: Double)? {
     let longitudeScale = cos(coordinate.latitude * .pi / 180)
     let startX = (segment.start.longitude - coordinate.longitude)
       * navigationMetersPerDegreeLatitude * longitudeScale
@@ -198,12 +222,10 @@ struct NavigationSafetyCameraIndex {
       return nil
     }
     let fraction = -(startX * segmentX + startY * segmentY) / lengthSquared
-    guard fraction > 0, fraction <= 1 else {
-      return nil
-    }
     return (
-      segment.cumulativeDistanceMeters + segment.lengthMeters * fraction,
-      hypot(startX + segmentX * fraction, startY + segmentY * fraction)
+      fraction,
+      hypot(startX + segmentX * fraction, startY + segmentY * fraction),
+      hypot(startX + segmentX, startY + segmentY)
     )
   }
 }

@@ -880,7 +880,9 @@ final class NavigationEngine: @unchecked Sendable {
     if announcesCamera, announcementState.allowsAlerts {
       utterances.append("Red light and speed camera ahead.")
     }
-    if speedingMonitor.update(
+    // A dead-reckoned snapshot repeats the last fix's speed. It is not another reading, so it
+    // neither confirms nor clears speeding.
+    if !update.snapshot.isDeadReckoning, speedingMonitor.update(
       speedMetersPerSecond: update.snapshot.speedMetersPerSecond,
       speedLimitKph: update.roadContext.speedLimitKph,
       preferences: navigationPreferences,

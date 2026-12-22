@@ -6,12 +6,15 @@ private func replacing(_ text: String, _ pattern: String, _ template: String) ->
 
 /// Valhalla writes a road with several names as "1/16 Avenue NW": the bare route number of
 /// Highway 1 joined to the street name, which reads as "one sixteenth". A bare number beside such
-/// a slash is shown as "Highway 1" and the names are spaced: "Highway 1 / 16 Avenue NW". Spaced
-/// text is left alone, so applying it twice is harmless. Mirrors the phone's `readableRoadNames`.
+/// a slash is shown as "Highway 1" and the names are spaced: "Highway 1 / 16 Avenue NW". A number
+/// that belongs to a name is not bare and stays as written: one that begins the name after the
+/// slash ("50 Street / 125 Avenue", "7 East / 8 East") or follows a capitalised word before it
+/// ("RR 58 / Fischer-Hallman Road"). Spaced text is left alone, so applying it twice is harmless.
+/// Mirrors the phone's `readableRoadNames`.
 func navOSSReadableRoadNames(_ text: String) -> String {
   var result = replacing(
-    text, #"(?<![\w/])(?<!Highway |Hwy |Route )(\d{1,3}[A-Z]?)/(?=\S)"#, "Highway $1 / ")
-  result = replacing(result, #"(?<=\S)/(\d{1,3}[A-Z]?)(?![\w/])"#, " / Highway $1")
+    text, #"(?<![\w/])(?<!\p{Lu}[\p{L}.]{0,20} )(\d{1,3}[A-Z]?)/(?=\S)"#, "Highway $1 / ")
+  result = replacing(result, #"(?<=\S)/(\d{1,3}[A-Z]?)(?![\w/]| \p{Lu})"#, " / Highway $1")
   return replacing(result, #"(?<=\S)/(?=\S)"#, " / ")
 }
 

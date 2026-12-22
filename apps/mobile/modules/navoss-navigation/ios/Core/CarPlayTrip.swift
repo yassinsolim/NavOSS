@@ -376,7 +376,8 @@ private func navOSSCarPlayRoadChoiceDetails(
     let fastestRoute = routes[fastestIndex]
     let extraDistanceMeters = routes[routeIndex].distanceMeters - fastestRoute.distanceMeters
     if extraDistanceMeters >= 50 {
-      if extraDistanceMeters < 1_000 {
+      // 975 m and up would round to "1000 m"; the distance label takes over before that.
+      if extraDistanceMeters < 975 {
         let roundedMeters = max(50, Int((extraDistanceMeters / 50).rounded()) * 50)
         return "\(roundedMeters) m longer"
       }

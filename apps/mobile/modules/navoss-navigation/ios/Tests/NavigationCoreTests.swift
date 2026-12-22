@@ -1438,6 +1438,26 @@ final class NavigationCoreTests: XCTestCase {
     )
   }
 
+  func testCarPlayRouteDifferenceNeverReads1000Metres() {
+    let fastestRoute = makeNavigationSessionTrip(id: "fastest")
+    func detail(extraMeters: Double) -> String? {
+      let longerRoute = NavOSSCarPlayTrip(
+        destination: fastestRoute.destination,
+        distanceMeters: fastestRoute.distanceMeters + extraMeters,
+        durationSeconds: fastestRoute.durationSeconds + 45,
+        geometry: fastestRoute.geometry,
+        id: "longer",
+        steps: fastestRoute.steps
+      )
+      return navOSSCarPlayRouteChoiceDetails([fastestRoute, longerRoute])[1]
+    }
+
+    XCTAssertEqual(detail(extraMeters: 974), "950 m longer")
+    XCTAssertEqual(detail(extraMeters: 975), "980 m longer")
+    XCTAssertEqual(detail(extraMeters: 999), "1.0 km longer")
+    XCTAssertEqual(detail(extraMeters: 1_240), "1.2 km longer")
+  }
+
   func testCarPlayFastestRouteIndexTracksRawDurationNotArrayPosition() {
     let trueFastest = makeNavigationSessionTrip(id: "fastest")
     // Same displayed-minute bucket as `trueFastest` and legitimately recommended first for being

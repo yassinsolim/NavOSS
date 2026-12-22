@@ -85,6 +85,26 @@ function segmentMeters(start: [number, number], end: [number, number]): number {
 }
 
 /**
+ * Metres from the start of a route to each vertex, measured once per geometry array: the
+ * congestion overlay is rebuilt on every progress update of a trip.
+ */
+const routeVertexMeters = new WeakMap<readonly [number, number][], Float64Array>();
+
+function vertexMeters(geometry: readonly [number, number][]): Float64Array {
+  let cumulative = routeVertexMeters.get(geometry);
+  if (cumulative === undefined) {
+    cumulative = new Float64Array(geometry.length);
+    for (let index = 1; index < geometry.length; index += 1) {
+      cumulative[index] =
+        (cumulative[index - 1] ?? 0) +
+        segmentMeters(geometry[index - 1] ?? [0, 0], geometry[index] ?? [0, 0]);
+    }
+    routeVertexMeters.set(geometry, cumulative);
+  }
+  return cumulative;
+}
+
+/**
  * Runs of slow, heavy or stopped traffic along a route, drawn over its line. Free-flowing and
  * unknown segments draw nothing, so the route keeps its own colour there; a congestion array
  * that does not line up with the geometry draws nothing at all rather than colouring the wrong
@@ -97,13 +117,7 @@ export function congestionFeatures(
 ): FeatureCollection<LineString> | undefined {
   const { congestion, geometry } = route;
   if (congestion?.length !== geometry.length - 1 || geometry.length < 2) return undefined;
-  const cumulative = [0];
-  for (let index = 1; index < geometry.length; index += 1) {
-    cumulative.push(
-      (cumulative[index - 1] ?? 0) +
-        segmentMeters(geometry[index - 1] ?? [0, 0], geometry[index] ?? [0, 0]),
-    );
-  }
+  const cumulative = vertexMeters(geometry);
   const travelled =
     (Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0) * (cumulative.at(-1) ?? 0);
   const features: FeatureCollection<LineString>['features'] = [];
@@ -120,14 +134,23 @@ export function congestionFeatures(
     level = undefined;
     coordinates = [];
   };
-  congestion.forEach((segmentLevel, index) => {
+  // The first segment that ends ahead of the vehicle: every one before it is driven.
+  let first = 0;
+  let limit = congestion.length;
+  while (first < limit) {
+    const middle = (first + limit) >>> 1;
+    if ((cumulative[middle + 1] ?? 0) <= travelled) first = middle + 1;
+    else limit = middle;
+  }
+  for (let index = first; index < congestion.length; index += 1) {
+    const segmentLevel = congestion[index];
     const start = geometry[index] ?? [0, 0];
     const end = geometry[index + 1] ?? [0, 0];
     const startAlong = cumulative[index] ?? 0;
     const endAlong = cumulative[index + 1] ?? 0;
-    if (segmentLevel === 'free' || segmentLevel === 'unknown' || endAlong <= travelled) {
+    if (segmentLevel === 'free' || segmentLevel === 'unknown') {
       flush();
-      return;
+      continue;
     }
     if (segmentLevel !== level || coordinates.length === 0) {
       flush();
@@ -143,7 +166,7 @@ export function congestionFeatures(
       }
     }
     coordinates.push(end);
-  });
+  }
   flush();
   return { features, type: 'FeatureCollection' };
 }

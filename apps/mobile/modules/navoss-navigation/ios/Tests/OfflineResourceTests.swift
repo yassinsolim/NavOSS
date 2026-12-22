@@ -126,6 +126,49 @@ final class OfflineArchiveTests: XCTestCase {
     }
   }
 
+  /// A gzip member written by hand so that the first 1 MiB of the file inflates to exactly
+  /// 1 MiB: the reader's input chunk runs out on the byte that fills its output buffer.
+  func testExtractsWhenAnInputChunkEndsExactlyAsTheOutputBufferFills() throws {
+    let contents = Data(count: 1_200_000)
+    let tar = archive([member("zeros.bin", type: "0", contents: contents)])
+    var gz = Data([0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 0x03])
+    func stored(_ bytes: Data, final: Bool) {
+      let length = UInt16(bytes.count)
+      gz.append(contentsOf: [
+        final ? 1 : 0, UInt8(length & 0xff), UInt8(length >> 8), UInt8(~length & 0xff),
+        UInt8(~length >> 8),
+      ])
+      gz.append(bytes)
+    }
+    stored(tar.prefix(512), final: false)
+    // 105 zero bytes in 10: a fixed-Huffman block and the empty stored block of a sync flush.
+    // That is 537 bytes in for 617 out; every stored header that follows gives 5 back, so the
+    // counts meet inside the sixteenth 65,535-byte block and both pass 1 MiB there.
+    gz.append(contentsOf: [0x62, 0x60, 0xa0, 0x13, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff])
+    var offset = 512 + 105
+    while offset < tar.count {
+      let end = min(offset + 65_535, tar.count)
+      stored(tar.subdata(in: offset..<end), final: end == tar.count)
+      offset = end
+    }
+    var crc: UInt32 = 0xffff_ffff
+    for byte in tar {
+      crc ^= UInt32(byte)
+      for _ in 0..<8 { crc = (crc >> 1) ^ (0xedb8_8320 & (0 &- (crc & 1))) }
+    }
+    for trailer in [~crc, UInt32(tar.count)] {
+      withUnsafeBytes(of: trailer.littleEndian) { gz.append(contentsOf: $0) }
+    }
+    let url = directory.appending(path: "aligned.tar.gz")
+    try gz.write(to: url)
+
+    let destination = directory.appending(path: "aligned", directoryHint: .isDirectory)
+    let written = try navOSSExtractTarGzip(
+      archive: url, destination: destination, maximumBytes: 2_000_000)
+    XCTAssertEqual(written, 1_200_000)
+    XCTAssertEqual(try Data(contentsOf: destination.appending(path: "zeros.bin")), contents)
+  }
+
   /// The real shared resources artifact, when a release is available locally.
   func testExtractsTheRealResourcesArtifact() throws {
     let release = try OfflineFixtures.release()

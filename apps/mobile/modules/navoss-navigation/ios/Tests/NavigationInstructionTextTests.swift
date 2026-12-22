@@ -44,6 +44,41 @@ final class NavigationInstructionTextTests: XCTestCase {
       "Continue on Highway 2 / Deerfoot Trail.")
   }
 
+  /// Recorded from production `/v2/routes` on 2026-12-22 (Edmonton, Kitchener, Peterborough,
+  /// Kamloops): a number that belongs to a name is not a highway reference.
+  func testNumberThatBelongsToANameStaysAsWritten() {
+    for (written, shown) in [
+      (
+        "Take exit 394 onto 50 Street/125 Avenue toward Business Route.",
+        "Take exit 394 onto 50 Street / 125 Avenue toward Business Route."
+      ),
+      ("Take the 7 East/8 East ramp.", "Take the 7 East / 8 East ramp."),
+      (
+        "Take exit 45B onto 7 North/7 West toward Fowlers Corners.",
+        "Take exit 45B onto 7 North / 7 West toward Fowlers Corners."
+      ),
+      (
+        "Turn left to take the 1 EAST/5 NORTH/97 SOUTH ramp toward Salmon Arm.",
+        "Turn left to take the 1 EAST / 5 NORTH / 97 SOUTH ramp toward Salmon Arm."
+      ),
+      (
+        "Turn right onto RR 58/Fischer-Hallman Road.",
+        "Turn right onto RR 58 / Fischer-Hallman Road."
+      ),
+      // A bare number is still a highway, whatever follows it.
+      ("Take the 53/Fairway Road exit.", "Take the Highway 53 / Fairway Road exit."),
+      // Not recorded: a bare number before a comma or the end of the text.
+      (
+        "Turn left onto Macleod Trail/2A, then keep left.",
+        "Turn left onto Macleod Trail / Highway 2A, then keep left."
+      ),
+      ("Macleod Trail/2A", "Macleod Trail / Highway 2A"),
+    ] {
+      XCTAssertEqual(navOSSReadableRoadNames(written), shown)
+      XCTAssertEqual(navOSSReadableRoadNames(shown), shown)
+    }
+  }
+
   func testSingleNamesAreUnchanged() {
     for text in ["Turn left onto Macleod Trail SE.", "Take exit 248 toward Calgary."] {
       XCTAssertEqual(navOSSReadableRoadNames(text), text)

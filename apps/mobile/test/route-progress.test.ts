@@ -1,5 +1,5 @@
 import type { RouteAlternativeV2 } from '@navoss/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   buildEtaShareMessage,
@@ -133,10 +133,130 @@ describe('route progress', () => {
     ]);
   });
 
+  describe('remaining geometry on a long route', () => {
+    // 5,000 vertices with repeated points (zero-length segments), as real shapes have.
+    const longGeometry: RouteAlternativeV2['geometry'] = Array.from({ length: 5_000 }, (_, i) => {
+      const vertex = i - (i % 97 === 0 && i > 0 ? 1 : 0);
+      return [-114 + vertex * 0.0004, 51 + Math.sin(vertex / 50) * 0.01];
+    });
+    const longRoute: RouteAlternativeV2 = { ...route, geometry: longGeometry };
+
+    function haversineMeters(a: [number, number], b: [number, number]): number {
+      const radians = (degrees: number) => (degrees * Math.PI) / 180;
+      const h =
+        Math.sin(radians(b[1] - a[1]) / 2) ** 2 +
+        Math.cos(radians(a[1])) * Math.cos(radians(b[1])) * Math.sin(radians(b[0] - a[0]) / 2) ** 2;
+      return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+    }
+
+    /** Walks every segment from the start: the definition the fast path must agree with. */
+    function walkedRemainder(
+      geometry: RouteAlternativeV2['geometry'],
+      progress: number,
+    ): RouteAlternativeV2['geometry'] {
+      const lengths = geometry
+        .slice(0, -1)
+        .map((start, i) => haversineMeters(start, geometry[i + 1]));
+      const completed = progress * lengths.reduce((sum, length) => sum + length, 0);
+      let walked = 0;
+      for (let i = 0; i < lengths.length; i += 1) {
+        if (walked + lengths[i] < completed) {
+          walked += lengths[i];
+          continue;
+        }
+        const along = lengths[i] === 0 ? 0 : (completed - walked) / lengths[i];
+        const [start, end] = [geometry[i], geometry[i + 1]];
+        return [
+          [start[0] + (end[0] - start[0]) * along, start[1] + (end[1] - start[1]) * along],
+          ...geometry.slice(i + 1),
+        ];
+      }
+      throw new Error('progress beyond the route');
+    }
+
+    it('matches a segment-by-segment walk at every progress', () => {
+      for (const progress of [0, 1e-9, 0.0194, 0.25, 1 / 3, 0.5, 0.75, 0.999_999, 1]) {
+        const remaining = getRemainingRouteGeometry(longRoute, progress);
+        const expected = walkedRemainder(longGeometry, progress);
+        expect(remaining).toHaveLength(expected.length);
+        expect(remaining[0][0]).toBeCloseTo(expected[0][0], 9);
+        expect(remaining[0][1]).toBeCloseTo(expected[0][1], 9);
+        // Every later vertex is the route's own, untouched.
+        expect(remaining.slice(1)).toEqual(expected.slice(1));
+      }
+    });
+
+    it('measures a route once, not on every location fix', () => {
+      const measured: RouteAlternativeV2 = { ...route, geometry: [...longGeometry] };
+      const asin = vi.spyOn(Math, 'asin');
+      try {
+        getRemainingRouteGeometry(measured, 0.1);
+        expect(asin).toHaveBeenCalledTimes(longGeometry.length - 1);
+        asin.mockClear();
+        for (let fix = 1; fix <= 200; fix += 1) getRemainingRouteGeometry(measured, fix / 200);
+        expect(asin).not.toHaveBeenCalled();
+
+        // A reroute brings a new geometry, which is measured afresh.
+        getRemainingRouteGeometry({ ...measured, geometry: longGeometry.slice(2_000) }, 0.5);
+        expect(asin).toHaveBeenCalledTimes(longGeometry.length - 2_000 - 1);
+      } finally {
+        asin.mockRestore();
+      }
+    });
+
+    it('never changes the route it is given', () => {
+      const geometry: RouteAlternativeV2['geometry'] = [
+        [-114.08, 51.04],
+        [-114.08, 51.08],
+        [-114.08, 51.12],
+      ];
+      const before = structuredClone(geometry);
+      getRemainingRouteGeometry({ ...route, geometry }, 0.6);
+      getRemainingRouteGeometry({ ...route, geometry }, 0.2, {
+        latitude: 51.05,
+        longitude: -114.1,
+      });
+      expect(geometry).toEqual(before);
+    });
+
+    it('draws the whole route when progress is not a number', () => {
+      for (const progress of [Number.NaN, Number.NEGATIVE_INFINITY]) {
+        expect(getRemainingRouteGeometry(longRoute, progress)).toEqual(longGeometry);
+      }
+    });
+
+    it('keeps a line to draw when the route has no segments', () => {
+      const point: [number, number] = [-114.08, 51.04];
+      expect(getRemainingRouteGeometry({ ...route, geometry: [point] }, 0.5)).toEqual([
+        point,
+        point,
+      ]);
+      expect(getRemainingRouteGeometry({ ...route, geometry: [point, point] }, 0.5)).toEqual([
+        point,
+        point,
+      ]);
+    });
+  });
+
   it('formats ETA, distance, and arrival time for driver scanning', () => {
     expect(formatDuration(1_215)).toBe('20 min');
     expect(formatDistance(19_660)).toBe('20 km');
     expect(formatArrivalTime(1_200, new Date(2026, 6, 15, 12, 0, 0))).toContain('12:20');
+  });
+
+  it('never shows 1000 m: a distance that rounds to a kilometre is written in kilometres', () => {
+    expect(formatDistance(994.9)).toBe('990 m');
+    expect(formatDistance(995)).toBe('1.0 km');
+    expect(formatDistance(999.9)).toBe('1.0 km');
+    expect(formatDistance(1_049)).toBe('1.0 km');
+    expect(formatDistance(3)).toBe('10 m');
+  });
+
+  it('rounds tenths of a kilometre half up, as the CarPlay label does', () => {
+    // The same values are asserted for `navOSSCarPlayDistanceLabel` in the Swift tests.
+    expect(formatDistance(2_550)).toBe('2.6 km');
+    expect(formatDistance(9_949)).toBe('9.9 km');
+    expect(formatDistance(9_950)).toBe('10 km');
   });
 
   describe('long trips (Toronto to Vancouver: 4,392.3 km, 46 hr 4 min)', () => {
@@ -154,7 +274,7 @@ describe('route progress', () => {
 
     it('formats in en-CA whatever the device locale: comma groups, point decimals', () => {
       expect(formatDistance(12_345_678)).toBe('12,346 km');
-      expect(formatDistance(2_550)).toBe('2.5 km');
+      expect(formatDistance(2_540)).toBe('2.5 km');
     });
 
     it('states durations beyond a day in days and hours', () => {
