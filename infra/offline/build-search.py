@@ -75,6 +75,10 @@ def record_fields(tags, aliases, categories):
         # Don't invent a searchable display name for an unspecified/unnamed OSM feature.
         return None
     variants = " ".join(dict.fromkeys(value for values in names.values() for value in values))
+    # Apostrophes split tokens, so "McDonald's" is also indexed as "McDonalds", as people type it.
+    joined = re.sub(r"(?<=\w)['’](?=\w)", "", variants)
+    if joined != variants:
+        variants = f"{variants} {joined}"
     category_tokens = " ".join([*category_ids, *(value.replace("_", " ") for _, value in matches)])
     return {
         "name": name, "name_source": name_source, "names_json": json.dumps(names, ensure_ascii=False, separators=(",", ":")),
