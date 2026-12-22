@@ -275,7 +275,9 @@ export function BottomSheet({
         .failOffsetX([-18, 18])
         .simultaneousWithExternalGesture(nativeGesture)
         .onBegin(() => {
-          // Catch the sheet mid-flight: a touch always wins over a running settle.
+          // Catch the sheet mid-flight: a touch always wins over a running settle. Never over a
+          // close: cancelling it would skip `onDismiss` and leave the sheet stuck part-way.
+          if (closing.value) return;
           cancelAnimation(height);
         })
         .onStart(() => {
@@ -283,6 +285,7 @@ export function BottomSheet({
           dragRebase.value = 0;
         })
         .onChange((event) => {
+          if (closing.value) return;
           const max = maxHeight.value;
           if (hasScroll.value && height.value >= max - 0.5 && scrollY.value > 0.5) {
             // The list is scrolled, so the finger belongs to the list. Rebase so the sheet picks
@@ -300,6 +303,7 @@ export function BottomSheet({
           });
         })
         .onEnd((event) => {
+          if (closing.value) return;
           const max = maxHeight.value;
           if (hasScroll.value && height.value >= max - 0.5 && scrollY.value > 0.5) return;
           const release = detentAfterRelease({
