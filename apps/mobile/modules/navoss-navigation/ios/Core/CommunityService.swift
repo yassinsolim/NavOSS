@@ -45,6 +45,7 @@ public final class NavOSSCommunityService: @unchecked Sendable {
   private var monitor = NavigationCommunityReportMonitor()
   private var navigationActive = false
   private let notificationCenter: NotificationCenter
+  private let now: @Sendable () -> Date
   private var ownReportIds: Set<String> = []
   private let preferencesStore: NavOSSCommunityPreferencesStore
   private var preferencesObserver: NSObjectProtocol?
@@ -69,7 +70,7 @@ public final class NavOSSCommunityService: @unchecked Sendable {
   }
 
   /// `trafficTransport`, `trafficEmbargo` and `now` replace the uploader's client, its persisted
-  /// `403` deadline and its clock (tests).
+  /// `403` deadline and its clock (tests). `now` is also the clock for the `/v2/config` age.
   init(
     client: NavOSSCommunityClient? = NavOSSCommunityService.defaultClient(),
     preferencesStore: NavOSSCommunityPreferencesStore = .shared,
@@ -80,6 +81,7 @@ public final class NavOSSCommunityService: @unchecked Sendable {
     now: @escaping @Sendable () -> Date = { Date() }
   ) {
     self.client = client
+    self.now = now
     self.preferencesStore = preferencesStore
     self.alertStore = alertStore
     self.notificationCenter = notificationCenter
@@ -178,25 +180,27 @@ public final class NavOSSCommunityService: @unchecked Sendable {
   @discardableResult
   public func refreshFeatures(force: Bool = false) async -> Bool {
     guard let client else { return false }
-    let task: Task<Bool?, Never> = lock.withLock {
+    let task: Task<Bool?, Never>? = lock.withLock {
       // A failed or negative answer is remembered as long as a positive one, so a server
       // without community features (404, offline) is asked at most once per interval.
       if !force, let featuresFetchedAt,
-        Date().timeIntervalSince(featuresFetchedAt) < Self.featuresRefreshSeconds
+        now().timeIntervalSince(featuresFetchedAt) < Self.featuresRefreshSeconds
       {
-        let known = reportsLive ?? false
-        return Task { known }
+        return nil
       }
       if let featuresTask { return featuresTask }
       let task = Task<Bool?, Never> { try? await client.features().communityReports }
       featuresTask = task
       return task
     }
+    // Still fresh: answer from memory and leave the read time alone. Guidance asks every few
+    // seconds, so stamping here would keep an old answer fresh for the whole trip.
+    guard let task else { return lock.withLock { reportsLive ?? false } }
     let live = await task.value
     var changed = false
     lock.withLock {
       featuresTask = nil
-      featuresFetchedAt = Date()
+      featuresFetchedAt = now()
       if let live {
         changed = reportsLive != live
         reportsLive = live
