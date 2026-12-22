@@ -103,6 +103,15 @@ public func navOSSOfflineTripsStayInside(
   trips.allSatisfy { trip in trip.geometry.allSatisfy(region.covers) }
 }
 
+/// The trips that lie wholly inside `region`'s coverage, in the same order. Graph tiles reach past
+/// the polygon, so one alternate may leave it while the main route does not.
+public func navOSSOfflineTripsInside(
+  _ trips: [NavOSSCarPlayTrip],
+  region: NavOSSOfflineRegion
+) -> [NavOSSCarPlayTrip] {
+  trips.filter { navOSSOfflineTripsStayInside([$0], region: region) }
+}
+
 private func offlineTrip(
   _ trip: [String: Any],
   index: Int,
