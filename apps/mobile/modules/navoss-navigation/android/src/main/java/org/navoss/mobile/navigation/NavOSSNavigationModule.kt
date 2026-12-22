@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
@@ -146,6 +148,11 @@ class NavOSSNavigationModule : Module() {
     // Android only: devices without GPS and the simulated drive.
 
     Function("getLocationAvailability") { navigation.locationAvailability().raw }
+
+    Function("hasPlayServicesLocation") {
+      GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
+        ConnectionResult.SUCCESS
+    }
 
     AsyncFunction("getLastKnownLocation") { maxAgeMs: Double, requiredAccuracyMeters: Double ->
       idleLocation.lastKnown(maxAgeMs.toLong(), requiredAccuracyMeters)

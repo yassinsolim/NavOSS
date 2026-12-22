@@ -74,43 +74,41 @@ function locationObjectFromIdleFix(fix: NativeIdleLocationFix): Location.Locatio
   };
 }
 
-async function lastKnownWithAospFallback(options: {
+function usesNativeAospLocation(): boolean {
+  return IS_ANDROID && NavOSSNavigation.hasPlayServicesLocation?.() === false;
+}
+
+async function lastKnownLocation(options: {
   maxAge: number;
   requiredAccuracy: number;
 }): Promise<Location.LocationObject | null> {
-  try {
-    const expoFix = await Location.getLastKnownPositionAsync(options);
-    if (expoFix !== null || !IS_ANDROID) return expoFix;
-  } catch {
-    if (!IS_ANDROID) throw new Error('Last known location unavailable');
+  if (usesNativeAospLocation()) {
+    const nativeFix = await NavOSSNavigation.getLastKnownLocation?.(
+      options.maxAge,
+      options.requiredAccuracy,
+    );
+    return nativeFix == null ? null : locationObjectFromIdleFix(nativeFix);
   }
-  const nativeFix = await NavOSSNavigation.getLastKnownLocation?.(
-    options.maxAge,
-    options.requiredAccuracy,
-  );
-  return nativeFix == null ? null : locationObjectFromIdleFix(nativeFix);
+  return Location.getLastKnownPositionAsync(options);
 }
 
-async function currentPositionWithAospFallback(
+async function currentPositionLocation(
   options: Location.LocationOptions,
   timeoutMs = 15_000,
 ): Promise<Location.LocationObject> {
-  try {
-    return await Location.getCurrentPositionAsync(options);
-  } catch (error) {
-    if (!IS_ANDROID || NavOSSNavigation.getCurrentLocation === undefined) throw error;
-    const nativeFix = await NavOSSNavigation.getCurrentLocation(timeoutMs);
-    if (nativeFix === null) throw error;
+  if (usesNativeAospLocation()) {
+    const nativeFix = await NavOSSNavigation.getCurrentLocation?.(timeoutMs);
+    if (nativeFix == null) throw new Error('Current location unavailable');
     return locationObjectFromIdleFix(nativeFix);
   }
+  return Location.getCurrentPositionAsync(options);
 }
 
-async function hasServicesEnabledWithAospFallback(): Promise<boolean> {
-  try {
-    return await Location.hasServicesEnabledAsync();
-  } catch {
-    return IS_ANDROID ? getLocationAvailability() !== 'location-off' : false;
+async function hasLocationServicesEnabled(): Promise<boolean> {
+  if (usesNativeAospLocation()) {
+    return getLocationAvailability() !== 'location-off';
   }
+  return Location.hasServicesEnabledAsync();
 }
 /** The first-fix effect's permission request: once per session on Android (see the helper). */
 const automaticLocationPermission = mapLocationPermissionRequest(
@@ -299,7 +297,7 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
       );
     }
 
-    const lastKnown = await lastKnownWithAospFallback({
+    const lastKnown = await lastKnownLocation({
       maxAge: 15_000,
       requiredAccuracy: 100,
     });
@@ -307,9 +305,8 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
       lastKnown ??
       (await currentLocationFix(
         {
-          currentPosition: () =>
-            currentPositionWithAospFallback({ accuracy: Location.Accuracy.High }),
-          servicesEnabled: hasServicesEnabledWithAospFallback,
+          currentPosition: () => currentPositionLocation({ accuracy: Location.Accuracy.High }),
+          servicesEnabled: hasLocationServicesEnabled,
         },
         IS_ANDROID,
       ));
@@ -370,9 +367,8 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
       }
       const location = await currentLocationFix(
         {
-          currentPosition: () =>
-            currentPositionWithAospFallback({ accuracy: Location.Accuracy.High }),
-          servicesEnabled: hasServicesEnabledWithAospFallback,
+          currentPosition: () => currentPositionLocation({ accuracy: Location.Accuracy.High }),
+          servicesEnabled: hasLocationServicesEnabled,
         },
         IS_ANDROID,
       );
@@ -477,12 +473,9 @@ export function useLocationWatches(
         const started = onLookupStarted();
         stopFirstFixSearchRef.current = findFirstFix<Location.LocationObject>(
           {
-            lastKnown: () =>
-              lastKnownWithAospFallback({ maxAge: 60_000, requiredAccuracy: 500 }),
+            lastKnown: () => lastKnownLocation({ maxAge: 60_000, requiredAccuracy: 500 }),
             lookup: () =>
-              currentPositionWithAospFallback(
-                automaticLocationOptions(Location.Accuracy.Balanced),
-              ),
+              currentPositionLocation(automaticLocationOptions(Location.Accuracy.Balanced)),
           },
           {
             onFix: (position) => {
@@ -535,19 +528,10 @@ export function useLocationWatches(
     let expoSubscription: Location.LocationSubscription | undefined;
     let nativeSubscription: { remove: () => void } | undefined;
     let nativeWatchStarted = false;
-    void Location.watchPositionAsync(
-      phoneIdleLocationWatchOptions(Location.Accuracy.High),
-      (position) => {
-        if (active) onWatchFix(position);
-      },
-    )
-      .then((nextSubscription) => {
-        if (active) expoSubscription = nextSubscription;
-        else nextSubscription.remove();
-      })
-      .catch(() => {
-        // AOSP without Google Play services: fall back to the platform LocationManager watch.
-        if (!active || !IS_ANDROID || NavOSSNavigation.startIdleLocationWatch === undefined) return;
+    if (usesNativeAospLocation()) {
+      // AOSP / disabled Google Play services: expo-location hangs without rejecting, so subscribe
+      // directly to the platform LocationManager watch up front.
+      if (NavOSSNavigation.startIdleLocationWatch !== undefined) {
         nativeSubscription = NavOSSNavigation.addListener('onIdleLocation', (fix) => {
           if (active) onWatchFix(locationObjectFromIdleFix(fix));
         });
@@ -556,7 +540,20 @@ export function useLocationWatches(
           nativeSubscription.remove();
           nativeSubscription = undefined;
         }
-      });
+      }
+    } else {
+      void Location.watchPositionAsync(
+        phoneIdleLocationWatchOptions(Location.Accuracy.High),
+        (position) => {
+          if (active) onWatchFix(position);
+        },
+      )
+        .then((nextSubscription) => {
+          if (active) expoSubscription = nextSubscription;
+          else nextSubscription.remove();
+        })
+        .catch(() => undefined);
+    }
     return () => {
       active = false;
       expoSubscription?.remove();

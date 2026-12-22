@@ -26,8 +26,11 @@ through one small boundary:
   `modules/navoss-navigation/index.ts`, so the Android Expo module passes the JS object through as
   JSON and hands the snapshot JSON back to JS without touching a field.
 
-The Kotlin side owns everything Android-specific: the location provider, text-to-speech and audio
-focus, the foreground service, the one-second timer, HTTP, persistence and preferences storage.
+The Kotlin side owns everything Android-specific: the location provider (platform `LocationManager`
+for active trips, plus `IdleLocationSource` when `hasPlayServicesLocation()` reports Google Play
+services unavailable so idle map lookups and watches bypass `expo-location` up front),
+text-to-speech and audio focus, the foreground service, the one-second timer, HTTP, persistence
+and preferences storage.
 
 ## Versioning
 

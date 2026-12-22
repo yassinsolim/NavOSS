@@ -568,6 +568,8 @@ declare class NavOSSNavigationModule extends NativeModule<NavOSSNavigationEvents
   getHostStatus?(): NativeHostStatus;
   /** Android only. */
   getLocationAvailability?(): NativeLocationAvailability;
+  /** Android only: whether Google Play services is usable for `expo-location` (false on AOSP / disabled GMS). */
+  hasPlayServicesLocation?(): boolean;
   /** Android only: one-shot fix from platform LocationManager (AOSP fallback without GMS). */
   getCurrentLocation?(timeoutMs: number): Promise<NativeIdleLocationFix | null>;
   /** Android only: last known fix from platform LocationManager (AOSP fallback without GMS). */
