@@ -226,13 +226,14 @@ class NavOSSCoreTest {
     assertTrue("max relative difference $maxRelative", maxRelative < 1e-12)
     assertEquals(expected.count { it.startsWith("speak ") }, speech)
     val expectedReroutes = expected.filter { it.startsWith("reroute ") }
+    assertTrue("golden replay must exercise at least one reroute", expectedReroutes.isNotEmpty())
     assertEquals(expectedReroutes.size, reroutes.size)
-    if (expectedReroutes.isNotEmpty()) {
-      assertEquals(
-        JSONObject(expectedReroutes.last().substringAfter(' ')).getInt("rerouteCount"),
-        JSONObject(reroutes.last().substringAfter(' ')).getInt("rerouteCount"),
-      )
-    }
+    val rerouteCount = JSONObject(reroutes.last().substringAfter(' ')).getInt("rerouteCount")
+    assertTrue("expected rerouteCount >= 1, got $rerouteCount", rerouteCount >= 1)
+    assertEquals(
+      JSONObject(expectedReroutes.last().substringAfter(' ')).getInt("rerouteCount"),
+      rerouteCount,
+    )
     // Reroute completions arrive on Swift's own threads, attached to the VM for the call.
     Log.i(TAG, "onStateChanged threads=${host.threads}")
   }

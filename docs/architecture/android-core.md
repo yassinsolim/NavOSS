@@ -646,6 +646,20 @@ keeps between runs (release: 10.5 of 12 minutes warm); the release leg adds R8. 
 parallel, so the Android check takes as long as the release leg. One job building both variants took 19.5 minutes, so they
 run as two parallel legs. The core libraries' cache entry is about 24 MB.
 
-`swift build` is not byte-reproducible: two runners building the same commit produced different
-`libNavOSSCore.so` checksums. Every check therefore compares the APK with the libraries that job
-verified, and the release notes give the checksum of the shipped library.
+### Reproducibility and ICU footprint
+
+`build-android-core.sh` remaps package and scratch paths (`-file-prefix-map`, `-debug-prefix-map`),
+sets `ZERO_AR_DATE=1`, and links with `--build-id=none` so host paths and random ELF build IDs do
+not cause `libNavOSSCore.so` to differ across clean builds. Every check still compares the APK with
+the libraries that job verified, and the release notes record the checksum of the shipped library.
+
+Dropping `libFoundationInternationalization.so` and `lib_FoundationICU.so` (~40 MB of the release
+APK) requires migrating the Android core subset from `import Foundation` to `FoundationEssentials`
+and replacing the remaining ICU-backed APIs in `ios/Core` and `android-core/Facade`:
+`CarPlayDestinations.swift` (`Locale(identifier: "en_CA")` + diacritic folding),
+`CarPlayGuidancePresentation.swift` (`Locale`, `DateFormatter`, `NumberFormatter`, `String(format:)`),
+`CarPlayTrip.swift` (`Measurement<UnitLength>`, `ISO8601DateFormatter`),
+`NavigationSpeechPlanner.swift` (`String(format:)`), `VoiceDestinationQuery.swift` (`Locale`), and
+`NavOSSCoreJSON.swift` (`Date.ISO8601FormatStyle()`). Until those files (owned by the shared Swift
+core) are migrated and verified against the golden replay, `libFoundationInternationalization.so`
+and `lib_FoundationICU.so` remain in the NEEDED closure.

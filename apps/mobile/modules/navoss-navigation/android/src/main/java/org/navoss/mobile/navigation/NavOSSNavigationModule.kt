@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -19,6 +20,8 @@ private const val OFFLINE_STATE_EVENT = "onOfflineStateChanged"
 private const val COMMUNITY_STATE_EVENT = "onCommunityStateChanged"
 private const val SIMULATED_DRIVE_EVENT = "onSimulatedDriveChanged"
 private const val HOST_STATUS_EVENT = "onHostStatusChanged"
+private const val LOCATION_AVAILABILITY_EVENT = "onLocationAvailabilityChanged"
+private const val IDLE_LOCATION_EVENT = "onIdleLocation"
 
 private const val SHARES_TRAFFIC_SPEEDS = "org.navoss.mobile.community.share-traffic-speeds"
 private const val SHARES_ROAD_REPORTS = "org.navoss.mobile.community.share-road-reports"
@@ -40,6 +43,20 @@ class NavOSSNavigationModule : Module() {
   private val navigation: NavigationRuntime by lazy { NavigationRuntime.get(context) }
   private val preferencesStore by lazy { navigation.preferences }
   private val destinationStore by lazy { DestinationStore(sharedPreferences) }
+  private val availabilityObserver by lazy {
+    LocationAvailabilityObserver(
+      context = context,
+      readAvailability = { navigation.locationAvailability() },
+      onChanged = { availability ->
+        sendEvent(LOCATION_AVAILABILITY_EVENT, mapOf("availability" to availability.raw))
+      },
+    )
+  }
+  private val idleLocation by lazy {
+    IdleLocationSource(context) { fix ->
+      sendEvent(IDLE_LOCATION_EVENT, fix)
+    }
+  }
   private val engine: NavigationEngine
     get() = navigation.engine
 
@@ -74,6 +91,8 @@ class NavOSSNavigationModule : Module() {
       COMMUNITY_STATE_EVENT,
       SIMULATED_DRIVE_EVENT,
       HOST_STATUS_EVENT,
+      LOCATION_AVAILABILITY_EVENT,
+      IDLE_LOCATION_EVENT,
     )
 
     OnCreate {
@@ -81,12 +100,15 @@ class NavOSSNavigationModule : Module() {
       navigation.addSnapshotListener(snapshotListener)
       navigation.addSimulationListener(simulationListener)
       navigation.addHostStatusListener(hostStatusListener)
+      availabilityObserver.start()
     }
 
     OnDestroy {
       navigation.removeSnapshotListener(snapshotListener)
       navigation.removeSimulationListener(simulationListener)
       navigation.removeHostStatusListener(hostStatusListener)
+      availabilityObserver.stop()
+      idleLocation.stopWatch()
     }
 
     Function("getCapabilities") { navigation.capabilities }
@@ -124,6 +146,20 @@ class NavOSSNavigationModule : Module() {
     // Android only: devices without GPS and the simulated drive.
 
     Function("getLocationAvailability") { navigation.locationAvailability().raw }
+
+    AsyncFunction("getLastKnownLocation") { maxAgeMs: Double, requiredAccuracyMeters: Double ->
+      idleLocation.lastKnown(maxAgeMs.toLong(), requiredAccuracyMeters)
+    }
+
+    AsyncFunction("getCurrentLocation") { timeoutMs: Double, promise: Promise ->
+      idleLocation.currentLocation(timeoutMs.toLong()) { fix ->
+        promise.resolve(fix)
+      }
+    }
+
+    Function("startIdleLocationWatch") { idleLocation.startWatch() }
+
+    Function("stopIdleLocationWatch") { idleLocation.stopWatch() }
 
     Function("startSimulatedDrive") { trip: Map<String, Any?> ->
       requestNotificationPermission()
