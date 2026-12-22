@@ -115,6 +115,7 @@ import {
   RouteProviderError,
   type RouteProvider,
 } from './route-provider.js';
+import { routeResponseSerializerCompiler } from './route-response-serializer.js';
 import { createClosureRouting } from './route-closures/index.js';
 import {
   createDevelopmentSearchProvider,
@@ -988,6 +989,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
           done();
         },
         preHandler: requirePublishedCoverage,
+        serializerCompiler: routeResponseSerializerCompiler,
       },
       async (request, reply) => {
         const routeCoordinates = [
