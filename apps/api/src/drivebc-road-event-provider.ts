@@ -273,7 +273,10 @@ function normalizeEvent(row: z.infer<typeof Open511EventSchema>): KelownaRoadEve
     coordinate,
     description,
     direction: DIRECTION_LABELS[row.roads[0]?.direction ?? 'BOTH'],
-    ...(interval.endsAt === undefined ? {} : { endsAt: interval.endsAt }),
+    // One overnight window ("21:00–05:00" on a single date) reads as ending before it starts.
+    ...(interval.endsAt === undefined || interval.endsAt < startsAt
+      ? {}
+      : { endsAt: interval.endsAt }),
     id: `drivebc-open511:${row.id.replace(/^drivebc\.ca\//u, '')}`,
     isFullClosure,
     regionId: 'kelowna-bc',
