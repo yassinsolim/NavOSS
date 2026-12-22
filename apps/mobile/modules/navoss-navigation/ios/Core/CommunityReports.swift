@@ -312,8 +312,7 @@ public struct NavigationCommunityReportMonitor: Sendable {
     self.maneuverAlongMeters = maneuverAlongMeters
     activeAlert = nil
     activeAlertAlongMeters = nil
-    stillTherePrompt = nil
-    promptAlongMeters = nil
+    dropPrompt()
     lastAlongMeters = nil
     rebuild()
   }
@@ -340,6 +339,13 @@ public struct NavigationCommunityReportMonitor: Sendable {
     }
   }
 
+  /// Takes down a prompt the driver was shown but did not answer. It still counts as asked.
+  private mutating func dropPrompt() {
+    if let prompt = stillTherePrompt { askedIds.insert(prompt.reportId) }
+    stillTherePrompt = nil
+    promptAlongMeters = nil
+  }
+
   /// Updates for a new position. Returns the report to announce now, if any.
   public mutating func update(
     alongMeters: Double?,
@@ -349,8 +355,7 @@ public struct NavigationCommunityReportMonitor: Sendable {
     guard let alongMeters, isTracking, route != nil else {
       activeAlert = nil
       activeAlertAlongMeters = nil
-      stillTherePrompt = nil
-      promptAlongMeters = nil
+      dropPrompt()
       return nil
     }
     defer { lastAlongMeters = alongMeters }
@@ -462,12 +467,18 @@ public struct NavigationCommunityReportMonitor: Sendable {
     within radius: Double
   ) -> Double? {
     var best: RouteProjection?
+    var previous = 0
     for index in route.segmentIndices(near: coordinate, radiusMeters: radius) {
       let projection = route.project(coordinate, ontoSegment: index)
-      guard projection.distanceMeters <= radius else { continue }
-      if best == nil {
+      let isNear = projection.distanceMeters <= radius
+      if let current = best {
+        // The first pass ends at the first gap or segment out of range.
+        guard isNear, index == previous + 1 else { break }
+        if projection.distanceMeters < current.distanceMeters { best = projection }
+      } else if isNear {
         best = projection
       }
+      previous = index
     }
     return best?.alongMeters
   }
