@@ -674,6 +674,7 @@ export function MapScreen() {
             onApply={c.onApplyRouteStops}
             onClose={c.routeStops.close}
             origin={c.location.userCoordinate}
+            originLabel={routeState.previewOrigin?.label}
             visible={c.routeStops.visible}
           />
         )}
