@@ -83,16 +83,23 @@ export function freeDriveCourseDegrees(fix: FreeDriveFix): number | undefined {
 }
 
 /**
- * Records a fix. A late fix older than the one held never replaces it, and a course is remembered
- * only from a fix that could itself be drawn (live, accurate, not mocked), as CarPlay validates a
- * fix before taking its course.
+ * Records a fix. A late fix older than the one held never replaces it, unless the held one is
+ * dated in the future (the clock was set back since): it would block every real fix until then.
+ * A course is remembered only from a fix that could itself be drawn (live, accurate, not mocked),
+ * as CarPlay validates a fix before taking its course.
  */
 export function trackWithFix(
   track: FreeDriveTrack,
   fix: FreeDriveFix,
   nowMs: number,
 ): FreeDriveTrack {
-  if (track.fix !== undefined && track.fix.capturedAtMs > fix.capturedAtMs) return track;
+  if (
+    track.fix !== undefined &&
+    track.fix.capturedAtMs > fix.capturedAtMs &&
+    track.fix.capturedAtMs <= nowMs + MAXIMUM_FUTURE_SKEW_MS
+  ) {
+    return track;
+  }
   const course = isLiveFreeDriveFix(fix, nowMs) ? freeDriveCourseDegrees(fix) : undefined;
   return { ...track, fix, lastCourseDegrees: course ?? track.lastCourseDegrees };
 }
