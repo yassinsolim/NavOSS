@@ -292,8 +292,12 @@ final class NavigationEngine: @unchecked Sendable {
   }
 
   /// Why the trip under way has no maneuver to show (`NavOSSCarPlayTripPause`): a restored trip
-  /// finding its place, or one off its route with no guidance since its checkpoint. `nil` when
-  /// there is guidance to show, or no trip under way.
+  /// finding its place, one off its route with no guidance since its checkpoint, or any trip off
+  /// its route for `navigationOffRouteGuidanceSeconds` or longer
+  /// (`NavigationSnapshot.withdrawsRouteGuidance`): rerouting while a replacement is fetched,
+  /// otherwise proceed to the route (an Ask first proposal waiting, an offer declined, the
+  /// spacing before the next request, a failed request waiting to be retried). `nil` when there
+  /// is guidance to show, or no trip under way.
   ///
   /// Decided from the engine's own state, never from missing guidance, and current for every
   /// read: a reroute status change (request started, failed, proposal offered, withdrawn or
@@ -309,7 +313,7 @@ final class NavigationEngine: @unchecked Sendable {
     if validatesPersistedNavigation {
       return .locating
     }
-    guard checkpointGuidance == .withheld else {
+    guard checkpointGuidance == .withheld || current.snapshot.withdrawsRouteGuidance else {
       return nil
     }
     guard current.snapshot.isOffRoute else {
@@ -350,9 +354,13 @@ final class NavigationEngine: @unchecked Sendable {
     }
   }
 
-  /// `update` as it may be presented (see `checkpointGuidance`).
+  /// `update` as it may be presented: without guidance while a restored trip's checkpoint
+  /// guidance is withheld (see `checkpointGuidance`), and while a departure has outlasted the
+  /// route's guidance (`NavigationSnapshot.withdrawsRouteGuidance`). Presentation only: rerouting
+  /// and an Ask first proposal's comparison with the route read the session's own update.
   private func presentedLocked(_ update: NavigationSessionUpdate) -> NavigationSessionUpdate {
-    checkpointGuidance == .withheld ? update.withoutGuidance() : update
+    checkpointGuidance == .withheld || update.snapshot.withdrawsRouteGuidance
+      ? update.withoutGuidance() : update
   }
 
   func safetyCameraLocked(id: String) -> NavOSSSafetyCamera? {
@@ -368,6 +376,7 @@ final class NavigationEngine: @unchecked Sendable {
       guidance: update.guidance,
       navigation: update.snapshot,
       rerouteCount: rerouteCount,
+      rerouteDeclined: rerouteConsent.holdsDecline(mode: navigationPreferences.rerouteMode),
       rerouteMode: navigationPreferences.rerouteMode,
       rerouteProposal: rerouteConsent.proposal,
       roadContext: update.roadContext,

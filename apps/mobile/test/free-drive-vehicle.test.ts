@@ -232,27 +232,97 @@ describe('vehicle hand-over between free drive and a trip', () => {
     }
   });
 
-  it('the trip snapshot gives the trip its course and never a free-drive position or course', () => {
-    const during = trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, {
-      matchedCourseDegrees: 270,
+  /** A trip snapshot whose real fix was measured at `fixTimestampMs`. */
+  function tripFix(overrides: Parameters<typeof trackWithTripSnapshot>[1] = {}) {
+    return {
+      fixTimestampMs: NOW - 1_000,
+      horizontalAccuracyMeters: 6,
+      matchedCourseDegrees: 180,
+      rawCoordinate: there,
+      rawCourseDegrees: 182,
+      speedMetersPerSecond: 12,
       trip: {},
-    });
+      ...overrides,
+    };
+  }
+  const live = { nowMs: NOW, simulated: false };
+  const simulated = { nowMs: NOW, simulated: true };
+  const end = (track: FreeDriveTrack) => trackWithTripSnapshot(track, { trip: undefined }, live);
+
+  it('the trip snapshot gives the trip its course, and without a fix time no free-drive fix', () => {
+    const during = trackWithTripSnapshot(
+      EMPTY_FREE_DRIVE_TRACK,
+      { matchedCourseDegrees: 270, rawCoordinate: there, trip: {} },
+      live,
+    );
     expect(during.tripCourseDegrees).toBe(270);
     expect(during.fix).toBeUndefined();
     expect(during.lastCourseDegrees).toBeUndefined();
-    expect(trackWithTripSnapshot(during, { trip: undefined }).tripCourseDegrees).toBeUndefined();
+    expect(end(during).tripCourseDegrees).toBeUndefined();
   });
 
-  it('a trip clears the free-drive fix and course, so End starts over as at launch', () => {
+  it("at End the vehicle carries on from the trip's last fix, pointing the way it went", () => {
+    const ended = end(trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, tripFix(), live));
+    expect(marker(ended)).toEqual({
+      coordinate: there,
+      headingDegrees: 182,
+      headingSource: 'course',
+      kind: 'vehicle',
+    });
+    // Stopped at the last fix: the course the trip's fixes proved while moving.
+    const stopped = trackWithTripSnapshot(
+      trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, tripFix({ fixTimestampMs: NOW - 3_000 }), live),
+      tripFix({ rawCourseDegrees: undefined, speedMetersPerSecond: 0 }),
+      live,
+    );
+    expect(marker(end(stopped))).toMatchObject({ headingDegrees: 182, headingSource: 'last-course' });
+  });
+
+  it("the trip's fix ages from when it was measured, never from when the snapshot arrived", () => {
+    const measured = trackWithTripSnapshot(
+      EMPTY_FREE_DRIVE_TRACK,
+      tripFix({ fixTimestampMs: NOW - 14_000 }),
+      live,
+    );
+    expect(freeDriveMillisecondsUntilStale(end(measured).fix, NOW)).toBe(1_001);
+    // Already 16 s old when it arrived: neither drawn nor trusted for a course.
+    const stale = end(
+      trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, tripFix({ fixTimestampMs: NOW - 16_000 }), live),
+    );
+    expect(stale.lastCourseDegrees).toBeUndefined();
+    expect(marker(stale)).toEqual({ kind: 'location-dot' });
+    // Too inaccurate to be the vehicle, as for the phone's own fixes.
+    const poor = end(
+      trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, tripFix({ horizontalAccuracyMeters: 150 }), live),
+    );
+    expect(poor.lastCourseDegrees).toBeUndefined();
+    expect(marker(poor)).toEqual({ kind: 'location-dot' });
+  });
+
+  it('a snapshot without a new fix keeps the last one, and never displaces a newer fix', () => {
+    const during = trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, tripFix(), live);
+    // Dead-reckoned (no fix time) or the same fix again: nothing changes, nothing re-renders.
+    expect(
+      trackWithTripSnapshot(during, tripFix({ fixTimestampMs: undefined, rawCoordinate: here }), live),
+    ).toBe(during);
+    expect(trackWithTripSnapshot(during, tripFix(), live)).toBe(during);
+    // The phone's own newer fix stays when a trip snapshot carries an older one.
+    const watched = trackOf(fix({ courseDegrees: 30, speedMetersPerSecond: 5 }));
+    expect(trackWithTripSnapshot(watched, tripFix(), live).fix).toBe(watched.fix);
+  });
+
+  it('a simulated drive is never the free-drive vehicle, so End starts over as at launch', () => {
     const beforeTrip = trackOf(
       fix({ capturedAtMs: NOW - 2_000, courseDegrees: 90, speedMetersPerSecond: 10 }),
       fix({ speedMetersPerSecond: 0 }),
     );
     expect(marker(beforeTrip).kind).toBe('vehicle');
-    const ended = trackWithTripSnapshot(
-      trackWithTripSnapshot(beforeTrip, { matchedCourseDegrees: 180, trip: {} }),
-      { trip: undefined },
-    );
+    const during = trackWithTripSnapshot(beforeTrip, tripFix(), simulated);
+    expect(during.fix).toBeUndefined();
+    expect(during.lastCourseDegrees).toBeUndefined();
+    expect(during.tripCourseDegrees).toBe(180);
+    expect(trackWithTripSnapshot(during, tripFix({ fixTimestampMs: NOW }), simulated)).toBe(during);
+    const ended = end(during);
     expect(marker(ended)).toEqual({ kind: 'location-dot' });
     const firstStopped = trackWithFix(
       ended,
@@ -277,41 +347,45 @@ describe('vehicle hand-over between free drive and a trip', () => {
 
   it("off the route the trip vehicle takes the fix's course, and the road's again once matched", () => {
     // Matched south after a turn, then driven west off the route with no new route yet.
-    const matched = trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, {
-      matchedCourseDegrees: 180,
-      rawCourseDegrees: 182,
-      trip: {},
-    });
+    const matched = trackWithTripSnapshot(
+      EMPTY_FREE_DRIVE_TRACK,
+      { matchedCourseDegrees: 180, rawCourseDegrees: 182, trip: {} },
+      live,
+    );
     expect(matched.tripCourseDegrees).toBe(180);
-    const offRoute = trackWithTripSnapshot(matched, { rawCourseDegrees: 270, trip: {} });
+    const offRoute = trackWithTripSnapshot(matched, { rawCourseDegrees: 270, trip: {} }, live);
     expect(offRoute.tripCourseDegrees).toBe(270);
-    const rematched = trackWithTripSnapshot(offRoute, {
-      matchedCourseDegrees: 90,
-      rawCourseDegrees: 93,
-      trip: {},
-    });
+    const rematched = trackWithTripSnapshot(
+      offRoute,
+      { matchedCourseDegrees: 90, rawCourseDegrees: 93, trip: {} },
+      live,
+    );
     expect(rematched.tripCourseDegrees).toBe(90);
   });
 
   it('off the route without a course from the fix (stopped) the trip vehicle holds its heading', () => {
-    const offRoute = trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, {
-      rawCourseDegrees: 270,
-      trip: {},
-    });
-    const stopped = trackWithTripSnapshot(offRoute, { trip: {} });
+    const offRoute = trackWithTripSnapshot(
+      EMPTY_FREE_DRIVE_TRACK,
+      { rawCourseDegrees: 270, trip: {} },
+      live,
+    );
+    const stopped = trackWithTripSnapshot(offRoute, { trip: {} }, live);
     expect(stopped).toBe(offRoute);
     expect(stopped.tripCourseDegrees).toBe(270);
     expect(
-      trackWithTripSnapshot(offRoute, { rawCourseDegrees: 400, trip: {} }).tripCourseDegrees,
+      trackWithTripSnapshot(offRoute, { rawCourseDegrees: 400, trip: {} }, live).tripCourseDegrees,
     ).toBe(270);
   });
 
   it('repeated trip snapshots leave the stored track untouched, so nothing re-renders', () => {
-    const during = trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, {
-      matchedCourseDegrees: 270,
-      trip: {},
-    });
-    expect(trackWithTripSnapshot(during, { matchedCourseDegrees: 270, trip: {} })).toBe(during);
-    expect(trackWithTripSnapshot(during, { trip: {} })).toBe(during);
+    const during = trackWithTripSnapshot(
+      EMPTY_FREE_DRIVE_TRACK,
+      { matchedCourseDegrees: 270, trip: {} },
+      live,
+    );
+    expect(trackWithTripSnapshot(during, { matchedCourseDegrees: 270, trip: {} }, live)).toBe(
+      during,
+    );
+    expect(trackWithTripSnapshot(during, { trip: {} }, live)).toBe(during);
   });
 });

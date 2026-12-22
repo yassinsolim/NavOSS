@@ -448,6 +448,9 @@ func navOSSCoreSnapshot(_ state: NavOSSNavigationServiceState) -> NavOSSCoreJSON
   if let tripPause = state.tripPause {
     payload["tripPause"] = .string(tripPause.rawValue)
   }
+  if state.rerouteDeclined {
+    payload["rerouteDeclined"] = .bool(true)
+  }
   if let speedMetersPerSecond = snapshot.speedMetersPerSecond {
     payload["speedMetersPerSecond"] = .double(speedMetersPerSecond)
   }
@@ -490,6 +493,10 @@ func navOSSCoreSnapshot(_ state: NavOSSNavigationServiceState) -> NavOSSCoreJSON
   }
   if let rawCourseDegrees = snapshot.rawCourseDegrees {
     payload["rawCourseDegrees"] = .double(rawCourseDegrees)
+  }
+  if let fixTimestamp = snapshot.fixTimestamp {
+    payload["fixTimestampMs"] = .double(
+      Date(timeIntervalSinceReferenceDate: fixTimestamp).timeIntervalSince1970 * 1_000)
   }
   if let distanceFromRouteMeters = snapshot.distanceFromRouteMeters {
     payload["distanceFromRouteMeters"] = .double(distanceFromRouteMeters)

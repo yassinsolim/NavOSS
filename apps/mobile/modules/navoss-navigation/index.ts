@@ -227,6 +227,12 @@ export interface NativeNavigationSnapshot {
   /** Name of the road being driven, from the route's current step, when the route names it. */
   currentRoadName?: string;
   distanceFromRouteMeters?: number;
+  /**
+   * When the real fix behind this snapshot was measured (its raw position, accuracy, speed and
+   * course), in milliseconds since the Unix epoch; never when the snapshot was made. Absent when
+   * dead-reckoned and without a fix. During an Android simulated drive it is the simulated fix's.
+   */
+  fixTimestampMs?: number;
   horizontalAccuracyMeters?: number;
   /**
    * A trip restored after a relaunch whose place on the route is not confirmed yet. The
@@ -236,9 +242,10 @@ export interface NativeNavigationSnapshot {
   isAcquiringPosition?: boolean;
   /**
    * Why the trip under way has no maneuver to show, decided by the navigation core: a restored
-   * trip finding its place (`locating`), or one off its route with no guidance since it was saved
-   * (`rerouting` while a route is fetched, otherwise `proceed-to-route`). Absent while there is a
-   * maneuver, and without a trip. Nothing about the trip is derived from the route while present.
+   * trip finding its place (`locating`), one off its route with no guidance since it was saved, or
+   * any trip off its route for five seconds or more of fix time (`rerouting` while a route is
+   * fetched, otherwise `proceed-to-route`). Absent while there is a maneuver, and without a trip.
+   * Nothing about the trip is derived from the route while present.
    */
   tripPause?: 'locating' | 'proceed-to-route' | 'rerouting';
   /** The matched position is extrapolated along the route through a short gap in fixes. */
@@ -255,6 +262,11 @@ export interface NativeNavigationSnapshot {
    */
   rawCourseDegrees?: number;
   rerouteCount: number;
+  /**
+   * The driver kept the selected route when last offered a replacement in Ask first, and nothing
+   * has been offered since: off the route they are to drive back to it. Absent otherwise.
+   */
+  rerouteDeclined?: true;
   rerouteMode?: NativeRerouteMode;
   rerouteProposal?: NativeRerouteProposal;
   guidance?: NativeCarPlayGuidance;
@@ -491,6 +503,10 @@ type NavOSSNavigationEvents = {
   onSimulatedDriveChanged(event: { active: boolean }): void;
   /** Android only: speech or trip storage changed (`getHostStatus`). */
   onHostStatusChanged(status: NativeHostStatus): void;
+  /** Android only: system location availability changed (e.g. Quick Settings toggle while foregrounded). */
+  onLocationAvailabilityChanged(event: { availability: NativeLocationAvailability }): void;
+  /** Android only: idle position fix from the platform LocationManager (AOSP fallback without GMS). */
+  onIdleLocation(fix: NativeIdleLocationFix): void;
 };
 
 /** Android only: what the native host knows that the snapshot does not say. */
@@ -508,6 +524,16 @@ export interface NativeHostStatus {
  */
 export type NativeLocationAvailability =
   'available' | 'location-off' | 'no-gps' | 'permission-denied';
+
+/** Android only: a position fix from the platform `LocationManager` (no Google Play services). */
+export interface NativeIdleLocationFix {
+  accuracy: number | null;
+  heading: number | null;
+  latitude: number;
+  longitude: number;
+  speed: number | null;
+  timestamp: number;
+}
 
 declare class NavOSSNavigationModule extends NativeModule<NavOSSNavigationEvents> {
   acceptRerouteProposal(id: string): boolean;
@@ -542,6 +568,17 @@ declare class NavOSSNavigationModule extends NativeModule<NavOSSNavigationEvents
   getHostStatus?(): NativeHostStatus;
   /** Android only. */
   getLocationAvailability?(): NativeLocationAvailability;
+  /** Android only: one-shot fix from platform LocationManager (AOSP fallback without GMS). */
+  getCurrentLocation?(timeoutMs: number): Promise<NativeIdleLocationFix | null>;
+  /** Android only: last known fix from platform LocationManager (AOSP fallback without GMS). */
+  getLastKnownLocation?(
+    maxAgeMs: number,
+    requiredAccuracyMeters: number,
+  ): Promise<NativeIdleLocationFix | null>;
+  /** Android only: starts idle LocationManager updates emitted via `onIdleLocation`. */
+  startIdleLocationWatch?(): boolean;
+  /** Android only: stops idle LocationManager updates. */
+  stopIdleLocationWatch?(): void;
   getSnapshot(): NativeSnapshotPayload;
   isFavoriteDestination(id: string): boolean;
   isCarPlayVisualHarness(): boolean;

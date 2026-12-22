@@ -20,9 +20,10 @@ type PauseSnapshot = MatchSnapshot & Pick<NativeNavigationSnapshot, 'tripPause'>
 /**
  * Whether the phone derives no step, lanes, remaining distance or estimate from the route: the
  * core says the trip under way has no maneuver (`tripPause`): a restored trip still finding its
- * place, or one restored off its route and not matched since (the step it was saved on may be
- * behind the vehicle). The phone then shows the trip with End, and off route the reroute
- * controls. A trip that leaves its route mid-drive keeps its guidance and is unaffected.
+ * place, one restored off its route and not matched since (the step it was saved on may be
+ * behind the vehicle), or any trip off its route for five seconds or more (the route it left no
+ * longer says where to turn). The phone then shows the trip with End, and off route the reroute
+ * controls. A trip that has just left its route keeps its guidance until then.
  */
 export function hasNoRouteGuidance(snapshot: PauseSnapshot | undefined): boolean {
   if (snapshot === undefined) return false;
@@ -104,15 +105,22 @@ export function tripNotice({
 
 /**
  * The banner in place of the maneuver while the trip under way has none to show (`tripPause`, or a
- * restored trip still finding its place). Off its route it says so; it says it is finding its place
- * only while it is. A guided trip, including a mid-trip departure, gets the maneuver banner instead.
+ * restored trip still finding its place). Off its route it says so, and what comes next: a new
+ * route while one is fetched; after the driver kept the route when offered another, that they
+ * drive back to it; otherwise that NavOSS is finding a way back (an offer waiting, the spacing
+ * before the next request, a failed request waiting to be retried). It says it is finding its
+ * place only while it is. A guided trip, including one that has just left its route, gets the
+ * maneuver banner instead.
  */
 export function pausedTripBanner({
   matchStatus,
+  rerouteDeclined = false,
   resuming,
   tripPause,
 }: {
   matchStatus: VehicleMatchStatus;
+  /** The driver kept the route when last offered another (the snapshot's `rerouteDeclined`). */
+  rerouteDeclined?: boolean;
   resuming: boolean;
   tripPause?: NativeNavigationSnapshot['tripPause'];
 }): TripNotice | undefined {
@@ -120,7 +128,11 @@ export function pausedTripBanner({
   if (matchStatus === 'off-route') {
     return {
       message:
-        tripPause === 'rerouting' ? 'Finding a new route' : 'Finding a way back to your route',
+        tripPause === 'rerouting'
+          ? 'Finding a new route'
+          : rerouteDeclined
+            ? 'Drive back to your route'
+            : 'Finding a way back to your route',
       title: 'Off route',
     };
   }

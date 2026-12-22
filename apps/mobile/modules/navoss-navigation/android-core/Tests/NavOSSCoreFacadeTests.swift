@@ -229,6 +229,10 @@ final class NavOSSCoreFacadeTests: XCTestCase {
       try assertMatchesIOSModule(engine)
     }
     try assertGolden("tracking.json", engine)
+    // The capture time of the fix behind the snapshot, as measured, for the phone after End.
+    XCTAssertEqual(
+      try object(engine.snapshot())["fixTimestampMs"] as? Double,
+      try timestamp(try XCTUnwrap(try fixes().prefix(60).last)))
     _ = engine.clearRoute()
     try assertMatchesIOSModule(engine)
   }
@@ -290,7 +294,10 @@ final class NavOSSCoreFacadeTests: XCTestCase {
     try assertGolden("ask-first-proposal.json", engine)
     XCTAssertFalse(engine.acceptRerouteProposal(id: "not-the-proposal"))
     XCTAssertTrue(engine.declineRerouteProposal(id: id))
-    XCTAssertNil(try object(engine.snapshot())["rerouteProposal"])
+    let declined = try object(engine.snapshot())
+    XCTAssertNil(declined["rerouteProposal"])
+    // Off the route with the route kept: the phone tells the driver to drive back to it.
+    XCTAssertEqual(declined["rerouteDeclined"] as? Bool, true)
   }
 
   /// The recorded Calgary response with every coordinate moved `longitudeDegrees` east.

@@ -32,6 +32,9 @@ enum IOSModuleSerializer {
     if let tripPause = state.tripPause {
       payload["tripPause"] = tripPause.rawValue
     }
+    if state.rerouteDeclined {
+      payload["rerouteDeclined"] = true
+    }
     // Android has no community reports: `NavOSSCommunityBridge.navigationAlertsPayload()` omitted.
 
     if let speedMetersPerSecond = snapshot.speedMetersPerSecond {
@@ -76,6 +79,10 @@ enum IOSModuleSerializer {
     }
     if let rawCourseDegrees = snapshot.rawCourseDegrees {
       payload["rawCourseDegrees"] = rawCourseDegrees
+    }
+    if let fixTimestamp = snapshot.fixTimestamp {
+      payload["fixTimestampMs"] = Date(timeIntervalSinceReferenceDate: fixTimestamp)
+        .timeIntervalSince1970 * 1_000
     }
     if let distanceFromRouteMeters = snapshot.distanceFromRouteMeters {
       payload["distanceFromRouteMeters"] = distanceFromRouteMeters

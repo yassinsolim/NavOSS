@@ -29,6 +29,10 @@ struct NavOSSNavigationServiceState: Sendable {
   var isAcquiringPosition = false
   let navigation: NavigationSnapshot
   let rerouteCount: Int
+  /// The driver kept the selected route when last offered a replacement in Ask first, and
+  /// nothing has been offered since (`NavigationRerouteConsent.holdsDecline`): off the route they
+  /// are to drive back to it.
+  var rerouteDeclined = false
   let rerouteMode: NavOSSRerouteMode
   let rerouteProposal: NavigationRerouteProposal?
   let roadContext: NavigationRoadContext
@@ -45,10 +49,10 @@ struct NavOSSNavigationServiceState: Sendable {
   var tripPause: NavOSSCarPlayTripPause? = nil
 
   /// The state of a restored trip before a fix is matched on a known pass: the trip and the
-  /// latest raw position and course, and nothing taken from where the trip was saved or from a
-  /// fix that is not matched yet. No maneuver, step, progress, matched position, road, speed
-  /// limit, speeding or camera alert, so no surface can show or announce the saved step as
-  /// current.
+  /// latest raw position, course and capture time, and nothing taken from where the trip was
+  /// saved or from a fix that is not matched yet. No maneuver, step, progress, matched position,
+  /// road, speed limit, speeding or camera alert, so no surface can show or announce the saved
+  /// step as current.
   func acquiringRestoredTrip() -> NavOSSNavigationServiceState {
     NavOSSNavigationServiceState(
       guidance: nil,
@@ -66,7 +70,8 @@ struct NavOSSNavigationServiceState: Sendable {
         sequence: navigation.sequence,
         speedMetersPerSecond: navigation.speedMetersPerSecond,
         rawCourseDegrees: navigation.rawCourseDegrees,
-        isPassConfirmed: false
+        isPassConfirmed: false,
+        fixTimestamp: navigation.fixTimestamp
       ),
       rerouteCount: rerouteCount,
       rerouteMode: rerouteMode,
