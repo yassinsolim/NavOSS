@@ -122,7 +122,13 @@ function routingFailure(error: ValhallaRoutingError): RouteProviderError {
       });
 }
 
-const ValhallaJsonErrorSchema = z.object({ error_code: z.number() });
+// Valhalla answers a JSON request with `error_code`, and an `osrm`-format request (the legacy
+// path) with OSRM's own error body, where no path is `{"code":"NoRoute"}`.
+const ValhallaJsonErrorSchema = z.object({
+  code: z.string().optional(),
+  error_code: z.number().optional(),
+});
+const OSRM_NO_ROUTE = 'NoRoute';
 
 /** Internal upstream options, not part of either shipped route-request contract. */
 export interface RouteProviderRequestOptions extends ValhallaExclusions {
@@ -587,7 +593,10 @@ export function createValhallaRouteProvider(
 
       if (response.status === 400) {
         const failure = ValhallaJsonErrorSchema.safeParse(await response.json().catch(() => null));
-        if (failure.success && failure.data.error_code === VALHALLA_NO_PATH) {
+        if (
+          failure.success &&
+          (failure.data.error_code === VALHALLA_NO_PATH || failure.data.code === OSRM_NO_ROUTE)
+        ) {
           throw new RouteNotFoundError();
         }
       }
