@@ -10,6 +10,8 @@ const inventory = JSON.parse(
   execFileSync('corepack', ['pnpm', 'licenses', 'list', '--prod', '--no-optional', '--json'], {
     cwd: repositoryRoot,
     encoding: 'utf8',
+    // Corepack is a .cmd file on Windows, which only a shell can start.
+    shell: process.platform === 'win32',
   }),
 );
 const lockfile = readFileSync(resolve(repositoryRoot, 'pnpm-lock.yaml'));

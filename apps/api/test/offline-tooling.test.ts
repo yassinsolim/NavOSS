@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -81,11 +82,13 @@ describe('offline styles and installation layout', () => {
       '/Application Support/NavOSS/shared',
       'native',
     );
+    // `file:///`, or `file:///C:/` on Windows, where a rooted path belongs to the current drive.
+    const fileRoot = pathToFileURL('/').href;
     expect(native.sources.openmaptiles?.url).toBe(
-      'pmtiles://file:///Application%20Support/NavOSS/calgary/maps.pmtiles',
+      `pmtiles://${fileRoot}Application%20Support/NavOSS/calgary/maps.pmtiles`,
     );
     expect(native.glyphs).toBe(
-      'file:///Application%20Support/NavOSS/shared/glyphs/{fontstack}/{range}.pbf',
+      `${fileRoot}Application%20Support/NavOSS/shared/glyphs/{fontstack}/{range}.pbf`,
     );
     const web = bindOfflineStyle(
       style,
