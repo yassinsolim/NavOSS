@@ -1,0 +1,3 @@
+# Same bytes on every platform: Git for Windows otherwise checks text out with CRLF, which fails
+# `format:check`, breaks shell scripts and changes fixtures whose hashes the tests compare.
+* text=auto eol=lf

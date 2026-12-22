@@ -2,7 +2,6 @@ import type { Coordinate, SearchResult, SearchSource } from '@navoss/contracts';
 import { startTransition, useDeferredValue, useEffect, useRef, useState } from 'react';
 
 import type { ExploreCategory } from '@/features/map/explore-categories';
-import { createLatestRequestGate } from '@/features/map/latest-request-gate';
 import {
   planPlaceSearch,
   rankCategoryResults,
@@ -12,6 +11,7 @@ import {
   searchResultBounds,
   type SettledPlaceSearch,
 } from '@/features/map/search-proximity';
+import { createSearchRequests, type SearchRequest } from '@/features/map/search-requests';
 import { getRecentDestinationIds } from '@/features/navigation/native-navigation';
 import {
   OFFLINE_SEARCH_SOURCE_ID,
@@ -33,20 +33,24 @@ export interface RunPlaceSearchOptions {
 }
 
 export interface PlaceSearch {
-  /** Cancels any in-flight request so its response can never land. */
-  invalidate: () => number;
+  /** Back to an empty search: no query, results or category, and nothing in flight. */
+  clear: () => void;
+  /** Leaves category browsing; its request, if still in flight, can never land. */
+  endCategorySearch: () => void;
+  /** Whether a category search is still waiting for its response. */
+  isCategorySearchPending: () => boolean;
   query: string;
   /** Empties the result list and returns to the idle state. */
   resetResults: () => void;
   /** The service answered, but one of its search sources did not. */
   resultsDegraded: boolean;
   results: SearchResult[];
-  run: (normalizedQuery: string, options?: RunPlaceSearchOptions) => AbortController;
+  run: (normalizedQuery: string, options?: RunPlaceSearchOptions) => SearchRequest;
   searchSource: SearchSource | undefined;
   searchState: SearchState;
   selectedCategoryId: string | undefined;
   /** While a category search is on screen, typed-query debouncing is suspended. */
-  setCategorySearchActive: (active: boolean) => void;
+  beginCategorySearch: () => void;
   setQuery: (query: string) => void;
   setSelectedCategoryId: (id: string | undefined) => void;
 }
@@ -67,8 +71,7 @@ export function usePlaceSearch({
   searchOrigin: Coordinate | undefined;
   selectedResultName: string | undefined;
 }): PlaceSearch {
-  const abortControllerRef = useRef<AbortController>(null);
-  const requestGateRef = useRef(createLatestRequestGate());
+  const [requests] = useState(createSearchRequests);
   const displayedSearchRef = useRef<SettledPlaceSearch | undefined>(undefined);
   const categorySearchActiveRef = useRef(false);
   const [query, setQuery] = useState('');
@@ -83,11 +86,9 @@ export function usePlaceSearch({
   const searchOriginKey = searchProximityKey(searchOrigin);
   const displayedSearch = searchState === 'success' ? settledSearch : undefined;
 
-  const invalidate = (): number => {
-    const requestGeneration = requestGateRef.current.advance();
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    return requestGeneration;
+  const resetResults = () => {
+    setResults([]);
+    setSearchState('idle');
   };
 
   const run = (
@@ -99,10 +100,8 @@ export function usePlaceSearch({
       nearestFirst = false,
       proximityOrigin = searchOrigin,
     }: RunPlaceSearchOptions = {},
-  ): AbortController => {
-    const requestGeneration = invalidate();
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
+  ): SearchRequest => {
+    const request = requests.begin();
     if (announceLoading) setSearchState('loading');
 
     // The service first; installed offline regions answer, labelled, when it cannot be reached.
@@ -110,12 +109,10 @@ export function usePlaceSearch({
       ...searchProximityOptions(proximityOrigin),
       includeDetails: true,
       ...(category?.searchCategory === undefined ? {} : { category: category.searchCategory }),
-      signal: controller.signal,
+      signal: request.signal,
     })
       .then((response) => {
-        if (controller.signal.aborted || !requestGateRef.current.isCurrent(requestGeneration)) {
-          return;
-        }
+        if (!request.isCurrent()) return;
         const rankedResults = nearestFirst
           ? rankCategoryResults(response.results, proximityOrigin)
           : rankTypedSearchResults(
@@ -142,13 +139,14 @@ export function usePlaceSearch({
           const bounds = searchResultBounds(rankedResults);
           if (bounds !== undefined) {
             requestAnimationFrame(() => {
-              onFitResults(bounds);
+              // The search may have been cleared or replaced since the response arrived.
+              if (request.isCurrent()) onFitResults(bounds);
             });
           }
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted && requestGateRef.current.isCurrent(requestGeneration)) {
+        if (request.isCurrent()) {
           startTransition(() => {
             onConnectionChange('offline');
             setResults([]);
@@ -156,10 +154,8 @@ export function usePlaceSearch({
           });
         }
       })
-      .finally(() => {
-        if (abortControllerRef.current === controller) abortControllerRef.current = null;
-      });
-    return controller;
+      .finally(request.settle);
+    return request;
   };
 
   useEffect(() => {
@@ -184,14 +180,14 @@ export function usePlaceSearch({
     const plan = planPlaceSearch(normalizedQuery, searchOriginKey, displayedSearchRef.current);
     if (plan === 'skip') return;
 
-    let searchController: AbortController | undefined;
+    let request: SearchRequest | undefined;
     const timeout = setTimeout(() => {
-      searchController = run(normalizedQuery, { announceLoading: plan === 'search' });
+      request = run(normalizedQuery, { announceLoading: plan === 'search' });
     }, 250);
 
     return () => {
       clearTimeout(timeout);
-      searchController?.abort();
+      request?.cancel();
     };
     // `run` closes over the latest search origin; the origin's proximity key is the dependency.
   }, [
@@ -202,30 +198,33 @@ export function usePlaceSearch({
     settledSearch?.query,
   ]);
 
-  useEffect(
-    () => () => {
-      requestGateRef.current.advance();
-      abortControllerRef.current?.abort();
-    },
-    [],
-  );
+  useEffect(() => requests.cancel, [requests]);
 
   return {
-    invalidate,
-    query,
-    resetResults: () => {
-      setResults([]);
-      setSearchState('idle');
+    beginCategorySearch: () => {
+      categorySearchActiveRef.current = true;
     },
+    clear: () => {
+      categorySearchActiveRef.current = false;
+      requests.cancel();
+      setQuery('');
+      resetResults();
+      setSelectedCategoryId(undefined);
+    },
+    endCategorySearch: () => {
+      if (categorySearchActiveRef.current) requests.cancel();
+      categorySearchActiveRef.current = false;
+      setSelectedCategoryId(undefined);
+    },
+    isCategorySearchPending: () => categorySearchActiveRef.current && requests.isPending(),
+    query,
+    resetResults,
     results,
     resultsDegraded,
     run,
     searchSource,
     searchState,
     selectedCategoryId,
-    setCategorySearchActive: (active) => {
-      categorySearchActiveRef.current = active;
-    },
     setQuery,
     setSelectedCategoryId,
   };

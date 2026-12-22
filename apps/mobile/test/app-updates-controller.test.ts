@@ -127,6 +127,9 @@ function harness({
     grant: () => {
       allowed = true;
     },
+    goOffline: () => {
+      response = 'offline';
+    },
     republish: (body: unknown) => {
       response = { body, status: 200 };
     },
@@ -290,6 +293,57 @@ describe('app updates', () => {
     const { phase } = h.updater.store.get();
     expect(phase.kind).toBe('failed');
     expect('update' in phase && phase.update.sha256).toBe('CD'.repeat(32));
+  });
+
+  it('keeps an offer when a later check gets no answer', async () => {
+    const h = harness();
+    await h.updater.start();
+    await h.updater.checkAutomatically(false);
+    h.goOffline();
+    await h.updater.checkNow();
+    const state = h.updater.store.get();
+    expect(state.phase.kind).toBe('available');
+    expect(state.lastCheckMessage).toBeDefined();
+    h.advance(24 * 60 * 60 * 1000);
+    await h.updater.checkAutomatically(false);
+    expect(h.updater.store.get().phase.kind).toBe('available');
+  });
+
+  it('withdraws an offer once the feed no longer has it', async () => {
+    const h = harness();
+    await h.updater.start();
+    await h.updater.checkAutomatically(false);
+    h.republish([]);
+    await h.updater.checkNow();
+    expect(h.updater.store.get().phase.kind).toBe('idle');
+  });
+
+  it('keeps a failure and its explanation through "Check now"', async () => {
+    const h = harness({ installError: 'digest-mismatch' });
+    await h.updater.start();
+    await h.updater.checkAutomatically(false);
+    await h.updater.install();
+    const failed = h.updater.store.get().phase;
+    expect(failed.kind).toBe('failed');
+    await h.updater.checkNow();
+    expect(h.updater.store.get().phase).toEqual(failed);
+    h.goOffline();
+    await h.updater.checkNow();
+    expect(h.updater.store.get().phase).toEqual(failed);
+  });
+
+  it('keeps a finished download ready to install through "Check now"', async () => {
+    const h = harness({ holdDownload: true });
+    await h.updater.start();
+    await h.updater.checkAutomatically(false);
+    const installing = h.updater.install();
+    h.updater.setTripActive(true);
+    await h.finishDownload();
+    await installing;
+    h.updater.setTripActive(false);
+    expect(h.updater.store.get().phase.kind).toBe('ready');
+    await h.updater.checkNow();
+    expect(h.updater.store.get().phase.kind).toBe('ready');
   });
 
   it('keeps a download that finishes during a trip and offers it only after the trip', async () => {

@@ -279,6 +279,7 @@ export function useMapController() {
   const exploreSheetRef = useRef<BottomSheetRef>(null);
   const placeAbortControllerRef = useRef<AbortController>(null);
   const placeInteractionRef = useRef(createLatestRequestGate());
+  const locateCameraGateRef = useRef(createLatestRequestGate());
   const noticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const noticeIdRef = useRef(0);
   /** The id of the trip-end notice on screen, so dismissing it (or its timeout) settles it. */
@@ -349,7 +350,18 @@ export function useMapController() {
   const [isIdleCameraFollowing, setIsIdleCameraFollowing] = useState(true);
 
   const { preferences: mapPreferences, updatePreferences } = useMapPreferences();
-  const { darkMap, mapStyle, offline: mapStyleOffline } = useMapStyle(mapPreferences, colorScheme);
+  const viewCenter =
+    visibleBox === undefined
+      ? undefined
+      : {
+          latitude: (visibleBox.south + visibleBox.north) / 2,
+          longitude: (visibleBox.west + visibleBox.east) / 2,
+        };
+  const {
+    darkMap,
+    mapStyle,
+    offline: mapStyleOffline,
+  } = useMapStyle(mapPreferences, colorScheme, viewCenter);
 
   // A notice that stays until dismissed keeps its own slot: a later transient notice cannot
   // replace it (see `map-notice-slots`).
@@ -394,6 +406,8 @@ export function useMapController() {
       const ended = tripEndNotice(reason, IS_ANDROID ? 'android' : 'ios');
       if (ended !== undefined) tripEndNoticeIdRef.current = showNotice(ended);
     },
+    // A route still being planned here would replace the trip on screen when it arrived.
+    onTripStartedElsewhere: planner.abort,
     routeState,
     setRouteSource: planner.setRouteSource,
     setRouteState,
@@ -538,6 +552,11 @@ export function useMapController() {
     () => idleCameraCenterForFollow(userCoordinate, idleCameraShouldFollow),
     [idleCameraShouldFollow, userCoordinate],
   );
+
+  // Once the camera stops following, a "Center on my location" still waiting for its fix is over.
+  useEffect(() => {
+    if (!isIdleCameraFollowing) locateCameraGateRef.current.advance();
+  }, [isIdleCameraFollowing]);
 
   /**
    * Runs when the camera settles. The fetch box changes only when the view crosses a grid line;
@@ -700,9 +719,8 @@ export function useMapController() {
   };
 
   const handleChangeQuery = (value: string) => {
-    search.setCategorySearchActive(false);
+    search.endCategorySearch();
     invalidatePlaceInteraction();
-    search.setSelectedCategoryId(undefined);
     search.setQuery(value);
     setSelectedResult(undefined);
     if (value.trim().length > 0) setIsIdleCameraFollowing(false);
@@ -718,39 +736,26 @@ export function useMapController() {
   const handleClear = () => {
     cameraAlerts.reset();
     stopNavigationAnnouncements();
-    search.setCategorySearchActive(false);
-    search.invalidate();
+    search.clear();
     invalidatePlaceInteraction();
     planner.abort();
     setIsNavigationCameraFollowing(true);
     setIsIdleCameraFollowing(true);
-    search.setQuery('');
-    search.resetResults();
-    search.setSelectedCategoryId(undefined);
     setShortcutBeingSet(undefined);
     setSelectedResult(undefined);
     setRouteState({ type: 'idle' });
   };
 
-  const handleSelectResult = (result: SearchResult) => {
+  const openPlace = (result: SearchResult) => {
     Keyboard.dismiss();
-    search.setCategorySearchActive(false);
-    search.invalidate();
+    search.clear();
     const interactionId = invalidatePlaceInteraction();
     planner.abort();
     setIsIdleCameraFollowing(false);
     setRouteState({ type: 'idle' });
     search.setQuery(result.name);
-    search.resetResults();
-    search.setSelectedCategoryId(undefined);
     setSelectedResult(result);
-    if (shortcutBeingSet !== undefined) {
-      if (shortcutBeingSet === 'home') setHomeDestination(result);
-      else setWorkDestination(result);
-      refreshDestinationCatalog();
-      setShortcutBeingSet(undefined);
-      haptics.success();
-    }
+    setShortcutBeingSet(undefined);
     setSelectedPlaceSaved(isFavoriteDestination(result.id));
     cameraRef.current?.flyTo({
       center: [result.center.longitude, result.center.latitude],
@@ -759,6 +764,17 @@ export function useMapController() {
       zoom: 16,
     });
     loadPlaceDetails(result, interactionId);
+  };
+
+  /** A place chosen from a list: while Home or Work is being set, it is saved as that place. */
+  const handleSelectResult = (result: SearchResult) => {
+    if (shortcutBeingSet !== undefined) {
+      if (shortcutBeingSet === 'home') setHomeDestination(result);
+      else setWorkDestination(result);
+      refreshDestinationCatalog();
+      haptics.success();
+    }
+    openPlace(result);
   };
 
   const handleCategoryPress = (category: ExploreCategory) => {
@@ -771,7 +787,7 @@ export function useMapController() {
       return;
     }
     Keyboard.dismiss();
-    search.setCategorySearchActive(true);
+    search.beginCategorySearch();
     invalidatePlaceInteraction();
     planner.abort();
     setIsIdleCameraFollowing(false);
@@ -788,15 +804,11 @@ export function useMapController() {
   };
 
   const beginShortcutSetup = (shortcut: 'home' | 'work') => {
-    search.setCategorySearchActive(false);
-    search.invalidate();
+    search.clear();
     setActiveTab('explore');
     setIsMoreCategoriesVisible(false);
-    search.setSelectedCategoryId(undefined);
     setSelectedResult(undefined);
     setIsIdleCameraFollowing(false);
-    search.setQuery('');
-    search.resetResults();
     setShortcutBeingSet(shortcut);
   };
 
@@ -811,7 +823,9 @@ export function useMapController() {
       beginShortcutSetup(shortcut);
       return;
     }
-    chooseSavedPlace(nativeDestinationToSearchResult(destination));
+    // Opened, not saved: with Work being set, a tap on the saved Home must not make Home its Work.
+    setActiveTab('explore');
+    openPlace(nativeDestinationToSearchResult(destination));
   };
 
   const handleSubmitSearch = () => {
@@ -847,8 +861,7 @@ export function useMapController() {
     Keyboard.dismiss();
     invalidatePlaceInteraction();
     const destination = droppedPinResult(coordinate);
-    search.setQuery('');
-    search.resetResults();
+    search.clear();
     setSelectedResult(destination);
     haptics.impact();
     void planner.calculateRoute(destination);
@@ -970,8 +983,7 @@ export function useMapController() {
     }
 
     Keyboard.dismiss();
-    search.setQuery('');
-    search.resetResults();
+    search.clear();
     setSelectedResult(place);
     setIsIdleCameraFollowing(false);
     setSelectedPlaceSaved(isFavoriteDestination(place.id));
@@ -1012,7 +1024,7 @@ export function useMapController() {
     }
     const parkingCategory = exploreCategoryById('parking');
     Keyboard.dismiss();
-    search.setCategorySearchActive(true);
+    search.beginCategorySearch();
     invalidatePlaceInteraction();
     setSelectedPlaceSaved(false);
     setSelectedResult(undefined);
@@ -1049,6 +1061,7 @@ export function useMapController() {
 
   const handleLocate = async () => {
     setIsIdleCameraFollowing(true);
+    const request = locateCameraGateRef.current.advance();
     const coordinate = await location.locate();
     if (coordinate === 'no-fix') {
       // Say why the button did nothing; a denied permission has its own banner in the sheet.
@@ -1061,6 +1074,8 @@ export function useMapController() {
       return;
     }
     if (coordinate === undefined || coordinate === 'denied') return;
+    // The driver opened another place or moved the map while the fix was being found.
+    if (!locateCameraGateRef.current.isCurrent(request)) return;
     if (hasTransientDestination) {
       cameraRef.current?.flyTo({
         center: [coordinate.longitude, coordinate.latitude],
@@ -1083,7 +1098,7 @@ export function useMapController() {
     setIsIdleCameraFollowing(true);
     setRouteState({ type: 'idle' });
     setSelectedResult(undefined);
-    search.setQuery('');
+    search.clear();
     if (userCoordinate === undefined) {
       cameraRef.current?.flyTo({ center: CANADA_CENTER, duration: 650, zoom: 3.2 });
     }
@@ -1277,7 +1292,10 @@ export function useMapController() {
     });
   };
 
-  const reportCoordinate = navigationSnapshot?.matchedCoordinate ?? userCoordinate;
+  // A simulated drive's position is not where the driver is, so a report cannot be placed.
+  const reportCoordinate = tripSimulated
+    ? undefined
+    : (navigationSnapshot?.matchedCoordinate ?? userCoordinate);
 
   const handleOpenRoadReport = () => {
     if (reportCoordinate === undefined) {
@@ -1390,7 +1408,7 @@ export function useMapController() {
     resetTrip();
     setIsIdleCameraFollowing(true);
     setSelectedResult(undefined);
-    search.setQuery('');
+    search.clear();
     setRouteState({ type: 'idle' });
   };
 
@@ -1450,8 +1468,9 @@ export function useMapController() {
   const handleSelectTab = (tab: AppTab) => {
     Keyboard.dismiss();
     if (tab !== 'explore') {
-      search.setCategorySearchActive(false);
-      search.invalidate();
+      // A typed search may finish behind the other tab. A category search would also move the
+      // map there, so it is dropped instead of being left on "loading".
+      if (search.isCategorySearchPending()) search.clear();
       setShortcutBeingSet(undefined);
     }
     setActiveTab(tab);
@@ -1637,7 +1656,8 @@ export function useMapController() {
       });
       if (notice.tone === 'info') haptics.success();
       else haptics.warning();
-      setSelectedCommunityReport(undefined);
+      // Another report may have been opened while this one was being answered.
+      setSelectedCommunityReport((current) => (current?.id === report.id ? undefined : current));
       showNotice(notice);
     } finally {
       setCommunityActionBusy(undefined);

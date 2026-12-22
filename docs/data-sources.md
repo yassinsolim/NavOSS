@@ -37,6 +37,8 @@ atomically after a complete import, so user searches never query Calgary Open Da
 Before a swap, the indexer verifies filtered source counts, rejects implausible or greater-than-10%
 drops, confirms source timestamps and counts did not change during pagination, and checks the
 staging-table totals. The previous accepted index remains available for immediate rollback.
+Staging tables left by a refresh that was killed are dropped by a later refresh once they are more
+than six hours old.
 
 ### Business licences
 

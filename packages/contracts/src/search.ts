@@ -42,13 +42,21 @@ export const SearchCategorySchema = z.enum([
 
 export type SearchCategory = z.infer<typeof SearchCategorySchema>;
 
+/**
+ * A JSON number or its text form. `z.coerce.number()` alone also turns null, an empty string and
+ * an empty array into 0, and `true` into 1, which would search around a place nobody named.
+ */
+const NumericInputSchema = z
+  .union([z.number(), z.string().trim().min(1)])
+  .pipe(z.coerce.number<number | string>());
+
 export const SearchQuerySchema = z
   .object({
     category: SearchCategorySchema.optional(),
     includeDetails: z.boolean().optional(),
-    latitude: z.coerce.number().pipe(LatitudeSchema).optional(),
-    limit: z.coerce.number().int().min(1).max(20).default(8),
-    longitude: z.coerce.number().pipe(LongitudeSchema).optional(),
+    latitude: NumericInputSchema.pipe(LatitudeSchema).optional(),
+    limit: NumericInputSchema.pipe(z.number().int().min(1).max(20)).default(8),
+    longitude: NumericInputSchema.pipe(LongitudeSchema).optional(),
     q: z.string().trim().min(2).max(120),
     sort: z.enum(['distance', 'relevance']).optional(),
   })

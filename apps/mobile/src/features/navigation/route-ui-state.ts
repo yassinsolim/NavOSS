@@ -260,6 +260,19 @@ const TRIP_END_MESSAGES: Record<NativeTripEndReason, string> = {
 };
 
 /**
+ * Whether a native snapshot begins or ends a trip, given the trip the phone last adopted. A trip
+ * the phone started itself is adopted before its first snapshot, so `started` is one begun
+ * elsewhere: from CarPlay, or restored by the navigation core. A reroute is neither.
+ */
+export function tripChange(
+  adoptedId: string | undefined,
+  nextId: string | undefined,
+): 'ended' | 'started' | undefined {
+  if ((adoptedId === undefined) === (nextId === undefined)) return undefined;
+  return nextId === undefined ? 'ended' : 'started';
+}
+
+/**
  * What the phone says when the navigation core ended a trip on its own: a trip saved before the
  * app was closed that was not restored. Without a word the driver would see guidance vanish. On
  * Android the notice stays until it is dismissed: a relaunch lands straight on the map, often

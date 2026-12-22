@@ -63,6 +63,19 @@ export function roadEventFeedForMapRegion(mapRegion: MapRegion | undefined): Roa
   }
 }
 
+/**
+ * Whether a held snapshot came from a feed this map region reads. A provincial snapshot serves
+ * every region of its province, so it stays on the map while the driver crosses a city boundary;
+ * an older server's city feed serves only that city.
+ */
+export function roadEventSnapshotApplies(
+  feed: RoadEventFeedChoice,
+  snapshot: RoadEventSnapshot,
+): boolean {
+  if (isProvincialSnapshot(snapshot)) return snapshot.regionId === feed.provincial;
+  return feed.legacy === ('regionId' in snapshot ? snapshot.regionId : 'calgary');
+}
+
 /** When the source last changed the event, for ordering and the "Updated … ago" line. */
 export function roadEventSourceTime(
   event: MapRoadEvent,

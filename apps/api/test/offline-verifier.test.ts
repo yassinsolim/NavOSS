@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -41,7 +41,7 @@ describe('offline verifier byte ranges and isolation', () => {
 
   it('refuses traversal and blocks external network by browser policy', () => {
     expect(safePath('/bundle', '/glyphs/Noto%20Sans%20Regular/0-255.pbf')).toBe(
-      '/bundle/glyphs/Noto Sans Regular/0-255.pbf',
+      resolve('/bundle/glyphs/Noto Sans Regular/0-255.pbf'),
     );
     for (const path of [
       '/../private',

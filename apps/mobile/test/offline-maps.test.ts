@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../modules/navoss-navigation/index.js', () => ({
   default: {
     addListener: vi.fn(() => ({ remove: vi.fn() })),
+    getOfflineMapStyle: vi.fn(),
     getOfflineState: vi.fn(),
+    offlineRegionCovers: vi.fn(),
     planOfflineRoutes: vi.fn(),
     searchOffline: vi.fn(),
   },
@@ -17,6 +19,8 @@ import NavOSSNavigation, {
 import {
   fetchRoutesWithOfflineFallback,
   isUnreachable,
+  offlineMapChoice,
+  offlineStyleSource,
   searchPlacesWithOfflineFallback,
 } from '../src/features/offline/offline-maps.js';
 import { NavOssApiError } from '../src/lib/api.js';
@@ -220,5 +224,72 @@ describe('offline fallback', () => {
       8,
       null,
     );
+  });
+});
+
+describe('offline map choice', () => {
+  const [calgary] = installed.regions;
+  const alberta = {
+    ...calgary,
+    bounds: [-120, 49, -110, 60] as typeof calgary.bounds,
+    id: 'alberta',
+    name: 'All Alberta',
+  };
+  const britishColumbia = {
+    ...calgary,
+    bounds: [-139, 48.3, -120, 60] as typeof calgary.bounds,
+    id: 'british-columbia',
+    name: 'British Columbia',
+  };
+  const inCalgary = { latitude: 51.0447, longitude: -114.0719 };
+  const inVancouver = { latitude: 49.2827, longitude: -123.1207 };
+  const inToronto = { latitude: 43.65, longitude: -79.38 };
+  const offline = { ...installed, networkAvailable: false };
+  const preferred = { ...installed, preferOffline: true };
+
+  beforeEach(() => {
+    vi.mocked(NavOSSNavigation.offlineRegionCovers).mockReset();
+    vi.mocked(NavOSSNavigation.getOfflineMapStyle).mockReset();
+  });
+
+  it('follows the view between downloaded regions without a network', () => {
+    const state = { ...offline, regions: [calgary, alberta, britishColumbia] };
+    expect(offlineMapChoice(state, inVancouver)).toBe('british-columbia');
+    // The widest region under the view: it holds the most of what the driver may pan to.
+    expect(offlineMapChoice(state, inCalgary)).toBe('alberta');
+  });
+
+  it('draws a download without a network even where no region reaches, never the hosted map', () => {
+    expect(offlineMapChoice(offline, inToronto)).toBe('calgary');
+    expect(offlineMapChoice(offline, undefined)).toBe('calgary');
+  });
+
+  it('prefers a download only where one covers the view', () => {
+    vi.mocked(NavOSSNavigation.offlineRegionCovers).mockReturnValue(true);
+    expect(offlineMapChoice(preferred, inCalgary)).toBe('calgary');
+    vi.mocked(NavOSSNavigation.offlineRegionCovers).mockReturnValue(false);
+    expect(offlineMapChoice(preferred, inToronto)).toBe('hosted');
+  });
+
+  it('stays hosted with a network and no preference, or with nothing installed', () => {
+    expect(offlineMapChoice(installed, inCalgary)).toBe('hosted');
+    const downloading = { ...calgary, installedVersion: undefined };
+    expect(offlineMapChoice({ ...offline, regions: [] }, inCalgary)).toBe('hosted');
+    expect(offlineMapChoice({ ...offline, regions: [downloading] }, inCalgary)).toBe('hosted');
+  });
+
+  it('asks the native store for the style under the view', () => {
+    vi.mocked(NavOSSNavigation.getOfflineMapStyle).mockReturnValue({
+      style: JSON.stringify({ layers: [], sources: {}, version: 8 }),
+      use: true,
+    });
+    expect(offlineStyleSource(inCalgary)?.use).toBe(true);
+    expect(NavOSSNavigation.getOfflineMapStyle).toHaveBeenLastCalledWith(
+      'liberty',
+      inCalgary.latitude,
+      inCalgary.longitude,
+    );
+    offlineStyleSource();
+    expect(NavOSSNavigation.getOfflineMapStyle).toHaveBeenLastCalledWith('liberty', null, null);
   });
 });
