@@ -91,6 +91,30 @@ describe('Toronto safety camera provider', () => {
     expect(requestCount).toBe(2);
   });
 
+  it('shares one upstream load between concurrent requests and retries after a failure', async () => {
+    let offline = true;
+    let requestCount = 0;
+    const provider = createTorontoSafetyCameraProvider({
+      fetchImplementation: (input) => {
+        requestCount += 1;
+        if (offline) return Promise.resolve(new Response('', { status: 503 }));
+        return Promise.resolve(
+          jsonResponse(requestUrl(input).includes('package_show') ? metadata : collection),
+        );
+      },
+    });
+
+    const failed = await Promise.allSettled(
+      Array.from({ length: 20 }, () => provider.getCameras()),
+    );
+    expect(failed.every(({ status }) => status === 'rejected')).toBe(true);
+    expect(requestCount).toBe(2);
+
+    offline = false;
+    await Promise.all(Array.from({ length: 20 }, () => provider.getCameras()));
+    expect(requestCount).toBe(4);
+  });
+
   it('fails closed when the official dataset shape changes', async () => {
     const provider = createTorontoSafetyCameraProvider({
       fetchImplementation: (input) =>

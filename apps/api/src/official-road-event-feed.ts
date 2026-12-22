@@ -92,10 +92,9 @@ export function exceedsMalformedRowLimit(droppedRows: number, totalRows: number)
 
 /**
  * Whether an event is in effect at `now`: started (or with no start) and not past its planned
- * end. Date-only bounds are whole local days in the source's time zone.
+ * end. Date-only bounds are whole local days, compared with `today` in the source's time zone.
  */
-export function isInEffect(event: ProvincialRoadEvent, now: number, timeZone: string): boolean {
-  const today = localDate(now, timeZone);
+function isInEffect(event: ProvincialRoadEvent, now: number, today: string): boolean {
   if (event.startsAt !== undefined && Date.parse(event.startsAt) > now) return false;
   if (event.startsOn !== undefined && event.startsOn > today) return false;
   if (event.endsAt !== undefined) return Date.parse(event.endsAt) > now;
@@ -332,7 +331,9 @@ export function createRoadEventFeed(
     if (lastValid === undefined || now - lastValid.checkedAt > maximumAgeMs) {
       return { events: [], source: { ...base, status: 'unavailable' } };
     }
-    const events = lastValid.events.filter((event) => isInEffect(event, now, descriptor.timeZone));
+    // Once per snapshot, not per event: building a date formatter is slow, and routing reads this.
+    const today = localDate(now, descriptor.timeZone);
+    const events = lastValid.events.filter((event) => isInEffect(event, now, today));
     return {
       events,
       ...(lastValid.routingRows === undefined ? {} : { routingRows: lastValid.routingRows }),
