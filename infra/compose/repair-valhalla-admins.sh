@@ -110,7 +110,9 @@ if [ "${invalid_state_rows}" -ne 0 ]; then
 fi
 
 if [ ! -e "${backup_db}" ]; then
-  cp -p "${admin_db}" "${backup_db}"
+  # Renamed into place, so an interrupted copy is never kept as the rollback database.
+  cp -p "${admin_db}" "${backup_db}.next"
+  mv -f "${backup_db}.next" "${backup_db}"
 fi
 
 run_spatialite "

@@ -50,7 +50,19 @@ relation_gaps() {
 # What was actually removed: every way of the extract that the routing input no longer holds.
 before=$(osmium fileinfo --extended --get data.count.ways "${input}")
 after=$(osmium fileinfo --extended --get data.count.ways "${partial}")
-new_gaps=$(($(relation_gaps "${partial}") - $(relation_gaps "${input}")))
+gaps_before=$(relation_gaps "${input}")
+gaps_after=$(relation_gaps "${partial}")
+# The pipe hides an osmium that died, and an empty count would pass the gate as zero.
+for gaps in "${gaps_before}" "${gaps_after}"; do
+  case "${gaps}" in
+    '' | *[!0-9]*)
+      rm -f "${partial}"
+      echo "$(basename "${output}"): could not count missing relation members; nothing written." >&2
+      exit 1
+      ;;
+  esac
+done
+new_gaps=$((gaps_after - gaps_before))
 if [ "${new_gaps}" -gt "$((before - after))" ]; then
   rm -f "${partial}"
   echo "$(basename "${output}"): ${new_gaps} relation members missing beyond the removed ways." >&2
