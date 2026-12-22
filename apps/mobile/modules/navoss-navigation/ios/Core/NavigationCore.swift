@@ -1285,9 +1285,7 @@ final class NavigationCore {
     }
     let isArrivalSample = !isOffRoute && !isHeldJump && arrivalDeferral == nil &&
       !requiresPassConfirmation &&
-      // On a short route 98% is nearer the end than the arrival distance is.
-      (projection.progress >= arrivalProgressThreshold
-        || route.totalDistanceMeters - projection.alongMeters <= arrivalDistanceThresholdMeters) &&
+      projection.progress >= arrivalProgressThreshold &&
       sample.horizontalAccuracyMeters != nil &&
       route.distanceToDestination(from: sample.coordinate) + accuracyAllowanceMeters <=
       arrivalDistanceThresholdMeters

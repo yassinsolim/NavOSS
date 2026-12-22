@@ -4,8 +4,8 @@ import XCTest
 
 private typealias Trace = NavigationTrace
 
-/// Where arrival may count and how far prediction may run near the end of a route, and which pass
-/// of an out-and-back a trip that starts off the road is placed on.
+/// How far prediction may run near the end of a route, and which pass of an out-and-back a trip
+/// that starts off the road is placed on.
 final class NavigationArrivalAndPredictionTests: XCTestCase {
   /// Drives `corners` at one fix per second and returns every snapshot.
   private func drive(
@@ -39,33 +39,6 @@ final class NavigationArrivalAndPredictionTests: XCTestCase {
         let last = try XCTUnwrap(snapshots.last)
         XCTAssertEqual(last.routeProgress * 6_000, 900, accuracy: 15, context)
       }
-    }
-  }
-
-  /// Parked within the arrival distance of the end of a short route. 98% of 300 m is 6 m from the
-  /// end, so the trip used to stay active until the driver ended it.
-  func testAShortRouteArrivesWhenParkedJustShortOfItsEnd() throws {
-    for length in [200.0, 300, 600, 1_000] {
-      let core = NavigationCore()
-      try core.setRoute(Trace.route([(0, 0), (length, 0)]))
-      _ = try drive(core, [(0, 0), (length - 15, 0)], speed: 10, from: 0)
-      var snapshot = core.currentSnapshot()
-      for second in 0..<5 where snapshot.phase != .arrived {
-        snapshot = try core.updateLocation(
-          Trace.sample(x: length - 15, y: 0, speed: 0, time: 200 + Double(second)))
-      }
-      XCTAssertEqual(snapshot.phase, .arrived, "\(length) m")
-    }
-  }
-
-  func testAShortRouteDoesNotArriveBeyondTheArrivalDistance() throws {
-    let core = NavigationCore()
-    try core.setRoute(Trace.route([(0, 0), (300, 0)]))
-    _ = try drive(core, [(0, 0), (255, 0)], speed: 10, from: 0)
-    for second in 0..<10 {
-      let snapshot = try core.updateLocation(
-        Trace.sample(x: 255, y: 0, speed: 0, time: 200 + Double(second)))
-      XCTAssertNotEqual(snapshot.phase, .arrived)
     }
   }
 
