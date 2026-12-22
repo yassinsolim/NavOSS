@@ -83,6 +83,8 @@ class NavOSSNavigationModule : Module() {
       navigation.addHostStatusListener(hostStatusListener)
     }
 
+    OnActivityEntersForeground { navigation.appEnteredForeground() }
+
     OnDestroy {
       navigation.removeSnapshotListener(snapshotListener)
       navigation.removeSimulationListener(simulationListener)

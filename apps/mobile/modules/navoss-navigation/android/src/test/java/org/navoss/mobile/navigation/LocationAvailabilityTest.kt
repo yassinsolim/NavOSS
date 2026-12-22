@@ -21,4 +21,12 @@ class LocationAvailabilityTest {
     assertEquals(LocationAvailability.LOCATION_OFF, LocationAvailability.of(hasGps = true, permissionGranted = true, locationEnabled = false))
     assertEquals(LocationAvailability.AVAILABLE, LocationAvailability.of(hasGps = true, permissionGranted = true, locationEnabled = true))
   }
+
+  @Test
+  fun `a trip started or restored with Location off asks for fixes, so they start when it is turned on`() {
+    assertEquals(
+      listOf(LocationAvailability.AVAILABLE, LocationAvailability.LOCATION_OFF),
+      LocationAvailability.entries.filter { it.canRequestUpdates },
+    )
+  }
 }

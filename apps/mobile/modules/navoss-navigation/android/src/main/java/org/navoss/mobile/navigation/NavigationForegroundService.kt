@@ -35,6 +35,7 @@ class NavigationForegroundService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    runtime.serviceEnteredForeground()
     if (intent?.action == ACTION_END) runtime.endTripFromNotification()
     return START_NOT_STICKY
   }

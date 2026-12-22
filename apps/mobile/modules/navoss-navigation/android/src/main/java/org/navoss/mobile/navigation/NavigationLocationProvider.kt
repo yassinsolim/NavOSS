@@ -9,6 +9,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import java.util.concurrent.Executor
 
@@ -21,6 +22,10 @@ enum class LocationAvailability(val raw: String) {
   LOCATION_OFF("location-off"),
   /** Precise location permission is not granted. */
   PERMISSION_DENIED("permission-denied");
+
+  /** Updates can be requested: with Location off, fixes start when the driver turns it on. */
+  val canRequestUpdates: Boolean
+    get() = this == AVAILABLE || this == LOCATION_OFF
 
   companion object {
     /**
@@ -38,6 +43,21 @@ enum class LocationAvailability(val raw: String) {
 }
 
 /**
+ * Answers every callback: on Android 10 and older only `onLocationChanged` may be left to a
+ * lambda, the others have no default there and the platform's call to them ends the app.
+ */
+internal class FixListener(private val onFix: (Location) -> Unit) : LocationListener {
+  override fun onLocationChanged(location: Location) = onFix(location)
+
+  override fun onProviderEnabled(provider: String) = Unit
+
+  override fun onProviderDisabled(provider: String) = Unit
+
+  @Deprecated("Deprecated in Java")
+  override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+}
+
+/**
  * Trip location from the platform `LocationManager`, about once a second: the fused provider on
  * Android 12+ (AOSP's, no Google Play services), GPS otherwise. Fixes arrive on [handler]'s thread.
  */
@@ -47,7 +67,7 @@ internal class NavigationLocationProvider(
   private val onFix: (RawFix) -> Unit,
 ) {
   private val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-  private val listener = LocationListener { location -> onFix(location.toRawFix()) }
+  private val listener = FixListener { location -> onFix(location.toRawFix()) }
   private var running = false
 
   fun availability(): LocationAvailability = LocationAvailability.of(
@@ -60,11 +80,11 @@ internal class NavigationLocationProvider(
     },
   )
 
-  /** Starts updates; `false` when [availability] is not [LocationAvailability.AVAILABLE]. */
+  /** Starts updates; `false` without GPS or permission, or when the platform refuses. */
   @SuppressLint("MissingPermission")
   fun start(): Boolean {
     if (running) return true
-    if (availability() != LocationAvailability.AVAILABLE) return false
+    if (!availability().canRequestUpdates) return false
     val provider = provider() ?: return false
     try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

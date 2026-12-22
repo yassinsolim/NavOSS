@@ -80,8 +80,12 @@ class NavigationRuntime private constructor(
   private val fixFilter = LocationFixFilter()
   internal val notification = TripNotification(this.context)
 
-  @Volatile private var serviceRequested = false
   private val serviceIntent = Intent(this.context, NavigationForegroundService::class.java)
+  private val tracking = TripTracking(
+    startLocation = ::startLocation,
+    startService = ::startService,
+    stopService = { this.context.stopService(serviceIntent) },
+  )
 
   /**
    * Out of memory at any core call is handled as a crash: during a trip one attempt to post the
@@ -89,7 +93,7 @@ class NavigationRuntime private constructor(
    * stays and the next launch restores it (see [OutOfMemoryStop]).
    */
   private val outOfMemory = OutOfMemoryStop(
-    notifyDriver = { if (serviceRequested) notification.postStopped() },
+    notifyDriver = { if (tracking.isServiceRequested) notification.postStopped() },
     stopService = { context.stopService(serviceIntent) },
     finishTask = {
       context.getSystemService(ActivityManager::class.java)?.appTasks?.forEach { it.finishAndRemoveTask() }
@@ -243,6 +247,15 @@ class NavigationRuntime private constructor(
     clearRoute()
   }
 
+  internal fun serviceEnteredForeground() {
+    handler.post(tracking::onServiceInForeground)
+  }
+
+  /** A trip restored before location was allowed starts its fixes once the driver allows it. */
+  internal fun appEnteredForeground() {
+    handler.post { tracking.retry { parse(engine.snapshot())?.optString("phase") == "tracking" } }
+  }
+
   internal fun notificationContent(): TripNotificationContent =
     TripNotificationContent.from(lastSnapshot, isSimulating)
 
@@ -261,7 +274,7 @@ class NavigationRuntime private constructor(
         notificationUpdatePosted = false
         lastSnapshot
       }
-      if (serviceRequested) notification.update(TripNotificationContent.from(latest, isSimulating))
+      if (tracking.isServiceRequested) notification.update(TripNotificationContent.from(latest, isSimulating))
     }
   }
 
@@ -288,13 +301,13 @@ class NavigationRuntime private constructor(
   override fun needsLocationUpdates() {
     // Called outside the engine lock, so a reroute's request can be queued after End's stop:
     // start only for a trip that is still active when it runs.
-    handler.post { if (hasActiveTrip()) startTripLocation() }
+    handler.post { if (hasActiveTrip()) tracking.start() }
   }
 
   override fun reconcileLocationUpdates(generation: Long, shouldTrack: Boolean) {
     handler.post {
       if (!isCurrentGeneration(generation)) return@post
-      if (shouldTrack) startTripLocation() else stopTripLocation()
+      if (shouldTrack) tracking.start() else stopTripLocation()
     }
   }
 
@@ -325,30 +338,27 @@ class NavigationRuntime private constructor(
 
   private fun hasActiveTrip(): Boolean = parse(engine.snapshot())?.let { it.has("trip") && !it.isNull("trip") } == true
 
-  private fun startTripLocation() {
-    if (!isSimulating && !location.start()) {
-      Log.w(LOG_TAG, "trip location unavailable: ${location.availability().raw}")
-      return
-    }
-    if (serviceRequested) return
-    serviceRequested = true
-    // Built now, while memory is fine: an out-of-memory refusal only posts it.
-    notification.prepareStopped()
-    startService()
+  private fun startLocation(): Boolean {
+    if (isSimulating || location.start()) return true
+    Log.w(LOG_TAG, "trip location unavailable: ${location.availability().raw}")
+    return false
   }
 
-  private fun startService() {
-    try {
+  private fun startService(): Boolean {
+    // Built now, while memory is fine: an out-of-memory refusal only posts it.
+    notification.prepareStopped()
+    return try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         context.startForegroundService(serviceIntent)
       } else {
         context.startService(serviceIntent)
       }
+      true
     } catch (error: RuntimeException) {
       // Started from the background (a reroute while the service was not running): location
       // keeps working while the process lives; the next foreground start retries the service.
-      serviceRequested = false
       Log.w(LOG_TAG, "foreground service not started: ${error.javaClass.simpleName}")
+      false
     }
   }
 
@@ -356,10 +366,7 @@ class NavigationRuntime private constructor(
     location.stop()
     fixFilter.reset()
     stopSimulation()
-    if (serviceRequested) {
-      serviceRequested = false
-      context.stopService(serviceIntent)
-    }
+    tracking.stop()
   }
 
   private fun onFix(fix: RawFix) {
@@ -403,7 +410,7 @@ class NavigationRuntime private constructor(
     }
     simulationTick = tick
     handler.post(tick)
-    startTripLocation()
+    tracking.start()
   }
 
   private fun stopSimulation(keepFlag: Boolean = false) {
@@ -418,7 +425,7 @@ class NavigationRuntime private constructor(
     isSimulating = value
     simulationListeners.forEach { it(value) }
     // A running service is promoted again with the type the new trip needs.
-    handler.post { if (serviceRequested) startService() }
+    handler.post(tracking::promoteAgain)
   }
 
   private fun createConfig(): String {
