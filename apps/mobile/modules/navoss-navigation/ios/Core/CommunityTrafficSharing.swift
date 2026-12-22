@@ -530,12 +530,12 @@ public actor NavOSSTrafficSharingSession {
       case .unauthorized:
         // One new credential, then continue with the next batch; this batch is gone.
         credentialRefreshes += 1
-        guard credentialRefreshes <= Self.maximumCredentialRefreshesPerTrip,
-          await refreshCredential(generation: current)
-        else {
-          if generation == current { stop(.rejected) }
+        guard credentialRefreshes <= Self.maximumCredentialRefreshesPerTrip else {
+          stop(.rejected)
           return
         }
+        // On failure the state is already set: paused after a 503, stopped otherwise.
+        guard await refreshCredential(generation: current) else { return }
       case .rateLimited:
         stop(.rateLimited)
         return
