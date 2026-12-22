@@ -27,18 +27,17 @@ describe('CarPlay config plugin sources', () => {
     expect([...sourceFiles].sort()).toEqual(onDisk);
   });
 
-  it('copies the phone scene delegate into builds without CarPlay', () => {
-    expect(phoneSourceFiles).toEqual(['NavOSSPhoneSceneDelegate.swift']);
+  it('does not copy custom phone scene sources into builds without CarPlay', () => {
+    expect(phoneSourceFiles).toEqual([]);
   });
 });
 
-// Apps linked against the iOS 27 SDK that declare no window scene are stopped by UIKit at launch.
+// Non-CarPlay builds use Expo's supported SDK 57 scene delegate (`EXExpoAppSceneDelegate` via
+// `expo-build-properties` `ios.enableSceneSupport`). CarPlay builds keep `NavOSSPhoneSceneDelegate`
+// alongside the CarPlay scenes.
 describe('scene manifest', () => {
-  it('declares the phone window scene alone when CarPlay is disabled', () => {
-    expect(applySceneManifest({}, false).UIApplicationSceneManifest).toEqual({
-      UIApplicationSupportsMultipleScenes: false,
-      UISceneConfigurations: { UIWindowSceneSessionRoleApplication: [phoneScene] },
-    });
+  it('leaves the scene manifest to Expo when CarPlay is disabled', () => {
+    expect(applySceneManifest({}, false).UIApplicationSceneManifest).toBeUndefined();
   });
 
   it('declares the phone, CarPlay, Dashboard and instrument cluster scenes in one manifest', () => {
@@ -65,12 +64,27 @@ describe('scene manifest', () => {
     });
   });
 
-  it('removes CarPlay scenes but keeps the phone scene when CarPlay is turned off', () => {
+  it('clears the CarPlay/NavOSS scene manifest when CarPlay is turned off so Expo owns it', () => {
     const carPlay = applySceneManifest({}, true);
-    expect(applySceneManifest(carPlay, false).UIApplicationSceneManifest).toEqual({
+    expect(applySceneManifest(carPlay, false).UIApplicationSceneManifest).toBeUndefined();
+  });
+
+  it('preserves Expo own scene manifest when CarPlay is disabled', () => {
+    const expoManifest = {
       UIApplicationSupportsMultipleScenes: false,
-      UISceneConfigurations: { UIWindowSceneSessionRoleApplication: [phoneScene] },
-    });
+      UISceneConfigurations: {
+        UIWindowSceneSessionRoleApplication: [
+          {
+            UISceneConfigurationName: 'Default Configuration',
+            UISceneDelegateClassName: 'EXExpoAppSceneDelegate',
+          },
+        ],
+      },
+    };
+    expect(
+      applySceneManifest({ UIApplicationSceneManifest: expoManifest }, false)
+        .UIApplicationSceneManifest,
+    ).toEqual(expoManifest);
   });
 });
 
@@ -80,37 +94,35 @@ const templateAppDelegate = readFileSync(
   'utf8',
 );
 
-// Without CarPlay, the phone scene starts React Native so that the URL that opened the app is in
-// its launch options. A CarPlay build must always keep the template start, including after
+// Non-CarPlay builds defer React Native startup via Expo's `ios.enableSceneSupport`. CarPlay
+// builds must always keep or restore the SDK 57 template start, including after
 // `expo prebuild --no-clean` switches flavours.
 describe('React Native start in AppDelegate', () => {
-  const deferred = applyReactNativeStart(templateAppDelegate, false);
-
-  it('off -> off: removes the template start, then leaves it removed', () => {
-    expect(deferred).not.toContain('startReactNative');
-    expect(deferred).not.toContain('UIWindow(frame:');
-    expect(deferred).toContain('reactNativeFactory = factory');
-    expect(deferred).toContain(
-      'return super.application(application, didFinishLaunchingWithOptions',
+  const expoSceneAppDelegate = templateAppDelegate
+    .replace(
+      'class AppDelegate: ExpoAppDelegate {',
+      'class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {',
+    )
+    .replace(
+      `#if os(iOS) || os(tvOS)\n    window = UIWindow(frame: UIScreen.main.bounds)\n    factory.startReactNative(\n      withModuleName: "main",\n      in: window,\n      launchOptions: launchOptions)\n#endif\n`,
+      '',
     );
-    expect(applyReactNativeStart(deferred, false)).toBe(deferred);
+
+  it('leaves non-CarPlay AppDelegate handling to Expo scene support', () => {
+    expect(applyReactNativeStart(templateAppDelegate, false)).toBe(templateAppDelegate);
+    expect(applyReactNativeStart(expoSceneAppDelegate, false)).toBe(expoSceneAppDelegate);
   });
 
-  it('off -> on: restores the template byte for byte', () => {
-    expect(applyReactNativeStart(deferred, true)).toBe(templateAppDelegate);
-  });
-
-  it('on -> off: removes the start again', () => {
-    expect(applyReactNativeStart(applyReactNativeStart(deferred, true), false)).toBe(deferred);
+  it('off -> on (from Expo scene support): restores the template byte for byte', () => {
+    expect(applyReactNativeStart(expoSceneAppDelegate, true)).toBe(templateAppDelegate);
   });
 
   it('on -> on: leaves the template untouched', () => {
     expect(applyReactNativeStart(templateAppDelegate, true)).toBe(templateAppDelegate);
   });
 
-  it('fails loudly when neither the template start nor the marker is present', () => {
+  it('fails loudly in CarPlay mode when neither the template start nor scene state is present', () => {
     const changed = templateAppDelegate.replace('withModuleName', 'moduleName');
-    expect(() => applyReactNativeStart(changed, false)).toThrow(/React Native start/);
     expect(() => applyReactNativeStart(changed, true)).toThrow(/React Native start/);
   });
 });

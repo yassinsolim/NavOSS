@@ -6,7 +6,7 @@ It excludes development-only and optional packages, downloaded map/routing data,
 native build-tool dependencies, and external services. Those components retain
 their own licenses and attribution requirements.
 
-Lockfile SHA-256: `b0a19de3ef1371832a3f54d64dd0117a4c7459fcdbcf9db6c915a3f626e36967`
+Lockfile SHA-256: `e0afda023cf07dff84284207610f703bf86e5fcf900587c74769ec2c3266004d`
 
 Regenerate with:
 
@@ -45,15 +45,16 @@ corepack pnpm licenses:generate
 - `long` - `5.3.2` - <https://github.com/dcodeIO/long.js#readme>
 - `marky` - `1.3.0` - <https://github.com/nolanlawson/marky#readme>
 - `walker` - `1.0.8` - <https://github.com/daaku/nodejs-walker>
-- `xcode` - `3.0.1` - <https://github.com/apache/cordova-node-xcode#readme>
+- `xcode` - `3.0.1, 4.0.0` - <https://github.com/apache/cordova-node-xcode#readme>
 
 ## BlueOak-1.0.0
 
-- `glob` - `13.0.6` - <https://github.com/isaacs/node-glob#readme>
+- `@isaacs/nonrecursive-glob-match` - `1.1.0`
+- `glob` - `13.0.6, 14.0.9` - <https://github.com/isaacs/node-glob#readme>
 - `lru-cache` - `11.5.2` - <https://github.com/isaacs/node-lru-cache#readme>
-- `minimatch` - `10.2.6` - <https://github.com/isaacs/minimatch#readme>
+- `minimatch` - `10.2.6, 11.0.9` - <https://github.com/isaacs/minimatch#readme>
 - `minipass` - `7.1.3` - <https://github.com/isaacs/minipass#readme>
-- `path-scurry` - `2.0.2` - <https://github.com/isaacs/path-scurry#readme>
+- `path-scurry` - `2.0.2, 3.0.3` - <https://github.com/isaacs/path-scurry#readme>
 - `sax` - `1.6.1` - <https://github.com/isaacs/sax-js#readme>
 
 ## BSD-2-Clause
@@ -76,7 +77,7 @@ corepack pnpm licenses:generate
 - `@protobufjs/path` - `1.1.2` - <https://github.com/dcodeIO/protobuf.js#readme>
 - `@protobufjs/pool` - `1.1.0` - <https://github.com/dcodeIO/protobuf.js#readme>
 - `@protobufjs/utf8` - `1.1.2` - <https://github.com/protobufjs/protobuf.js#readme>
-- `@react-native/debugger-frontend` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/debugger-frontend#readme>
+- `@react-native/debugger-frontend` - `0.86.0, 0.86.3` - <https://github.com/react/react-native/tree/HEAD/packages/debugger-frontend#readme>
 - `fast-uri` - `3.1.3, 4.1.0` - <https://github.com/fastify/fast-uri>
 - `hoist-non-react-statics` - `3.3.2` - <https://github.com/mridgway/hoist-non-react-statics#readme>
 - `hyphenate-style-name` - `1.1.0` - <https://github.com/rexxars/hyphenate-style-name#readme>
@@ -199,33 +200,33 @@ corepack pnpm licenses:generate
 - `@babel/traverse` - `7.29.7` - <https://babel.dev/docs/en/next/babel-traverse>
 - `@babel/types` - `7.29.7` - <https://babel.dev/docs/en/next/babel-types>
 - `@egjs/hammerjs` - `2.0.17` - <http://naver.github.io/egjs>
-- `@expo/cli` - `57.0.6` - <https://github.com/expo/expo/tree/main/packages/@expo/cli>
+- `@expo/cli` - `57.0.35` - <https://github.com/expo/expo/tree/main/packages/@expo/cli>
 - `@expo/code-signing-certificates` - `0.0.6` - <https://github.com/expo/code-signing-certificates/tree/main#readme>
-- `@expo/config` - `57.0.3` - <https://github.com/expo/expo/tree/main/packages/@expo/config#readme>
-- `@expo/config-plugins` - `57.0.9` - <https://docs.expo.dev/guides/config-plugins/>
+- `@expo/config` - `57.0.12` - <https://github.com/expo/expo/tree/main/packages/@expo/config#readme>
+- `@expo/config-plugins` - `57.0.13, 57.0.9` - <https://docs.expo.dev/guides/config-plugins/>
 - `@expo/config-types` - `57.0.2` - <https://github.com/expo/expo/tree/main/packages/@expo/config-types#readme>
 - `@expo/devcert` - `1.2.1` - <https://github.com/expo/devcert#readme>
-- `@expo/devtools` - `57.0.0` - <https://github.com/expo/expo/tree/main/packages/@expo/devtools#readme>
-- `@expo/dom-webview` - `57.0.0` - <https://github.com/expo/expo/tree/main/packages/@expo/dom-webview>
-- `@expo/env` - `2.4.1` - <https://github.com/expo/expo/tree/main/packages/@expo/env#readme>
-- `@expo/expo-modules-macros-plugin` - `0.3.0` - <https://github.com/expo/expo-modules-macros-plugin>
-- `@expo/fingerprint` - `0.20.3` - <https://github.com/expo/expo/tree/main/packages/@expo/fingerprint#readme>
-- `@expo/image-utils` - `0.11.1` - <https://github.com/expo/expo/tree/main/packages/%40expo/image-utils#readme>
-- `@expo/inline-modules` - `0.1.2` - <https://github.com/expo/expo#readme>
-- `@expo/json-file` - `11.0.1` - <https://github.com/expo/expo/tree/main/packages/@expo/json-file#readme>
-- `@expo/local-build-cache-provider` - `57.0.2` - <https://github.com/expo/expo/tree/main/packages/@expo/local-build-cache-provider#readme>
-- `@expo/log-box` - `57.0.0` - <https://github.com/expo/expo/tree/main/packages/@expo/log-box>
-- `@expo/metro` - `56.0.0` - <https://github.com/expo/expo-metro#readme>
-- `@expo/metro-config` - `57.0.3` - <https://github.com/expo/expo/tree/main/packages/@expo/metro-config#readme>
-- `@expo/metro-file-map` - `57.0.0` - <https://github.com/expo/expo/tree/main/packages/@expo/metro-file-map#readme>
-- `@expo/metro-runtime` - `57.0.3` - <https://github.com/expo/expo/tree/main/packages/@expo/metro-runtime>
-- `@expo/osascript` - `2.7.0` - <https://github.com/expo/expo/tree/main/packages/@expo/osascript#readme>
-- `@expo/package-manager` - `1.13.0` - <https://github.com/expo/expo/tree/main/packages/@expo/package-manager#readme>
-- `@expo/plist` - `0.8.1` - <https://github.com/expo/expo/tree/main/packages/@expo/plist#readme>
-- `@expo/prebuild-config` - `57.0.5` - <https://github.com/expo/expo/tree/main/packages/@expo/prebuild-config#readme>
-- `@expo/require-utils` - `57.0.1, 57.0.5` - <https://github.com/expo/expo/tree/main/packages/@expo/require-utils#readme>
-- `@expo/router-server` - `57.0.2` - <https://docs.expo.dev/routing/introduction/>
-- `@expo/schema-utils` - `57.0.1` - <https://github.com/expo/expo/tree/main/packages/@expo/schema-utils#readme>
+- `@expo/devtools` - `57.0.1` - <https://github.com/expo/expo/tree/main/packages/@expo/devtools#readme>
+- `@expo/dom-webview` - `57.0.1` - <https://github.com/expo/expo/tree/main/packages/@expo/dom-webview>
+- `@expo/env` - `2.4.1, 2.4.4, 2.6.0` - <https://github.com/expo/expo/tree/main/packages/@expo/env#readme>
+- `@expo/expo-modules-macros-plugin` - `0.6.1` - <https://github.com/expo/expo-modules-macros-plugin>
+- `@expo/fingerprint` - `0.20.17` - <https://github.com/expo/expo/tree/main/packages/@expo/fingerprint#readme>
+- `@expo/image-utils` - `0.11.1, 0.11.7` - <https://github.com/expo/expo/tree/main/packages/%40expo/image-utils#readme>
+- `@expo/inline-modules` - `0.1.10` - <https://github.com/expo/expo#readme>
+- `@expo/json-file` - `11.0.1, 11.2.1` - <https://github.com/expo/expo/tree/main/packages/@expo/json-file#readme>
+- `@expo/local-build-cache-provider` - `57.0.10` - <https://github.com/expo/expo/tree/main/packages/@expo/local-build-cache-provider#readme>
+- `@expo/log-box` - `57.0.5` - <https://github.com/expo/expo/tree/main/packages/@expo/log-box>
+- `@expo/metro` - `56.0.2` - <https://github.com/expo/expo-metro#readme>
+- `@expo/metro-config` - `57.0.14` - <https://github.com/expo/expo/tree/main/packages/@expo/metro-config#readme>
+- `@expo/metro-file-map` - `57.0.5` - <https://github.com/expo/expo/tree/main/packages/@expo/metro-file-map#readme>
+- `@expo/metro-runtime` - `57.0.19` - <https://github.com/expo/expo/tree/main/packages/@expo/metro-runtime>
+- `@expo/osascript` - `2.8.1` - <https://github.com/expo/expo/tree/main/packages/@expo/osascript#readme>
+- `@expo/package-manager` - `1.14.2` - <https://github.com/expo/expo/tree/main/packages/@expo/package-manager#readme>
+- `@expo/plist` - `0.8.1, 0.8.2` - <https://github.com/expo/expo/tree/main/packages/@expo/plist#readme>
+- `@expo/prebuild-config` - `57.0.21` - <https://github.com/expo/expo/tree/main/packages/@expo/prebuild-config#readme>
+- `@expo/require-utils` - `57.0.1, 57.0.5, 57.0.7` - <https://github.com/expo/expo/tree/main/packages/@expo/require-utils#readme>
+- `@expo/router-server` - `57.0.16` - <https://docs.expo.dev/routing/introduction/>
+- `@expo/schema-utils` - `57.0.1, 57.0.3` - <https://github.com/expo/expo/tree/main/packages/@expo/schema-utils#readme>
 - `@expo/sdk-runtime-versions` - `1.0.0`
 - `@expo/spawn-async` - `1.8.0` - <https://github.com/expo/spawn-async#readme>
 - `@expo/sudo-prompt` - `9.3.2` - <https://github.com/expo/sudo-prompt>
@@ -273,17 +274,17 @@ corepack pnpm licenses:generate
 - `@react-native-async-storage/async-storage` - `2.2.0` - <https://github.com/react-native-async-storage/async-storage#readme>
 - `@react-native-masked-view/masked-view` - `0.3.2` - <https://github.com/react-native-masked-view/masked-view#readme>
 - `@react-native/assets-registry` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/assets#readme>
-- `@react-native/babel-plugin-codegen` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/babel-plugin-codegen#readme>
+- `@react-native/babel-plugin-codegen` - `0.86.0, 0.86.3` - <https://github.com/react/react-native/tree/HEAD/packages/babel-plugin-codegen#readme>
 - `@react-native/babel-preset` - `0.86.0` - <https://github.com/facebook/react-native#readme>
-- `@react-native/codegen` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/react-native-codegen#readme>
+- `@react-native/codegen` - `0.86.0, 0.86.3` - <https://github.com/react/react-native/tree/HEAD/packages/react-native-codegen#readme>
 - `@react-native/community-cli-plugin` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/community-cli-plugin#readme>
-- `@react-native/debugger-shell` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/debugger-shell#readme>
-- `@react-native/dev-middleware` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/dev-middleware#readme>
+- `@react-native/debugger-shell` - `0.86.0, 0.86.3` - <https://github.com/react/react-native/tree/HEAD/packages/debugger-shell#readme>
+- `@react-native/dev-middleware` - `0.86.0, 0.86.3` - <https://github.com/react/react-native/tree/HEAD/packages/dev-middleware#readme>
 - `@react-native/gradle-plugin` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/gradle-plugin#readme>
 - `@react-native/js-polyfills` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/polyfills#readme>
 - `@react-native/metro-babel-transformer` - `0.86.0` - <https://github.com/facebook/react-native#readme>
 - `@react-native/metro-config` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/metro-config#readme>
-- `@react-native/normalize-colors` - `0.74.89, 0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/normalize-color#readme>
+- `@react-native/normalize-colors` - `0.74.89, 0.86.0, 0.86.3` - <https://github.com/react/react-native/tree/HEAD/packages/normalize-color#readme>
 - `@react-native/virtualized-lists` - `0.86.0` - <https://github.com/facebook/react-native/tree/HEAD/packages/virtualized-lists#readme>
 - `@sinclair/typebox` - `0.27.10` - <https://github.com/sinclairzx81/typebox-legacy#readme>
 - `@testing-library/dom` - `10.4.1` - <https://github.com/testing-library/dom-testing-library#readme>
@@ -312,7 +313,7 @@ corepack pnpm licenses:generate
 - `accepts` - `1.3.8, 2.0.0` - <https://github.com/jshttp/accepts#readme>
 - `acorn` - `8.18.0` - <https://github.com/acornjs/acorn>
 - `agent-base` - `7.1.4` - <https://github.com/TooTallNate/proxy-agents#readme>
-- `agent-cli-detector` - `0.1.2`
+- `agent-cli-detector` - `0.1.8` - <https://github.com/expo/agent-cli-detector#readme>
 - `ajv` - `8.20.0` - <https://ajv.js.org>
 - `ajv-formats` - `3.0.1` - <https://github.com/ajv-validator/ajv-formats#readme>
 - `anser` - `1.4.10` - <https://github.com/IonicaBizau/anser#readme>
@@ -331,7 +332,7 @@ corepack pnpm licenses:generate
 - `babel-plugin-react-native-web` - `0.21.2` - <https://github.com/necolas/react-native-web#readme>
 - `babel-plugin-syntax-hermes-parser` - `0.36.0, 0.36.1` - <https://github.com/facebook/hermes#readme>
 - `babel-plugin-transform-flow-enums` - `0.0.2` - <https://github.com/facebook/flow#readme>
-- `babel-preset-expo` - `57.0.2` - <https://github.com/expo/expo/tree/main/packages/babel-preset-expo#readme>
+- `babel-preset-expo` - `57.0.17` - <https://github.com/expo/expo/tree/main/packages/babel-preset-expo#readme>
 - `balanced-match` - `4.0.4` - <https://github.com/juliangruber/balanced-match#readme>
 - `base64-js` - `1.5.1` - <https://github.com/beatgammit/base64-js>
 - `bplist-creator` - `0.1.0` - <https://github.com/nearinfinity/node-bplist-creator#readme>
@@ -367,7 +368,6 @@ corepack pnpm licenses:generate
 - `csv-parse` - `6.2.1` - <https://csv.js.org/parse>
 - `debug` - `2.6.9, 3.2.7, 4.4.3` - <https://github.com/debug-js/debug#readme>
 - `decode-uri-component` - `0.2.2` - <https://github.com/SamVerschueren/decode-uri-component#readme>
-- `deepmerge` - `4.3.1` - <https://github.com/TehShrike/deepmerge>
 - `defaults` - `1.0.4` - <https://github.com/sindresorhus/node-defaults#readme>
 - `depd` - `2.0.0` - <https://github.com/dougwilson/nodejs-depd#readme>
 - `dequal` - `2.0.3` - <https://github.com/lukeed/dequal#readme>
@@ -385,30 +385,31 @@ corepack pnpm licenses:generate
 - `escape-string-regexp` - `1.0.5, 4.0.0` - <https://github.com/sindresorhus/escape-string-regexp#readme>
 - `etag` - `1.8.1` - <https://github.com/jshttp/etag#readme>
 - `event-target-shim` - `5.0.1` - <https://github.com/mysticatea/event-target-shim>
-- `expo` - `57.0.4` - <https://github.com/expo/expo/tree/main/packages/expo>
-- `expo-asset` - `57.0.3` - <https://docs.expo.dev/versions/latest/sdk/asset/>
-- `expo-constants` - `57.0.3` - <https://docs.expo.dev/versions/latest/sdk/constants/>
+- `expo` - `57.0.34` - <https://github.com/expo/expo/tree/main/packages/expo>
+- `expo-asset` - `57.0.22` - <https://docs.expo.dev/versions/latest/sdk/asset/>
+- `expo-build-properties` - `57.0.24` - <https://docs.expo.dev/versions/latest/sdk/build-properties>
+- `expo-constants` - `57.0.25, 57.0.3` - <https://docs.expo.dev/versions/latest/sdk/constants/>
 - `expo-dev-client` - `57.0.5` - <https://docs.expo.dev/versions/latest/sdk/dev-client/>
 - `expo-dev-launcher` - `57.0.5` - <https://docs.expo.dev>
 - `expo-dev-menu` - `57.0.5` - <https://docs.expo.dev>
 - `expo-dev-menu-interface` - `57.0.0` - <https://docs.expo.dev>
 - `expo-device` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/device/>
-- `expo-file-system` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/filesystem/>
-- `expo-font` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/font/>
+- `expo-file-system` - `57.0.7` - <https://docs.expo.dev/versions/latest/sdk/filesystem/>
+- `expo-font` - `57.0.0, 57.0.4` - <https://docs.expo.dev/versions/latest/sdk/font/>
 - `expo-glass-effect` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/glass-effect/>
 - `expo-haptics` - `57.0.3` - <https://docs.expo.dev/versions/latest/sdk/haptics/>
 - `expo-image` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/image/>
 - `expo-json-utils` - `57.0.0` - <https://docs.expo.dev>
-- `expo-keep-awake` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/keep-awake/>
+- `expo-keep-awake` - `57.0.2` - <https://docs.expo.dev/versions/latest/sdk/keep-awake/>
 - `expo-linking` - `57.0.2` - <https://docs.expo.dev/versions/latest/sdk/linking>
 - `expo-location` - `57.0.2` - <https://docs.expo.dev/versions/latest/sdk/location/>
 - `expo-manifests` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/manifests/>
-- `expo-modules-autolinking` - `57.0.5` - <https://github.com/expo/expo/tree/main/packages/expo-modules-autolinking#readme>
-- `expo-modules-core` - `57.0.3` - <https://github.com/expo/expo/tree/main/packages/expo-modules-core>
-- `expo-modules-jsi` - `57.0.1` - <https://github.com/expo/expo/tree/main/packages/expo-modules-jsi>
+- `expo-modules-autolinking` - `57.0.18` - <https://github.com/expo/expo/tree/main/packages/expo-modules-autolinking#readme>
+- `expo-modules-core` - `57.0.26` - <https://github.com/expo/expo/tree/main/packages/expo-modules-core>
+- `expo-modules-jsi` - `57.1.3` - <https://github.com/expo/expo/tree/main/packages/expo-modules-jsi>
 - `expo-navigation-bar` - `57.0.3` - <https://docs.expo.dev/versions/latest/sdk/navigation-bar>
 - `expo-router` - `57.0.4` - <https://docs.expo.dev/routing/introduction/>
-- `expo-server` - `57.0.0` - <https://github.com/expo/expo/tree/main/packages/expo-server#readme>
+- `expo-server` - `57.0.0, 57.0.3` - <https://github.com/expo/expo/tree/main/packages/expo-server#readme>
 - `expo-splash-screen` - `57.0.2` - <https://docs.expo.dev/versions/latest/sdk/splash-screen/>
 - `expo-status-bar` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/status-bar/>
 - `expo-symbols` - `57.0.0` - <https://docs.expo.dev/versions/latest/sdk/symbols/>
@@ -480,20 +481,20 @@ corepack pnpm licenses:generate
 - `memoize-one` - `5.2.1, 6.0.0` - <https://github.com/alexreardon/memoize-one#readme>
 - `merge-options` - `3.0.4` - <https://github.com/schnittstabil/merge-options#readme>
 - `merge-stream` - `2.0.0` - <https://github.com/grncdr/merge-stream#readme>
-- `metro` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-babel-transformer` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-cache` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-cache-key` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-config` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-core` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-file-map` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-minify-terser` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-resolver` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-runtime` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-source-map` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-symbolicate` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-transform-plugins` - `0.84.4` - <https://github.com/facebook/metro#readme>
-- `metro-transform-worker` - `0.84.4` - <https://github.com/facebook/metro#readme>
+- `metro` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-babel-transformer` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-cache` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-cache-key` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-config` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-core` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-file-map` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-minify-terser` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-resolver` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-runtime` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-source-map` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-symbolicate` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-transform-plugins` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
+- `metro-transform-worker` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
 - `micromatch` - `4.0.8` - <https://github.com/micromatch/micromatch>
 - `mime` - `1.6.0` - <https://github.com/broofa/node-mime#readme>
 - `mime-db` - `1.52.0, 1.54.0` - <https://github.com/jshttp/mime-db#readme>
@@ -503,14 +504,14 @@ corepack pnpm licenses:generate
 - `minimist` - `1.2.8` - <https://github.com/minimistjs/minimist>
 - `mkdirp` - `1.0.4` - <https://github.com/isaacs/node-mkdirp#readme>
 - `ms` - `2.0.0, 2.1.3` - <https://github.com/vercel/ms#readme>
-- `multitars` - `1.0.0` - <https://github.com/kitten/multitars#readme>
+- `multitars` - `1.0.6` - <https://github.com/expo/multitars#readme>
 - `nanoid` - `3.3.16` - <https://github.com/ai/nanoid#readme>
 - `negotiator` - `0.6.3, 0.6.4, 1.0.0` - <https://github.com/jshttp/negotiator#readme>
 - `node-fetch` - `2.7.0` - <https://github.com/bitinn/node-fetch>
 - `node-int64` - `0.4.0` - <https://github.com/broofa/node-int64#readme>
 - `node-releases` - `2.0.51` - <https://github.com/chicoxyzzy/node-releases#readme>
 - `nullthrows` - `1.1.1` - <https://github.com/zertosh/nullthrows#readme>
-- `ob1` - `0.84.4` - <https://github.com/facebook/metro#readme>
+- `ob1` - `0.84.4, 0.84.5` - <https://github.com/react/metro#readme>
 - `object-assign` - `4.1.1` - <https://github.com/sindresorhus/object-assign#readme>
 - `on-exit-leak-free` - `2.1.2` - <https://github.com/mcollina/on-exit-or-gc#readme>
 - `on-finished` - `2.3.0, 2.4.1` - <https://github.com/jshttp/on-finished#readme>
@@ -588,6 +589,7 @@ corepack pnpm licenses:generate
 - `safe-buffer` - `5.2.1` - <https://github.com/feross/safe-buffer>
 - `safe-regex2` - `5.1.1` - <https://github.com/fastify/safe-regex2>
 - `safe-stable-stringify` - `2.5.0` - <https://github.com/BridgeAR/safe-stable-stringify#readme>
+- `sandbox-cli-detector` - `0.2.0` - <https://github.com/davidmokos/sandbox-cli-detector#readme>
 - `scheduler` - `0.27.0` - <https://react.dev/>
 - `send` - `0.19.2` - <https://github.com/pillarjs/send#readme>
 - `serialize-error` - `2.1.0` - <https://github.com/sindresorhus/serialize-error#readme>
@@ -656,7 +658,7 @@ corepack pnpm licenses:generate
 - `xmlbuilder` - `11.0.1, 15.1.1` - <http://github.com/oozcitak/xmlbuilder-js>
 - `xtend` - `4.0.2` - <https://github.com/Raynos/xtend>
 - `yargs` - `17.7.3` - <https://yargs.js.org/>
-- `zod` - `3.25.76, 4.6.7` - <https://zod.dev>
+- `zod` - `4.6.7` - <https://zod.dev>
 
 ## MIT AND Apache-2.0
 
