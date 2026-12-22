@@ -266,7 +266,8 @@ immediately; the host answers later, from any thread, with
 }
 ```
 
-`body` is absent for `GET`. Response, one of:
+`body` is absent for `GET`. The host adds `User-Agent: NavOSS-Android`; Android's own would carry the
+phone model. Response, one of:
 
 ```json
 {"status": 200, "body": "{…}"}
