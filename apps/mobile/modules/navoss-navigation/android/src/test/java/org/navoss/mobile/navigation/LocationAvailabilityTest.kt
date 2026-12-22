@@ -26,6 +26,7 @@ class LocationAvailabilityTest {
   }
 
   @Test
+  @Test
   fun `last-known fix filtering enforces age and accuracy bounds`() {
     val now = 1_000_000L
     assertTrue(isUsableLastKnown(timeMs = now - 5_000L, accuracyMeters = 12f, nowMs = now, maxAgeMs = 15_000L, requiredAccuracyMeters = 100.0))
@@ -56,5 +57,13 @@ class LocationAvailabilityTest {
     assertEquals(90.0, map["heading"])
     assertNull(map["speed"])
     assertEquals(1_000_000.0, map["timestamp"])
+  }
+
+  @Test
+  fun `a trip started or restored with Location off asks for fixes, so they start when it is turned on`() {
+    assertEquals(
+      listOf(LocationAvailability.AVAILABLE, LocationAvailability.LOCATION_OFF),
+      LocationAvailability.entries.filter { it.canRequestUpdates },
+    )
   }
 }
