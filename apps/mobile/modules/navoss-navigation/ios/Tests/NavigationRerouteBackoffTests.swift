@@ -759,7 +759,10 @@ final class NavigationRerouteBackoffTests: XCTestCase {
     XCTAssertFalse(
       isRest([(0, 1_000), (0, 1_500), (100, 1_550), (0, 1_600), (0, 3_600), Self.destination], of: chosen, from: 1_000))
     // On the road in order but wandering across it: longer by more than 50 m.
-    let zigzag = stride(from: 0, to: 20, by: 1).map { (Double($0 % 2) * 15, 1_010 + Double($0) * 10) }
+    let zigzag: [(Double, Double)] = (0..<20).map { (step: Int) -> (Double, Double) in
+      let across: Double = step % 2 == 0 ? 0 : 15
+      return (across, 1_010 + Double(step) * 10)
+    }
     XCTAssertFalse(isRest([(0, 1_000)] + zigzag + [(0, 1_210), (0, 3_600), Self.destination], of: chosen, from: 1_000))
     // Cutting two small side loops of the route: shorter by more than 50 m.
     let sideLoops: [(Double, Double)] = [
@@ -788,7 +791,10 @@ final class NavigationRerouteBackoffTests: XCTestCase {
     XCTAssertFalse(isRest([(0, 500), (0, 5_000)], of: loop, from: 2_500))
     // Straight north past the block, wandering across the road so that it is as long as the
     // rest of the route: it skips the block, and is not.
-    let pastTheBlock = stride(from: 0, to: 250, by: 1).map { (Double($0 % 2) * 15, 2_510 + Double($0) * 10) }
+    let pastTheBlock: [(Double, Double)] = (0..<250).map { (step: Int) -> (Double, Double) in
+      let across: Double = step % 2 == 0 ? 0 : 15
+      return (across, 2_510 + Double(step) * 10)
+    }
     XCTAssertEqual(
       navigationRouteLengthMeters(Self.trip(id: "z", corners: [(0, 2_500)] + pastTheBlock + [(0, 5_000)])), 4_500,
       accuracy: 50)
