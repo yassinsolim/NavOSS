@@ -13,6 +13,8 @@ const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const checkScript = join(repositoryRoot, 'infra/compose/check-coverage.sh');
 const canadaMatrix = join(repositoryRoot, 'apps/api/scripts/route-quality-canada.json');
 const hasJq = spawnSync('jq', ['--version']).status === 0;
+// Git for Windows' sh puts its own curl first, so the stand-in would not be used there.
+const isWindows = process.platform === 'win32';
 
 const fakeCurl = `#!/bin/sh
 url=
@@ -74,7 +76,7 @@ async function check(directory, declared, matrix = canadaMatrix) {
   return { requested, result };
 }
 
-const options = { skip: !hasJq && 'jq is not installed' };
+const options = { skip: (isWindows && 'needs a POSIX host') || (!hasJq && 'jq is not installed') };
 
 test('routes inside every province declared alone, except Nunavut', options, async (context) => {
   const directory = await fixture(context);
