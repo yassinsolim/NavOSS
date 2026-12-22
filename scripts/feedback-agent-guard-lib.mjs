@@ -1,4 +1,4 @@
-const rawWorkflowPattern = /feedback:redact|feedback-review\.mjs\s+redact/iu;
+const rawWorkflowPattern = /feedback:redact|feedback-review\.mjs[\s,]+redact/iu;
 const rawDatabasePattern = /contribution_submissions/iu;
 const safeAggregateQuery =
   'SELECT status,type,count(*) FROM contribution_submissions GROUP BY status,type ORDER BY status,type';
@@ -20,6 +20,11 @@ function commands(value) {
   return found;
 }
 
+// Quotes and escapes that a shell or a JavaScript argument list removes before the command runs.
+function unquoted(value) {
+  return value.replace(/["'`^\\]/gu, '');
+}
+
 function normalizedSql(value) {
   return value
     .replace(/;\s*$/u, '')
@@ -29,11 +34,13 @@ function normalizedSql(value) {
 }
 
 export function blockedFeedbackToolReason(input) {
-  const text = strings(input).join('\n');
+  const text = unquoted(strings(input).join('\n'));
   if (rawWorkflowPattern.test(text)) {
     return 'Raw beta-feedback redaction must be run by the operator directly in a terminal outside an AI session.';
   }
-  const databaseCommands = commands(input).filter((command) => rawDatabasePattern.test(command));
+  const databaseCommands = commands(input).filter((command) =>
+    rawDatabasePattern.test(unquoted(command)),
+  );
   if (
     databaseCommands.some((command) => normalizedSql(command) !== safeAggregateQuery) ||
     (databaseCommands.length === 0 && rawDatabasePattern.test(text))
