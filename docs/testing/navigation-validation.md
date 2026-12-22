@@ -220,7 +220,7 @@ unlike the static `--carplay-only` suite.
 ```bash
 NAVOSS_SIMULATOR_NAME='NavOSS iPhone 15 Pro Max' \
 NAVOSS_ARTIFACTS_DIR=artifacts/navoss-hub44-followups \
-pnpm --filter @navoss/mobile validate:ios:navigation --carplay-followups --reuse-build
+corepack pnpm --filter @navoss/mobile validate:navigation:ios -- --carplay-followups --reuse-build
 ```
 
 The exact selected IDs are checked in at
@@ -245,7 +245,7 @@ an Automatic run covers them. To rerun only those modes, use:
 NAVOSS_CARPLAY_PROOF_SCENARIOS=restore-3-ask-first-accept,restore-3-ask-first-decline,restore-4-keep-route,departure-ask-first-accept,departure-ask-first-decline,departure-keep-route \
 NAVOSS_SIMULATOR_NAME='NavOSS iPhone 15 Pro Max' \
 NAVOSS_ARTIFACTS_DIR=artifacts/navoss-hub44-c3 \
-pnpm --filter @navoss/mobile validate:ios:navigation --carplay-followups --reuse-build
+corepack pnpm --filter @navoss/mobile validate:navigation:ios -- --carplay-followups --reuse-build
 ```
 
 All fixes are synthetic points from the existing public Calgary `turnTrip` harness fixture;
