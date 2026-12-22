@@ -105,6 +105,8 @@ class NavOSSNavigationModule : Module() {
       availabilityObserver.start()
     }
 
+    OnActivityEntersForeground { navigation.appEnteredForeground() }
+
     OnDestroy {
       navigation.removeSnapshotListener(snapshotListener)
       navigation.removeSimulationListener(simulationListener)
