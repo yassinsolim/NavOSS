@@ -36,10 +36,15 @@ manually:
 scripts/review-ready-prs.sh
 ```
 
-The script selects ready, non-Dependabot pull requests whose named checks have passed and reviews
-each head SHA once. It gives the isolated reviewer read-only repository tools, validates the
-`VERDICT:` line, rechecks the head before posting, and records the reviewed SHA to avoid duplicate
-comments.
+The script selects ready, non-Dependabot pull requests from branches of this repository whose named
+checks have passed and reviews each head SHA once. It gives the reviewer read-only tools, validates
+the `VERDICT:` line, rechecks the head before posting, and records the reviewed SHA to avoid
+duplicate comments.
+
+It never reviews a pull request from a fork. The reviewer's `read`, `grep` and `glob` tools are not
+confined to the checkout and its reply is posted publicly, so a hostile diff could ask it to quote a
+private file from the maintainer's machine. Review fork pull requests by hand, or in a sandbox that
+holds nothing private.
 
 `scripts/install-local-pr-reviewer.sh` can install a two-minute launchd poller, but do not describe
 or depend on that automation until OMP can authenticate in launchd's minimal environment. Verify
