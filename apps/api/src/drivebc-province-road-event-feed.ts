@@ -9,6 +9,7 @@ import { z } from 'zod/v4';
 
 import {
   createRoadEventFeed,
+  localDate,
   newestTimestamp,
   normalizedText,
   truncate,
@@ -26,6 +27,7 @@ import {
  * offsetless interval times are read as UTC.
  */
 
+const TIME_ZONE = 'America/Vancouver';
 export const DRIVEBC_PROVINCE_EVENTS_URL =
   'https://api.open511.gov.bc.ca/events?format=json&status=ACTIVE';
 const PAGE_SIZE = 500;
@@ -117,6 +119,55 @@ export function intervalInstant(value: string | undefined): string | undefined {
   return new Date(time).toISOString();
 }
 
+interface DriveBcPeriod {
+  endsAt?: string | undefined;
+  endsOn?: string | undefined;
+  startsAt?: string | undefined;
+  startsOn?: string | undefined;
+}
+
+/** The period that covers `now` or comes next; the last one once every period has ended. */
+function currentPeriod(
+  schedule: z.infer<typeof RowSchema>['schedule'],
+  now: number,
+): DriveBcPeriod {
+  const intervals = (schedule?.intervals ?? []).map((interval) => {
+    const [start, end] = interval.split('/');
+    const startsAt = intervalInstant(start);
+    const endsAt = intervalInstant(end);
+    const reversed = startsAt !== undefined && endsAt !== undefined && endsAt < startsAt;
+    return { endsAt: reversed ? undefined : endsAt, startsAt };
+  });
+  const interval = firstUnfinished(
+    intervals,
+    ({ startsAt }) => startsAt,
+    ({ endsAt }) => endsAt !== undefined && Date.parse(endsAt) <= now,
+  );
+  const today = localDate(now, TIME_ZONE);
+  const recurring = firstUnfinished(
+    schedule?.recurring_schedules ?? [],
+    ({ start_date: startDate }) => startDate,
+    ({ end_date: endDate }) => endDate !== undefined && endDate < today,
+  );
+  return {
+    ...interval,
+    ...(interval?.startsAt === undefined ? { startsOn: recurring?.start_date } : {}),
+    ...(interval?.endsAt === undefined ? { endsOn: recurring?.end_date } : {}),
+  };
+}
+
+/** DriveBC does not promise an order, so periods are sorted by start; one without comes first. */
+function firstUnfinished<Period>(
+  periods: readonly Period[],
+  start: (period: Period) => string | undefined,
+  hasEnded: (period: Period) => boolean,
+): Period | undefined {
+  const ordered = [...periods].sort((left, right) =>
+    (start(left) ?? '').localeCompare(start(right) ?? ''),
+  );
+  return ordered.find((period) => !hasEnded(period)) ?? ordered.at(-1);
+}
+
 function eventType(row: z.infer<typeof RowSchema>, closed: boolean): ProvincialRoadEventType {
   const subtypes = new Set((row.event_subtypes ?? []).map((subtype) => subtype.toUpperCase()));
   const type = row.event_type.toUpperCase();
@@ -154,7 +205,10 @@ function representative(
   return pair === undefined ? undefined : { latitude: pair[1], longitude: pair[0] };
 }
 
-export function normalizeDriveBcEvent(input: unknown): ProvincialRoadEvent | undefined {
+export function normalizeDriveBcEvent(
+  input: unknown,
+  now: number,
+): ProvincialRoadEvent | undefined {
   const row = RowSchema.parse(input);
   if (row.status !== undefined && row.status !== 'ACTIVE') return undefined;
   const coordinate = representative(row);
@@ -167,13 +221,7 @@ export function normalizeDriveBcEvent(input: unknown): ProvincialRoadEvent | und
     road?.name === undefined || normalizedText(road.name) === ''
       ? undefined
       : truncate(normalizedText(road.name), 160);
-  const [start, end] = row.schedule?.intervals?.[0]?.split('/') ?? [];
-  const recurring = row.schedule?.recurring_schedules?.[0];
-  const startsAt = intervalInstant(start);
-  let endsAt = intervalInstant(end);
-  if (startsAt !== undefined && endsAt !== undefined && endsAt < startsAt) endsAt = undefined;
-  const startsOn = startsAt === undefined ? recurring?.start_date : undefined;
-  const endsOn = endsAt === undefined ? recurring?.end_date : undefined;
+  const { endsAt, endsOn, startsAt, startsOn } = currentPeriod(row.schedule, now);
   const direction = DIRECTIONS[road?.direction?.toUpperCase() ?? ''];
   const severity = SEVERITIES[row.severity?.toUpperCase() ?? ''];
   return ProvincialRoadEventSchema.parse({
@@ -213,9 +261,9 @@ export function createDriveBcProvinceRoadEventFeed(
       name: 'DriveBC',
       refreshIntervalSeconds: 300,
       sourceId: 'drivebc-open511-events',
-      timeZone: 'America/Vancouver',
+      timeZone: TIME_ZONE,
     },
-    async ({ fetchJson }) => {
+    async ({ fetchJson, now }) => {
       const rows: unknown[] = [];
       for (let page = 0; page < MAXIMUM_PAGES; page += 1) {
         const url = new URL(dataUrl);
@@ -230,7 +278,7 @@ export function createDriveBcProvinceRoadEventFeed(
       let droppedRows = 0;
       for (const row of rows) {
         try {
-          const event = normalizeDriveBcEvent(row);
+          const event = normalizeDriveBcEvent(row, now);
           if (event !== undefined) {
             events.push(event);
             routingRows.push({ event, row });
