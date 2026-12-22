@@ -482,8 +482,10 @@ is now **held**, as time only, and counted once the trip is seen going on:
 
 - It is placed only on an edge where the same contributor already has pending movement: the
   nearest such edge whose map geometry is within 25 m of where it stood, at that distance along
-  the edge. It never starts coverage of its own, so a stop on a road the contributor was not
-  already driving, or a trip that begins standing still, never counts.
+  the edge. An edge whose pending movement had already passed that place before the dwell began is
+  not a candidate: both directions of a two-way road share one line, so distance alone cannot tell
+  the way out from the way back. It never starts coverage of its own, so a stop on a road the
+  contributor was not already driving, or a trip that begins standing still, never counts.
 - It counts only when that contributor's own movement brackets it: movement on the same edge
   that ended before it, and movement that began after it and reaches at least **125 m** beyond it
   (the 100 m batch trim plus the 25 m placement uncertainty), either along the same edge or onward
