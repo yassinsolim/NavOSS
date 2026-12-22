@@ -8,6 +8,11 @@ set -eu
 app="$1"
 [ -d "$app" ] || { echo "No app at $app" >&2; exit 2; }
 binaries=$(find "$app" -type f \( -name 'NavOSS' -o -name '*.dylib' -o -perm -u+x \) -exec sh -c 'file -b "$1" | grep -q Mach-O' _ {} \; -print)
+[ -n "$binaries" ] || { echo "No Mach-O file in $app" >&2; exit 2; }
+# One path per line: the folder of an Xcode archive has spaces in its default name, and a path cut
+# at a space reads as a file without debug code.
+IFS='
+'
 status=0
 check() {
   kind=$1; needle=$2
