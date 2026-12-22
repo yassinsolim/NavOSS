@@ -292,6 +292,13 @@ function countStop(partial: PartialCoverage, at: number, startMs: number, endMs:
   return (endMs - startMs - overlap) / 1_000;
 }
 
+/** True when the contributor had already driven past `at` well before `startMs`. */
+function hadPassed(partial: PartialCoverage, at: number, startMs: number): boolean {
+  return partial.spans.some(
+    (span) => span.to > at + SAME_STOP_METERS && span.endMs < startMs - CAPTURED_AT_ROUNDING_MS,
+  );
+}
+
 /**
  * Counts held dwells the contributor's own movement on the edge now brackets: movement that ended
  * before the dwell and movement that began after it and went at least
@@ -305,12 +312,7 @@ function confirmHeldDwells(
   onward: readonly Onward[] = [],
 ): void {
   partial.held = partial.held.filter((dwell) => {
-    const passedBefore = partial.spans.some(
-      (span) =>
-        span.to > dwell.at + SAME_STOP_METERS &&
-        span.endMs < dwell.startMs - CAPTURED_AT_ROUNDING_MS,
-    );
-    if (passedBefore) return false;
+    if (hadPassed(partial, dwell.at, dwell.startMs)) return false;
     const approached = partial.spans.some(
       (span) =>
         span.to <= dwell.at + SAME_STOP_METERS &&
@@ -504,6 +506,13 @@ export function createTrafficCohorts(
       // two nodes can share a position without being connected, and an edge whose nodes the graph
       // did not confirm continues nothing. The contributor's state on the earlier edge is found
       // with this request's credential, as for any edge; no link between the two edges is kept.
+      const byBegin = new Map<number, SegmentObservation>();
+      for (const observation of observations) {
+        const begin = observation.nodes?.begin;
+        if (begin === undefined || observation.moves.length === 0) continue;
+        if (!byBegin.has(begin)) byBegin.set(begin, observation);
+      }
+      const onwardFrom = new Map<number, (Onward & { segmentKey: string })[]>();
       for (const observation of observations) {
         const begin = observation.nodes?.begin;
         if (begin === undefined || observation.moves.length === 0) continue;
@@ -517,26 +526,30 @@ export function createTrafficCohorts(
           seen.add(next.segmentKey);
           reach += Math.max(0, ...next.moves.map((move) => move.to));
           const end: number | undefined = next.nodes?.end;
-          next =
-            end === undefined
-              ? undefined
-              : observations.find(
-                  (candidate) => candidate.moves.length > 0 && candidate.nodes?.begin === end,
-                );
+          next = end === undefined ? undefined : byBegin.get(end);
         }
-        for (const [segmentKey, segment] of segments) {
-          if (segmentKey === observation.segmentKey || segment.endNode !== begin) continue;
-          const found = lookup(segment, contribution.tagFor(segmentKey));
-          if (found.evidence === undefined || found.evidence.held.length === 0) continue;
-          touch(segmentKey, found.evidence, found.tag, found.sample !== undefined).onward.push({
-            reach,
-            startMs,
-          });
-        }
+        const starting = onwardFrom.get(begin) ?? [];
+        starting.push({ reach, segmentKey: observation.segmentKey, startMs });
+        onwardFrom.set(begin, starting);
+      }
+      // Every pending edge is visited once per batch, however many edges the batch drove.
+      for (const [segmentKey, segment] of segments) {
+        if (segment.endNode === undefined) continue;
+        const onward = onwardFrom
+          .get(segment.endNode)
+          ?.filter((next) => next.segmentKey !== segmentKey);
+        if (onward === undefined || onward.length === 0) continue;
+        const found = lookup(segment, contribution.tagFor(segmentKey));
+        if (found.evidence === undefined || found.evidence.held.length === 0) continue;
+        touch(segmentKey, found.evidence, found.tag, found.sample !== undefined).onward.push(
+          ...onward,
+        );
       }
 
       // A dwell is placed only on an edge where the contributor already has movement pending:
-      // the nearest such edge to where it stood. It never starts coverage of its own.
+      // the nearest such edge to where it stood. It never starts coverage of its own. An edge the
+      // contributor had already driven past that place on is not it: both directions of a two-way
+      // road share one line, so distance alone cannot tell the way out from the way back.
       for (const dwell of dwells) {
         let best:
           { at: number; evidence: PartialCoverage; key: string; offMeters: number } | undefined;
@@ -551,8 +564,10 @@ export function createTrafficCohorts(
           }
           const found = lookup(segment, contribution.tagFor(segmentKey));
           if (found.evidence === undefined) continue;
+          const at = share * segment.lengthMeters;
+          if (hadPassed(found.evidence, at, claimed(dwell.startSeconds))) continue;
           best = {
-            at: share * segment.lengthMeters,
+            at,
             evidence: found.evidence,
             key: segmentKey,
             offMeters,

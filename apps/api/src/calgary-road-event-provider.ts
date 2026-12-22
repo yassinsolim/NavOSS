@@ -368,7 +368,11 @@ export function createCalgaryRoadEventProvider(
           errorName: error instanceof Error ? error.name : 'UnknownError',
         });
         return {
-          events: usablePrevious?.events ?? [],
+          // Work that ended since the last good load must not reappear while the source is down.
+          events:
+            usablePrevious?.events.filter(
+              ({ endsAtLocal }) => endsAtLocal === undefined || endsAtLocal >= currentLocalDateTime,
+            ) ?? [],
           source: usablePrevious?.source ?? currentSource,
           available: usablePrevious !== undefined,
           degraded: true,

@@ -367,6 +367,23 @@ describe('Calgary road event provider', () => {
     await expect(provider.getRoadEvents()).rejects.toBeInstanceOf(CalgaryRoadEventProviderError);
   });
 
+  it('drops construction that ended while the source was down', async () => {
+    let now = Date.parse('2026-09-30T20:30:00Z'); // 14:30 in Calgary; the work ends at 15:00.
+    let offline = false;
+    const provider = createCalgaryRoadEventProvider({
+      cacheTtlMs: 1_000,
+      clock: () => now,
+      fetchImplementation: (input) =>
+        Promise.resolve(offline ? jsonResponse({}, 503) : upstream(input)),
+    });
+    expect((await provider.getRoadEvents()).events).toHaveLength(1);
+    offline = true;
+    now += 10 * 60_000;
+    expect((await provider.getRoadEvents()).events).toHaveLength(1);
+    now += 60 * 60_000;
+    expect(await provider.getRoadEvents()).toMatchObject({ events: [], stale: true });
+  });
+
   it('refreshes independently of client requests and stops cleanly', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-07-30T20:30:00Z'));

@@ -17,12 +17,14 @@ export const BOUNDED_POOL_LIMITS = {
   statement_timeout: 10_000,
 } as const satisfies PoolConfig;
 
-/** A pool with `BOUNDED_POOL_LIMITS` that survives the server dropping an idle connection. */
+/** A pool with `BOUNDED_POOL_LIMITS` that survives the server dropping a connection. */
 export function createBoundedPool(max: number): Pool {
   const pool = new Pool({ ...BOUNDED_POOL_LIMITS, max });
-  // An idle connection that the server closes (a restart, a terminated backend) is reported here;
-  // without a listener it would be an uncaught error that ends the process.
+  // A connection that the server closes (a restart, a terminated backend) is reported here while
+  // it is idle and on the client while it is checked out; without a listener on both it would be
+  // an uncaught error that ends the process. The statement in progress, or the next one, rejects.
   pool.on('error', () => undefined);
+  pool.on('connect', (client) => client.on('error', () => undefined));
   return pool;
 }
 

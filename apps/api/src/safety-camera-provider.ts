@@ -126,43 +126,51 @@ export function createCalgarySafetyCameraProvider(
   const metadataUrl = options.metadataUrl ?? DEFAULT_METADATA_URL;
   const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   let cachedResponse: { expiresAt: number; value: SafetyCameraResponse } | undefined;
+  let refreshing: Promise<SafetyCameraResponse> | undefined;
+
+  const loadCameras = async (): Promise<SafetyCameraResponse> => {
+    const now = clock();
+    if (cachedResponse !== undefined && now < cachedResponse.expiresAt) {
+      return cachedResponse.value;
+    }
+
+    try {
+      const [rowsPayload, metadataPayload] = await Promise.all([
+        fetchJson(fetchImplementation, dataUrl.toString(), requestTimeoutMs),
+        fetchJson(fetchImplementation, metadataUrl, requestTimeoutMs),
+      ]);
+      const rows = CameraRowsSchema.parse(rowsPayload);
+      const metadata = DatasetMetadataSchema.parse(metadataPayload);
+      const value = SafetyCameraResponseSchema.parse({
+        cameras: rows
+          .map(normalizeCamera)
+          .sort((left, right) => left.id.localeCompare(right.id, 'en-CA')),
+        source: {
+          attribution: 'The City of Calgary',
+          datasetId: CAMERA_DATASET_ID,
+          datasetUrl: CAMERA_DATASET_URL,
+          updateFrequency: 'monthly',
+          updatedAt: new Date(metadata.rowsUpdatedAt * 1_000).toISOString(),
+        },
+      });
+      cachedResponse = { expiresAt: now + cacheTtlMs, value };
+      return value;
+    } catch (error: unknown) {
+      if (error instanceof CameraProviderError) {
+        throw error;
+      }
+      throw new CameraProviderError('Official Calgary camera data could not be loaded.', {
+        cause: error,
+      });
+    }
+  };
 
   return {
-    async getCameras(): Promise<SafetyCameraResponse> {
-      const now = clock();
-      if (cachedResponse !== undefined && now < cachedResponse.expiresAt) {
-        return cachedResponse.value;
-      }
-
-      try {
-        const [rowsPayload, metadataPayload] = await Promise.all([
-          fetchJson(fetchImplementation, dataUrl.toString(), requestTimeoutMs),
-          fetchJson(fetchImplementation, metadataUrl, requestTimeoutMs),
-        ]);
-        const rows = CameraRowsSchema.parse(rowsPayload);
-        const metadata = DatasetMetadataSchema.parse(metadataPayload);
-        const value = SafetyCameraResponseSchema.parse({
-          cameras: rows
-            .map(normalizeCamera)
-            .sort((left, right) => left.id.localeCompare(right.id, 'en-CA')),
-          source: {
-            attribution: 'The City of Calgary',
-            datasetId: CAMERA_DATASET_ID,
-            datasetUrl: CAMERA_DATASET_URL,
-            updateFrequency: 'monthly',
-            updatedAt: new Date(metadata.rowsUpdatedAt * 1_000).toISOString(),
-          },
-        });
-        cachedResponse = { expiresAt: now + cacheTtlMs, value };
-        return value;
-      } catch (error: unknown) {
-        if (error instanceof CameraProviderError) {
-          throw error;
-        }
-        throw new CameraProviderError('Official Calgary camera data could not be loaded.', {
-          cause: error,
-        });
-      }
+    getCameras(): Promise<SafetyCameraResponse> {
+      refreshing ??= loadCameras().finally(() => {
+        refreshing = undefined;
+      });
+      return refreshing;
     },
   };
 }

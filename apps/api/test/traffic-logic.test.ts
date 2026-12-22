@@ -808,6 +808,51 @@ describe('publication cohorts', () => {
         expect(speeds([approach, shortResume, late, onward])).toEqual([10]);
       });
 
+      it('places standing on the way back on the edge of that direction, not the one driven out', () => {
+        // One two-way road: the way back is the same line reversed, so both edges are equally near.
+        const BACK = 'w9b-0123456789ab';
+        const back = {
+          line: [
+            [-114.08, 51.1],
+            [-114.1, 51.1],
+          ] as Position[],
+          segmentKey: BACK,
+        };
+        const out: Batch = {
+          claimedMs: start,
+          dwells: [],
+          observations: [piece([[0, 1_500]], 60)],
+        };
+        // On the way back: 0–200 m, standing at 300 m (1,200 m along the way out), then 400–600 m.
+        // The fixes lie 3 m beside the line, as GPS fixes do.
+        const stood = (startSeconds: number, endSeconds: number) => {
+          const { position } = dwell(1_200, startSeconds, endSeconds);
+          return {
+            endSeconds,
+            position: [position[0], position[1] + 0.00003] as Position,
+            startSeconds,
+          };
+        };
+        const queued: Batch = {
+          claimedMs: start + 3 * minute,
+          dwells: [stood(75, 135)],
+          observations: [piece([[0, 200]], 60, back)],
+        };
+        const onward: Batch = {
+          claimedMs: start + 6 * minute,
+          dwells: [stood(0, 120)],
+          observations: [piece([[400, 600]], 60, back, 150)],
+        };
+        const speeds = Object.fromEntries(
+          run([out, queued, onward]).releases.map(({ segmentKey, speedKph }) => [
+            segmentKey,
+            speedKph,
+          ]),
+        );
+        // Back: 400 m in 120 s moving and 180 s standing, 4.8 km/h. The way out: 90 km/h.
+        expect(speeds).toEqual({ [BACK]: 5, [KEY]: 90 });
+      });
+
       it('expires a sample from the start of standing time it counted, when that came first', () => {
         // Moving 0–200 m in the first 10 s of a batch claimed at `claimed`; standing at 300 m
         // from 10 s before that (a stationary batch claimed a minute earlier, 50–170 s into it);
@@ -886,6 +931,36 @@ describe('publication cohorts', () => {
         // Either edge without confirmed node ids: no connection is taken from coordinates.
         expect(speedOn([nearEnd(), next({ begin: 2, end: 3 })])).toBe(25);
         expect(speedOn([nearEnd(held), next()])).toBe(25);
+      });
+
+      it('follows a batch’s edges onward without searching the batch again at every step', () => {
+        const EDGES = 200;
+        let nodeReads = 0;
+        // 200 edges of 40 m in a row, the first beginning at the held edge's end node, 2.
+        const chain = Array.from({ length: EDGES }, (_, index): SegmentObservation => ({
+          ...piece(
+            [[0, 40]],
+            1,
+            { lengthMeters: 40, segmentKey: `w${String(index)}f-chain` },
+            150 + index,
+          ),
+          get nodes() {
+            nodeReads += 1;
+            return { begin: 2 + index, end: 3 + index };
+          },
+        }));
+        const { releases } = run([
+          {
+            claimedMs: start,
+            dwells: [dwell(1_480, 75, 135)],
+            observations: [piece([[1_000, 1_400]], 60, { nodes: { begin: 1, end: 2 } })],
+          },
+          { claimedMs: start + 3 * minute, dwells: [], observations: chain },
+        ]);
+        // No single 40 m edge goes 125 m past the stop; the row of them does. 12 km/h, as above.
+        expect(releases.find(({ segmentKey }) => segmentKey === KEY)?.speedKph).toBe(10);
+        // Three contributors: at most one step per later edge, plus a few reads per edge.
+        expect(nodeReads).toBeLessThan(3 * EDGES * EDGES);
       });
 
       it('places standing only on an edge where the contributor already moves', () => {

@@ -94,6 +94,8 @@ class HttpTransport(
       connection.instanceFollowRedirects = false
       connection.useCaches = false
       connection.requestMethod = request.optString("method", "GET")
+      // Without it Android sends its own, with the phone model and Android build.
+      connection.setRequestProperty("User-Agent", USER_AGENT)
       request.optJSONObject("headers")?.let { headers ->
         for (name in headers.keys()) connection.setRequestProperty(name, headers.getString(name))
       }
@@ -174,6 +176,7 @@ class HttpTransport(
     }
 
     const val DEFAULT_TIMEOUT_MS = 20_000L
+    private const val USER_AGENT = "NavOSS-Android"
     const val ERROR_UNREACHABLE = """{"error":"unreachable"}"""
     const val ERROR_TIMEOUT = """{"error":"timeout"}"""
   }

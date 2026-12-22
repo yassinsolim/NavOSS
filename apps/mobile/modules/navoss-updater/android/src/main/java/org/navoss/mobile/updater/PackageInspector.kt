@@ -10,27 +10,19 @@ import java.security.MessageDigest
 /** Reads package name, version code and signing certificates through the package manager. */
 class PackageInspector(private val packageManager: PackageManager) {
   fun installed(packageName: String): PackageFacts =
-    facts(packageManager.getPackageInfo(packageName, signingFlags()))
+    facts(packageManager.getPackageInfo(packageName, signingFlags(Build.VERSION.SDK_INT)))
       ?: throw IllegalStateException("Installed package has no signing information")
 
   /** Null when the file is not an APK the package manager can parse. */
   fun archive(file: File): PackageFacts? {
     val info =
       try {
-        packageManager.getPackageArchiveInfo(file.path, signingFlags())
+        packageManager.getPackageArchiveInfo(file.path, archiveSigningFlags(Build.VERSION.SDK_INT))
       } catch (_: RuntimeException) {
         null
       } ?: return null
     return facts(info)
   }
-
-  @Suppress("DEPRECATION")
-  private fun signingFlags(): Int =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      PackageManager.GET_SIGNING_CERTIFICATES
-    } else {
-      PackageManager.GET_SIGNATURES
-    }
 
   @Suppress("DEPRECATION")
   private fun facts(info: PackageInfo): PackageFacts? {
@@ -55,3 +47,18 @@ class PackageInspector(private val packageManager: PackageManager) {
     )
   }
 }
+
+@Suppress("DEPRECATION")
+internal fun signingFlags(sdk: Int): Int =
+  if (sdk >= Build.VERSION_CODES.P) {
+    PackageManager.GET_SIGNING_CERTIFICATES
+  } else {
+    PackageManager.GET_SIGNATURES
+  }
+
+/**
+ * `getPackageArchiveInfo` on Android 9, 10 and early 13 reads the certificates of a file only when
+ * the old flag is set too; without it every downloaded update looks unsigned.
+ */
+@Suppress("DEPRECATION")
+internal fun archiveSigningFlags(sdk: Int): Int = signingFlags(sdk) or PackageManager.GET_SIGNATURES

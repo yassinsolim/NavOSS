@@ -272,6 +272,31 @@ describe('City of Edmonton traffic disruptions (recorded 2026-11-15)', () => {
     expect(source.status).toBe('current');
     expect(source.updatedAt).toBeUndefined();
   });
+
+  it('works out the local day once per snapshot, not once per event', async () => {
+    // Every route reads the snapshots; once per event cost about 38 ms for Toronto's 1,100.
+    const rows = Array.from({ length: 200 }, (_, index) => ({
+      ...edmonton.rows[0],
+      disruption_id: String(index),
+      finish_date: '2026-11-15T00:00:00.000',
+      start_date: '2026-11-01T00:00:00.000',
+    }));
+    const feed = createEdmontonRoadEventFeed({
+      clock: () => CAPTURED,
+      fetchImplementation: (url) =>
+        Promise.resolve(
+          jsonResponse(requestUrl(url).includes('/api/views/') ? edmonton.metadata : rows),
+        ),
+    });
+    await feed.getSnapshot();
+    const formatted = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+    try {
+      expect(feed.getCachedSnapshot().events).toHaveLength(200);
+      expect(formatted).toHaveBeenCalledTimes(1);
+    } finally {
+      formatted.mockRestore();
+    }
+  });
 });
 
 describe('City of Toronto road restrictions (recorded 2026-11-15)', () => {

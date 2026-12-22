@@ -33,7 +33,11 @@ export function createContributionRateLimiter(
   const sourceRequests = new Map<string, number[]>();
 
   const removeExpired = (timestamps: number[], cutoff: number): void => {
-    while (timestamps[0] !== undefined && timestamps[0] <= cutoff) timestamps.shift();
+    let expired = 0;
+    while ((timestamps[expired] ?? Number.POSITIVE_INFINITY) <= cutoff) expired += 1;
+    // In one step: `shift()` moves a large array each time, which stalls the API for seconds when
+    // a burst of requests expires together.
+    if (expired > 0) timestamps.splice(0, expired);
   };
 
   const sweep = (now: number): void => {

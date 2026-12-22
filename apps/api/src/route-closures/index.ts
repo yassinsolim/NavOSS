@@ -88,13 +88,15 @@ export function routeClosureModeFromEnvironment(
 }
 
 async function withinBudget<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  signal.throwIfAborted();
   let onAbort: (() => void) | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
     onAbort = () => {
       reject(new Error('Closure work timed out.'));
     };
-    signal.addEventListener('abort', onAbort, { once: true });
+    // `work` has already started, so an aborted signal must still reach the race below: leaving
+    // before it would make the work's own rejection unhandled, which ends the process.
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
   });
   try {
     return await Promise.race([work, deadline]);
