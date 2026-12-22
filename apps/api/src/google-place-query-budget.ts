@@ -1,7 +1,9 @@
 import type { GooglePlaceQueryGrantResponse } from '@navoss/contracts';
-import { Pool } from 'pg';
+
+import { createBoundedPool } from './bounded-pool.js';
 
 export const GOOGLE_PLACE_QUERY_MONTHLY_LIMIT = 8_000;
+const MAX_CONNECTIONS = 10;
 
 export interface GooglePlaceQueryBudget {
   close?(): Promise<void>;
@@ -64,9 +66,7 @@ export function createPostgresGooglePlaceQueryBudget(
 ): GooglePlaceQueryBudget {
   const clock = options.clock ?? (() => new Date());
   const limit = options.limit ?? GOOGLE_PLACE_QUERY_MONTHLY_LIMIT;
-  const pool = new Pool();
-  // An idle connection the server drops is reported here; unheard, it would end the process.
-  pool.on('error', () => undefined);
+  const pool = createBoundedPool(MAX_CONNECTIONS);
   // Created on the first reservation, inside its handled path: a database that is down at startup
   // must not become an unhandled rejection that ends the process. A failed attempt is retried by
   // the next reservation.
