@@ -18,6 +18,7 @@ class HttpTransportTest {
   private val completions = LinkedBlockingQueue<Pair<Long, String>>()
   private val release = CountDownLatch(1)
   private val received = LinkedBlockingQueue<String>()
+  private val userAgents = LinkedBlockingQueue<String>()
   private val transport = HttpTransport(
     "http://127.0.0.1:${server.localPort}",
     Executors.newCachedThreadPool(),
@@ -51,6 +52,7 @@ class HttpTransportTest {
       val (name, value) = line.split(":", limit = 2).map(String::trim)
       if (name.equals("content-length", true)) length = value.toInt()
       if (name.equals("content-type", true)) contentType = value
+      if (name.equals("user-agent", true)) userAgents += value
     }
     val body = CharArray(length).also { input.read(it) }.concatToString()
     val (status, answer) = when (path) {
@@ -105,6 +107,13 @@ class HttpTransportTest {
     val json = JSONObject(response)
     assertEquals(200, json.getInt("status"))
     assertEquals("""{"routes":["é"]}""", json.getString("body"))
+  }
+
+  @Test
+  fun `names only the app, as Android's own User-Agent carries the phone model`() {
+    transport.request(8, request("/v2/routes", "POST", "{}"))
+    nextCompletion()
+    assertEquals(listOf("NavOSS-Android"), userAgents.toList())
   }
 
   @Test
