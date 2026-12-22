@@ -958,13 +958,14 @@ try {
     const shortPreviewMetric = metricsByName.get('carplay-preview-short.png');
     const clearMetric = metricsByName.get('carplay-clear.png');
     if (
-      shortPreviewMetric === undefined ||
-      // The 600 m route fills the sheet-free third (about 0.0008 of the frame): present, and not
-      // blown up past its breathing room.
-      shortPreviewMetric.routeBlueRatio < 0.0004 ||
-      shortPreviewMetric.routeBlueRatio > 0.002 ||
-      shortPreviewMetric.originGreenRatio < 0.00002 ||
-      shortPreviewMetric.destinationRedRatio < 0.00002
+      !phoneOnly &&
+      (shortPreviewMetric === undefined ||
+        // The 600 m route fills the sheet-free third (about 0.0008 of the frame): present, and not
+        // blown up past its breathing room.
+        shortPreviewMetric.routeBlueRatio < 0.0004 ||
+        shortPreviewMetric.routeBlueRatio > 0.002 ||
+        shortPreviewMetric.originGreenRatio < 0.00002 ||
+        shortPreviewMetric.destinationRedRatio < 0.00002)
     ) {
       throw new Error('Short CarPlay preview is missing or framed too tightly.');
     }
