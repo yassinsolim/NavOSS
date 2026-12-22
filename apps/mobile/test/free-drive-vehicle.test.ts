@@ -87,6 +87,21 @@ describe('free-drive vehicle direction', () => {
     );
     expect(marker(track)).toMatchObject({ coordinate: there, headingDegrees: 30 });
   });
+
+  it('drops a held fix dated in the future once the clock has been set back', () => {
+    const hourAhead = NOW + 3_600_000;
+    const held = trackWithFix(
+      EMPTY_FREE_DRIVE_TRACK,
+      fix({ capturedAtMs: hourAhead, courseDegrees: 30, speedMetersPerSecond: 10 }),
+      hourAhead,
+    );
+    const corrected = trackWithFix(
+      held,
+      fix({ coordinate: there, courseDegrees: 90, speedMetersPerSecond: 10 }),
+      NOW,
+    );
+    expect(marker(corrected)).toMatchObject({ coordinate: there, headingDegrees: 90 });
+  });
 });
 
 describe('free-drive vehicle confidence', () => {
