@@ -34,6 +34,8 @@ interface RouteStopsEditorProps {
   onApply: (destinations: SearchResult[]) => void;
   onClose: () => void;
   origin?: Coordinate;
+  /** The chosen start the preview was planned from; without one it starts at the driver. */
+  originLabel?: string;
   visible: boolean;
 }
 
@@ -50,6 +52,7 @@ export function RouteStopsEditor({
   onApply,
   onClose,
   origin,
+  originLabel,
   visible,
 }: RouteStopsEditorProps) {
   const { colors } = useTheme();
@@ -283,7 +286,7 @@ export function RouteStopsEditor({
               <View style={styles.stopCopy}>
                 <Text style={styles.stopKind}>Start</Text>
                 <Text numberOfLines={1} style={styles.stopName}>
-                  My location
+                  {originLabel ?? 'My location'}
                 </Text>
               </View>
             </View>
