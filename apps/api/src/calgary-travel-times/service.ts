@@ -237,13 +237,23 @@ export function createCalgaryTravelTimesService(
   const unknownSegments = new Set<string>();
   const graphVersion = options.graphVersion ?? (() => Promise.resolve('configured'));
 
-  /** Places every corridor for one generation; publishes only if it is still the current one. */
+  /**
+   * Places every corridor for one generation; publishes only if it is still the current one.
+   * Corridors already placed on this graph are kept as they are: a retry asks only about the
+   * others, so a Valhalla that fails during the retry cannot take away what already worked.
+   */
   const placeAll = async (forGeneration: number): Promise<void> => {
     if (options.placer === undefined) return;
+    const kept = new Map(placed.map((corridor) => [corridor.segment, corridor]));
     const next: PlacedCorridor[] = [];
     const failures: Partial<Record<PlacementFailure, number>> = {};
     for (const definition of table.corridors) {
       if (generation !== forGeneration) return;
+      const current = kept.get(definition.segment);
+      if (current !== undefined) {
+        next.push(current);
+        continue;
+      }
       const outcome = await options.placer.place(definition);
       if (outcome.status === 'placed') next.push(outcome.corridor);
       else failures[outcome.reason] = (failures[outcome.reason] ?? 0) + 1;
@@ -399,7 +409,8 @@ export function createCalgaryTravelTimesService(
       (recommended.route.traffic?.delaySeconds ?? 0) >= AVOID_MIN_DELAY_SECONDS
     ) {
       const candidate = await avoidCandidate(recommended.edges, ranked, delayModel, walker, avoid);
-      if (candidate !== undefined && compareRouteAlternatives(candidate, recommended) < 0) {
+      // Without a walk its traffic is unknown, so its free-flow time must not win the comparison.
+      if (candidate?.edges !== undefined && compareRouteAlternatives(candidate, recommended) < 0) {
         counters.avoidIncluded += 1;
         ranked = rankWithTraffic([...ranked, candidate]).slice(0, avoid.limit);
       }
