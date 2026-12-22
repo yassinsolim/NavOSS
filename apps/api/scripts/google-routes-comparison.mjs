@@ -48,6 +48,17 @@ if (
 ) {
   throw new Error('NavOSS result does not match the current benchmark definition.');
 }
+// route-quality.mjs still writes its result when a case got no route. Refuse it before the first
+// paid Google request: its missing metrics would turn the percentiles into NaN.
+const unmeasured = navOSS.results.filter(
+  ({ metrics }) =>
+    !Number.isFinite(metrics?.distanceKm) || !Number.isFinite(metrics?.durationMinutes),
+);
+if (unmeasured.length > 0) {
+  throw new Error(
+    `NavOSS result has cases without a route: ${unmeasured.map(({ id }) => id).join(', ')}`,
+  );
+}
 
 function seconds(duration) {
   if (typeof duration !== 'string' || !duration.endsWith('s')) return Number.NaN;
