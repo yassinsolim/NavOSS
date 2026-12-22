@@ -293,7 +293,8 @@ jobs:
           scripts/pin-gradle-wrapper.sh android
           cd android
           ./gradlew --console=plain :app:assembleDebug \
-            :navoss-updater:testDebugUnitTest :navoss-navigation:testDebugUnitTest
+            :navoss-input:testDebugUnitTest :navoss-navigation:testDebugUnitTest \
+            :navoss-updater:testDebugUnitTest
 
       # The release leg runs the release workflow's own two phases (build-android-release.sh), so
       # R8 and resource shrinking run on every change and the claim that only signing and
