@@ -66,7 +66,9 @@ export function useCommunityGuidance({
   const [expiredPromptSequence, setExpiredPromptSequence] = useState<number>();
   const dismiss = useStableCallback(onDismissStillThere);
 
-  const alertSequence = alert?.sequence;
+  // The eight seconds count only while the banner may show: a report raised close to a turn waits
+  // for the turn to be passed instead of running out unseen.
+  const alertSequence = showsReportAhead(distanceToManeuverMeters) ? alert?.sequence : undefined;
   useEffect(() => {
     if (alertSequence === undefined) return;
     const timeout = setTimeout(() => {
@@ -100,9 +102,7 @@ export function useCommunityGuidance({
   }, [dismiss, promptReportId, promptSequence]);
 
   const reportAhead: ReportAhead | undefined =
-    alert !== undefined &&
-    alert.sequence !== expiredAlertSequence &&
-    showsReportAhead(distanceToManeuverMeters)
+    alert !== undefined && alertSequence !== undefined && alertSequence !== expiredAlertSequence
       ? { distanceAheadMeters: alert.distanceAheadMeters, type: alert.type }
       : undefined;
   const stillThere: StillThere | undefined = promptVisible

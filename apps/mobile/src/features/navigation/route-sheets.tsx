@@ -28,6 +28,7 @@ import type { RouteError, RouteSource } from '@/features/navigation/route-ui-sta
 import { OFFLINE_ROUTE_SOURCE } from '@/features/offline/offline-copy';
 import type { VehicleStyle } from '@/features/navigation/vehicle-puck';
 import { IS_ANDROID } from '@/lib/device-copy';
+import { useMinuteClock } from '@/lib/use-minute-clock';
 import { createThemedStyles, radius, space, typography, useTheme } from '@/theme';
 import { readoutFocusProps } from '@/ui/focus';
 import { Banner } from '@/ui/banner';
@@ -286,6 +287,7 @@ export function RoutePreviewSheet({
     routeSource?.id === OFFLINE_ROUTE_SOURCE.id ? undefined : routeSource,
     selectedRoute,
   );
+  const now = useMinuteClock(selectedRoute.id);
 
   return (
     <BottomSheet
@@ -320,7 +322,7 @@ export function RoutePreviewSheet({
             style={styles.arrival}
           >
             {formatDistance(selectedRoute.distanceMeters)} · arrive{' '}
-            {formatArrivalTime(selectedRoute.durationSeconds)}
+            {formatArrivalTime(selectedRoute.durationSeconds, now)}
           </Text>
         </View>
         {primaryAction === 'simulate-drive' && onSimulateDrive !== undefined ? (
