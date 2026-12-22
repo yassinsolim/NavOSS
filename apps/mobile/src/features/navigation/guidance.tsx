@@ -34,10 +34,8 @@ import { audioModeOption } from '@/features/navigation/guidance-settings-sheet';
 import { END_CONFIRM_MS, endPress } from '@/features/navigation/end-confirm';
 import type { LaneStrip, ManeuverSignage } from '@/features/navigation/lane-guidance';
 import { maneuverText } from '@/features/navigation/maneuver-text';
-import {
-  maneuverDirection,
-  type ManeuverDirection,
-} from '@/features/navigation/maneuver-direction';
+import { maneuverDirection } from '@/features/navigation/maneuver-direction';
+import { maneuverSymbol } from '@/features/navigation/maneuver-symbol';
 import type { NavigationAudioMode } from '@/features/navigation/native-navigation';
 import {
   formatArrivalTime,
@@ -80,27 +78,6 @@ import { SectionTitle } from '@/ui/sheet/sheet-header';
 
 /** Lanes and arrows that do not follow the route: 3:1 against the guidance ink. */
 const LANE_DIM = '#667573';
-
-export function maneuverSymbol(direction: ManeuverDirection): SymbolName {
-  switch (direction) {
-    case 'arrive':
-      return { android: 'flag', ios: 'flag.checkered' };
-    case 'left':
-      return { android: 'turn_left', ios: 'arrow.turn.up.left' };
-    case 'right':
-      return { android: 'turn_right', ios: 'arrow.turn.up.right' };
-    case 'roundabout':
-      return { android: 'roundabout_right', ios: 'arrow.clockwise' };
-    case 'uturn':
-      return { android: 'u_turn_left', ios: 'arrow.uturn.backward' };
-    case 'slight-left':
-      return { android: 'turn_slight_left', ios: 'arrow.up.left' };
-    case 'slight-right':
-      return { android: 'turn_slight_right', ios: 'arrow.up.right' };
-    case 'straight':
-      return { android: 'straight', ios: 'arrow.up' };
-  }
-}
 
 function laneArrowSymbol(indication: RouteLaneIndication): SymbolName {
   switch (indication) {

@@ -207,6 +207,8 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
   private var searchTask: Task<Void, Never>?
   private var searchDebounceTask: Task<Void, Never>?
   private var pendingSearchCompletion: (([CPListItem]) -> Void)?
+  /// Counts keystrokes, so a superseded search never answers a newer keystroke's handler.
+  private var typedSearchSequence: UInt64 = 0
   private var lastSearchItems: [CPListItem] = []
   private var voiceSearchCoordinator: NavOSSCarPlayVoiceSearchCoordinator?
   private var destinationObserver: NSObjectProtocol?
@@ -310,6 +312,18 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
     guard
       let action = NavOSSCarPlayDashboardActionStore.take(isReady: interfaceController != nil)
     else { return }
+    guard let interfaceController, interfaceController.templates.count > 1 else {
+      runDashboardAction(action)
+      return
+    }
+    // The stack survives leaving NavOSS. Pushing onto it again would sooner or later pass
+    // CarPlay's limit of five templates, which raises an exception.
+    interfaceController.popToRootTemplate(animated: false) { [weak self] _, _ in
+      self?.runDashboardAction(action)
+    }
+  }
+
+  private func runDashboardAction(_ action: NavOSSCarPlayDashboardAction) {
     switch action {
     case .go:
       showPlaces()
@@ -635,6 +649,10 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
       state.isTripUnderWay
     {
       return
+    }
+    // The phone started a trip under a preview meant for a new one: Go would replace that trip.
+    if isPreviewingRoutes, state.isTripUnderWay, let mapTemplate {
+      discardRoutePreview(in: mapTemplate)
     }
 
     updateRootAction(hasActiveTrip: true)
@@ -1290,7 +1308,7 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
     settingsAudioOnly = audioOnly
     settingsCategory = nil
     if !audioOnly {
-      let buttons: [(SettingsCategory, String)] = [
+      let categories: [(SettingsCategory, String)] = [
         (.routeOptions, "slider.horizontal.3"),
         (.alertOptions, "exclamationmark.triangle.fill"),
         (.mapColors, "circle.lefthalf.filled"),
@@ -1302,17 +1320,21 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
         (.speedingWarning, "gauge.with.dots.needle.67percent"),
         (.community, "person.2.fill"),
       ]
-      let template = CPGridTemplate(
-        title: "Settings",
-        gridButtons: buttons.map { category, systemImageName in
-          CPGridButton(
-            titleVariants: [category.title],
-            image: carPlayImage(systemImageName)
-          ) { [weak self] _ in
-            self?.showSettingsCategory(category)
-          }
+      // A list, because a CarPlay grid shows only its first eight buttons.
+      let items = categories.map { category, systemImageName in
+        let item = CPListItem(
+          text: category.title,
+          detailText: nil,
+          image: UIImage(systemName: systemImageName)
+        )
+        item.accessoryType = .disclosureIndicator
+        item.handler = { [weak self] _, completion in
+          completion()
+          self?.showSettingsCategory(category)
         }
-      )
+        return item
+      }
+      let template = CPListTemplate(title: "Settings", sections: [CPListSection(items: items)])
       settingsTemplate = nil
       interfaceController.pushTemplate(template, animated: true, completion: nil)
       return
@@ -1947,15 +1969,32 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
       completion()
       self?.showSearch(selectionMode: selectionMode)
     }
-    saved.handler = { [weak self] _, completion in
+    saved.handler = { [weak self, weak retryTemplate] _, completion in
       completion()
-      guard let self, let interfaceController = self.interfaceController else { return }
-      self.destinationSelectionMode = selectionMode
-      let template = CPListTemplate(
-        title: "Places",
-        sections: self.destinationSearchSections()
-      )
-      interfaceController.pushTemplate(template, animated: true, completion: nil)
+      guard
+        let self,
+        let retryTemplate,
+        let interfaceController = self.interfaceController,
+        interfaceController.topTemplate === retryTemplate
+      else {
+        return
+      }
+      // Places replaces this list: on top of it, typing there and opening the results would pass
+      // CarPlay's limit of five templates, which raises an exception.
+      interfaceController.popTemplate(animated: true) { [weak self] success, _ in
+        guard success else {
+          return
+        }
+        MainActor.assumeIsolated {
+          guard let self, let interfaceController = self.interfaceController else { return }
+          self.destinationSelectionMode = selectionMode
+          let template = CPListTemplate(
+            title: "Places",
+            sections: self.destinationSearchSections()
+          )
+          interfaceController.pushTemplate(template, animated: true, completion: nil)
+        }
+      }
     }
     interfaceController.pushTemplate(retryTemplate, animated: true, completion: nil)
   }
@@ -2939,11 +2978,13 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
     pendingSearchCompletion?(lastSearchItems)
     pendingSearchCompletion = nil
     searchDebounceTask?.cancel()
+    typedSearchSequence &+= 1
+    let sequence = typedSearchSequence
+    searchRequestGeneration &+= 1
+    searchTask?.cancel()
+    searchTask = nil
     let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     guard query.count >= 2 else {
-      searchRequestGeneration &+= 1
-      searchTask?.cancel()
-      searchTask = nil
       searchDestinationsByIdentifier = [:]
       lastSearchItems = []
       completionHandler([])
@@ -2954,7 +2995,9 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
       try? await Task.sleep(nanoseconds: 280_000_000)
       guard !Task.isCancelled, let self else { return }
       self.startDestinationSearch(query: query) { [weak self] result in
-        guard let self, let completion = self.pendingSearchCompletion else { return }
+        guard let self, sequence == self.typedSearchSequence,
+          let completion = self.pendingSearchCompletion
+        else { return }
         self.pendingSearchCompletion = nil
         switch result {
         case .cancelled:

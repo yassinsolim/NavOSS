@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
-import { maneuverSymbol } from '@/features/navigation/guidance';
 import { maneuverDirection } from '@/features/navigation/maneuver-direction';
+import { maneuverSymbol } from '@/features/navigation/maneuver-symbol';
 import {
   formatArrivalTime,
   formatDistance,

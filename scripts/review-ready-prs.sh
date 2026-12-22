@@ -1,9 +1,14 @@
 #!/bin/sh
-# Review each ready NavOSS pull request once per head commit using an isolated local OMP session.
+# Review each ready NavOSS pull request once per head commit using a local OMP session.
 #
-# The agent receives the PR body and diff as untrusted data. It has only read/search tools, cannot
+# The agent receives the PR body and diff as untrusted data. It has only read/search tools: it cannot
 # edit the checkout, run shell commands, or post to GitHub. This wrapper alone publishes the final
 # review and records the reviewed SHA so a later poll does not post it again.
+#
+# Those read tools are not confined to the checkout: they can open any file this user can read, and
+# the review is posted publicly. A diff that talks the model into quoting a private file would
+# publish it, so pull requests from forks are never reviewed here. Only branches in this
+# repository, which only its collaborators can push, are.
 
 set -eu
 
@@ -35,18 +40,24 @@ if ! mkdir "$LOCK_DIRECTORY" 2>/dev/null; then
 fi
 
 work_directory=$(mktemp -d "${TMPDIR:-/tmp}/navoss-review.XXXXXX")
-trap 'rm -rf "$work_directory" "$LOCK_DIRECTORY"' EXIT INT TERM
+trap 'rm -rf "$work_directory" "$LOCK_DIRECTORY"' EXIT
+# A signal must end the run: a handler that only cleaned up would carry on without its lock.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir -p "$DIAGNOSTIC_DIRECTORY"
 
-# A PR is ready when it is not a draft, is not Dependabot, has at least one named check, and every
-# named check finished successfully (or neutral/skipped). A synchronize event changes the head SHA,
-# so a new commit is reviewed again automatically.
+# A PR is ready when it comes from a branch of this repository (see above), is not a draft, is not
+# Dependabot, has at least one named check, and every named check finished successfully (or
+# neutral/skipped). A synchronize event changes the head SHA, so a new commit is reviewed again
+# automatically.
 "$GH" pr list \
   --repo "$REPOSITORY" \
   --state open \
   --limit 50 \
-  --json number,isDraft,headRefOid,author,statusCheckRollup \
+  --json number,isCrossRepository,isDraft,headRefOid,author,statusCheckRollup \
   --jq '.[]
+    | select(.isCrossRepository == false)
     | select(.isDraft == false)
     | select(.author.login | contains("dependabot") | not)
     | select((.statusCheckRollup | map(select(.name != null)) | length) > 0)
@@ -56,16 +67,22 @@ mkdir -p "$DIAGNOSTIC_DIRECTORY"
     | [.number, .headRefOid]
     | @tsv' > "$work_directory/candidates.tsv"
 
+# Prints true or false; fails when GitHub does not answer, which is not the same as "not reviewed".
+# Only this account's own comments count, so nobody else can suppress a review by posting a marker.
 already_reviewed() {
   "$GH" pr view "$1" --repo "$REPOSITORY" --json comments \
-    --jq "any(.comments[]?; .body | contains(\"<!-- navoss-omp-review:$2 -->\"))"
+    --jq "any(.comments[]?; .viewerDidAuthor and (.body | contains(\"<!-- navoss-omp-review:$2 -->\")))"
 }
 
 while IFS="	" read -r number head_sha; do
   [ -n "$number" ] || continue
   short_sha=$(printf '%.8s' "$head_sha")
 
-  if [ "$(already_reviewed "$number" "$head_sha")" = "true" ]; then
+  if ! reviewed=$(already_reviewed "$number" "$head_sha"); then
+    echo "$LOG_PREFIX cannot read the comments of PR #$number; it will retry next poll" >&2
+    continue
+  fi
+  if [ "$reviewed" = "true" ]; then
     echo "$LOG_PREFIX PR #$number at $short_sha already reviewed"
     continue
   fi
@@ -105,6 +122,7 @@ findings, say so in two concise sentences. Distinguish verified facts from unver
 EOF
 
   echo "$LOG_PREFIX reviewing PR #$number at $short_sha"
+  # /dev/null: this loop reads the candidates from stdin, which a child would otherwise share.
   if ! "$OMP" -p \
     --cwd "$CHECKOUT" \
     --no-session \
@@ -116,7 +134,7 @@ EOF
     "@$review_directory/prompt.txt" \
     "@$review_directory/pr.json" \
     "@$review_directory/diff.patch" \
-    > "$review_directory/raw.md" 2> "$review_directory/raw.err"; then
+    < /dev/null > "$review_directory/raw.md" 2> "$review_directory/raw.err"; then
     echo "$LOG_PREFIX OMP failed for PR #$number; it will retry next poll" >&2
     cp "$review_directory/raw.md" "$DIAGNOSTIC_DIRECTORY/failed-pr$number-$short_sha.md" 2>/dev/null || true
     continue
@@ -149,7 +167,11 @@ EOF
     echo "$LOG_PREFIX PR #$number moved to $(printf '%.8s' "$current_head") during review; discarding"
     continue
   fi
-  if [ "$(already_reviewed "$number" "$head_sha")" = "true" ]; then
+  if ! reviewed=$(already_reviewed "$number" "$head_sha"); then
+    echo "$LOG_PREFIX cannot confirm PR #$number is still unreviewed; discarding" >&2
+    continue
+  fi
+  if [ "$reviewed" = "true" ]; then
     echo "$LOG_PREFIX PR #$number at $short_sha was reviewed concurrently; discarding"
     continue
   fi
