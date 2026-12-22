@@ -26,90 +26,93 @@ internal val guidanceAudioAttributes: AudioAttributes = AudioAttributes.Builder(
  */
 internal class AndroidSpeechSynthesizer(
   context: Context,
+  handler: Handler,
+  onStart: (String) -> Unit,
+  onDone: (String) -> Unit,
+  /** Called on [handler]'s thread when [isAvailable] turns false. */
+  onAvailabilityChanged: () -> Unit = {},
+) : SpeechSynthesizer {
+  private val connection = SpeechEngineConnection(
+    startEngine = { onStarted ->
+      AndroidSpeechEngine(context.applicationContext, handler, onStart, onDone, onStarted)
+    },
+    onDone,
+    onAvailabilityChanged,
+  )
+
+  override val isAvailable: Boolean
+    get() = connection.isAvailable
+
+  override fun speak(utteranceId: String, text: String): Boolean = connection.speak(utteranceId, text)
+
+  override fun stop() = connection.stop()
+}
+
+private class AndroidSpeechEngine(
+  context: Context,
   private val handler: Handler,
   private val onStart: (String) -> Unit,
   private val onDone: (String) -> Unit,
-  /** Called on [handler]'s thread when [isAvailable] turns false. */
-  private val onAvailabilityChanged: () -> Unit = {},
-) : SpeechSynthesizer {
-  private enum class State { STARTING, READY, FAILED }
-
-  @Volatile private var state = State.STARTING
-
-  /** False once the engine failed to start or has no English voice: prompts are not spoken. */
-  override val isAvailable: Boolean
-    get() = state != State.FAILED
-  private var waiting: Pair<String, String>? = null
-  private val engine: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
-    handler.post { initialized(status) }
+  onStarted: (Boolean) -> Unit,
+) : SpeechEngine {
+  private val engine = TextToSpeech(context) { status ->
+    if (status != TextToSpeech.SUCCESS) {
+      Log.w(SPEECH_LOG_TAG, "text-to-speech unavailable (status=$status)")
+    }
+    handler.post { onStarted(status == TextToSpeech.SUCCESS) }
   }
 
-  override fun speak(utteranceId: String, text: String): Boolean = when (state) {
-    State.FAILED -> false
-    State.STARTING -> {
-      waiting = utteranceId to text
-      true
-    }
-    State.READY -> {
-      val result = engine.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId)
-      Log.i(SPEECH_LOG_TAG, "speak $utteranceId chars=${text.length} result=$result")
-      result == TextToSpeech.SUCCESS
-    }
+  override fun speak(utteranceId: String, text: String): Boolean {
+    val result = engine.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId)
+    Log.i(SPEECH_LOG_TAG, "speak $utteranceId chars=${text.length} result=$result")
+    return result == TextToSpeech.SUCCESS
   }
 
   override fun stop() {
-    waiting = null
-    if (state == State.READY) engine.stop()
+    engine.stop()
   }
 
-  fun shutdown() {
+  override fun shutdown() {
     engine.shutdown()
   }
 
-  private fun initialized(status: Int) {
-    if (status != TextToSpeech.SUCCESS || !configure()) {
-      state = State.FAILED
-      Log.w(SPEECH_LOG_TAG, "text-to-speech unavailable (status=$status)")
-      waiting?.let { (id, _) -> onDone(id) }
-      waiting = null
-      onAvailabilityChanged()
-      return
+  /** Guidance audio attributes and an English voice: the server's instructions are English. */
+  override fun configure(): Boolean {
+    engine.setAudioAttributes(guidanceAudioAttributes)
+    if (!selectVoice()) {
+      Log.w(SPEECH_LOG_TAG, "text-to-speech unavailable (no English voice)")
+      return false
     }
-    state = State.READY
     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
       override fun onStart(utteranceId: String) {
         Log.i(SPEECH_LOG_TAG, "start $utteranceId")
-        handler.post { this@AndroidSpeechSynthesizer.onStart(utteranceId) }
+        handler.post { this@AndroidSpeechEngine.onStart(utteranceId) }
       }
 
       override fun onDone(utteranceId: String) {
         Log.i(SPEECH_LOG_TAG, "done $utteranceId")
-        handler.post { this@AndroidSpeechSynthesizer.onDone(utteranceId) }
+        handler.post { this@AndroidSpeechEngine.onDone(utteranceId) }
       }
 
       override fun onStop(utteranceId: String, interrupted: Boolean) {
-        handler.post { this@AndroidSpeechSynthesizer.onDone(utteranceId) }
+        handler.post { this@AndroidSpeechEngine.onDone(utteranceId) }
       }
 
       @Deprecated("Deprecated in Java")
       override fun onError(utteranceId: String) {
         Log.w(SPEECH_LOG_TAG, "error $utteranceId")
-        handler.post { this@AndroidSpeechSynthesizer.onDone(utteranceId) }
+        handler.post { this@AndroidSpeechEngine.onDone(utteranceId) }
       }
 
       override fun onError(utteranceId: String, errorCode: Int) {
         Log.w(SPEECH_LOG_TAG, "error $utteranceId code=$errorCode")
-        handler.post { this@AndroidSpeechSynthesizer.onDone(utteranceId) }
+        handler.post { this@AndroidSpeechEngine.onDone(utteranceId) }
       }
     })
-    val pending = waiting
-    waiting = null
-    if (pending != null && !speak(pending.first, pending.second)) onDone(pending.first)
+    return true
   }
 
-  /** Guidance audio attributes and an English voice: the server's instructions are English. */
-  private fun configure(): Boolean {
-    engine.setAudioAttributes(guidanceAudioAttributes)
+  private fun selectVoice(): Boolean {
     val device = Locale.getDefault()
     val candidates = buildList {
       if (device.language == Locale.ENGLISH.language) add(device)
