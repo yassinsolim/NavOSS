@@ -654,9 +654,11 @@ export function routeCrossesBarrier(
   for (let index = 1; index < geometry.length; index += 1) {
     const from = geometry[index - 1];
     const to = geometry[index];
+    // A repeated point, which Valhalla can end a leg with, has no direction of travel.
     if (
       from === undefined ||
       to === undefined ||
+      (from[0] === to[0] && from[1] === to[1]) ||
       Math.max(from[0], to[0]) < barrier.point[0] - longitudePad ||
       Math.min(from[0], to[0]) > barrier.point[0] + longitudePad ||
       Math.max(from[1], to[1]) < barrier.point[1] - latitudePad ||
