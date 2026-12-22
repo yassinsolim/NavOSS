@@ -1,5 +1,6 @@
 package org.navoss.mobile.updater
 
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -14,9 +15,10 @@ class InstallResultReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
     if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-      if (InstallGate.shared.isTripActive) {
-        // A trip started after the install began: never open the prompt over guidance. The
-        // verified file stays; the driver installs it from the notice after the trip.
+      if (InstallGate.shared.shouldDeferPrompt(isAppVisible())) {
+        // A trip started, or the driver left NavOSS, after the install began: never open the
+        // prompt over guidance, or from the background, where Android blocks it. The verified
+        // file stays; the driver installs it from the notice later.
         val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         if (session >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(session) }
         listener?.invoke(DEFERRED)
@@ -42,6 +44,14 @@ class InstallResultReceiver : BroadcastReceiver() {
       return
     }
     listener?.invoke(installStatusCode(status))
+  }
+
+  /** A process kept alive only by this receiver or by the trip service has neither importance. */
+  private fun isAppVisible(): Boolean {
+    val process = ActivityManager.RunningAppProcessInfo()
+    ActivityManager.getMyMemoryState(process)
+    return process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+      process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
   }
 
   companion object {
