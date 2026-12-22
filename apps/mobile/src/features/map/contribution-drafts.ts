@@ -2,7 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_KEY = 'navoss.contribution-drafts.v1';
 const MAX_DRAFTS = 25;
-let pendingWrite: Promise<void> = Promise.resolve();
+/** Reads and changes run one at a time, so each sees the result of the one before it. */
+let lastOperation: Promise<unknown> = Promise.resolve();
+const listeners = new Set<(drafts: ContributionDraft[]) => void>();
 
 export const CONTRIBUTION_TYPES = [
   {
@@ -75,21 +77,49 @@ export function normalizeContributionDrafts(value: unknown): ContributionDraft[]
     .slice(0, MAX_DRAFTS);
 }
 
-export async function loadContributionDrafts(): Promise<ContributionDraft[]> {
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = lastOperation.then(operation);
+  lastOperation = result.catch(() => undefined);
+  return result;
+}
+
+function parseDrafts(stored: string | null): ContributionDraft[] {
+  if (stored === null) return [];
   try {
-    await pendingWrite;
-    const stored = await AsyncStorage.getItem(STORAGE_KEY);
-    return stored === null ? [] : normalizeContributionDrafts(JSON.parse(stored));
+    return normalizeContributionDrafts(JSON.parse(stored));
   } catch {
     return [];
   }
 }
 
-export function saveContributionDrafts(drafts: readonly ContributionDraft[]): Promise<void> {
-  const payload = JSON.stringify(normalizeContributionDrafts(drafts));
-  const write = pendingWrite.then(() => AsyncStorage.setItem(STORAGE_KEY, payload));
-  pendingWrite = write.catch(() => undefined);
-  return write;
+export function loadContributionDrafts(): Promise<ContributionDraft[]> {
+  return enqueue(async () => parseDrafts(await AsyncStorage.getItem(STORAGE_KEY))).catch(() => []);
+}
+
+/**
+ * Changes the stored drafts, starting from what is stored rather than from what a screen last
+ * read: a submission can finish after its screen has closed and another has added a draft.
+ * Rejects, changing nothing, when storage cannot be read or written.
+ */
+export function updateContributionDrafts(
+  update: (current: ContributionDraft[]) => ContributionDraft[],
+): Promise<void> {
+  return enqueue(async () => {
+    const current = parseDrafts(await AsyncStorage.getItem(STORAGE_KEY));
+    const next = normalizeContributionDrafts(update(current));
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    for (const listener of listeners) listener(next);
+  });
+}
+
+/** Told the stored drafts after every change, whichever screen made it. Returns unsubscribe. */
+export function subscribeContributionDrafts(
+  listener: (drafts: ContributionDraft[]) => void,
+): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 export function createContributionDraft(
