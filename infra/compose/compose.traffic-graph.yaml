@@ -2,6 +2,9 @@
 #
 #   docker compose -f compose.yaml -f compose.traffic-graph.yaml up -d
 #
+# Set COMPOSE_FILE=compose.yaml:compose.traffic-graph.yaml in .env as well, so that
+# navoss-stack.service (at boot) and plain `docker compose` commands keep this overlay.
+#
 # The base stack's Valhalla (the scripted image, which may rebuild tiles and serves
 # /custom_files/valhalla_tiles.tar) is replaced by `valhalla_service` serving the verified
 # `connected.tar` of a `serving-graph.mts` directory, mounted read-only at /graph in Valhalla and
