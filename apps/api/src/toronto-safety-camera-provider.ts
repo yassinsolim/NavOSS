@@ -112,59 +112,67 @@ export function createTorontoSafetyCameraProvider(
   const metadataUrl = options.metadataUrl ?? DEFAULT_METADATA_URL;
   const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   let cachedResponse: { expiresAt: number; value: OfficialSafetyCameraResponse } | undefined;
+  let refreshing: Promise<OfficialSafetyCameraResponse> | undefined;
+
+  const loadCameras = async (): Promise<OfficialSafetyCameraResponse> => {
+    const now = clock();
+    if (cachedResponse !== undefined && now < cachedResponse.expiresAt) {
+      return cachedResponse.value;
+    }
+
+    try {
+      const [collectionPayload, metadataPayload] = await Promise.all([
+        fetchJson(fetchImplementation, dataUrl, requestTimeoutMs),
+        fetchJson(fetchImplementation, metadataUrl, requestTimeoutMs),
+      ]);
+      const collection = TorontoCameraCollectionSchema.parse(collectionPayload);
+      const metadata = TorontoMetadataSchema.parse(metadataPayload);
+      const value = OfficialSafetyCameraResponseSchema.parse({
+        cameras: collection.features
+          .map((feature) => {
+            const coordinate = feature.geometry.coordinates[0];
+            if (coordinate === undefined) {
+              throw new TorontoCameraProviderError('A Toronto camera coordinate is missing.');
+            }
+            const [longitude, latitude] = coordinate;
+            return {
+              coordinate: { latitude, longitude },
+              enforcement: ['red-light'],
+              id: `toronto-rlc:${String(feature.properties.RLC)}`,
+              jurisdiction: 'City of Toronto',
+              location: feature.properties.NAME.replace(/\s+/gu, ' ').trim(),
+              regionId: 'toronto-on',
+            };
+          })
+          .sort((left, right) => left.id.localeCompare(right.id, 'en-CA')),
+        generatedAt: new Date(now).toISOString(),
+        source: {
+          attribution: 'City of Toronto',
+          datasetId: DATASET_ID,
+          datasetUrl: DATASET_URL,
+          licenseUrl: LICENSE_URL,
+          regionId: 'toronto-on',
+          updateFrequency: 'daily',
+          updatedAt: parseTorontoDate(metadata.result.last_refreshed),
+        },
+      });
+      cachedResponse = { expiresAt: now + cacheTtlMs, value };
+      return value;
+    } catch (error: unknown) {
+      if (error instanceof TorontoCameraProviderError) throw error;
+      throw new TorontoCameraProviderError(
+        'Official Toronto red-light-camera data could not be loaded.',
+        { cause: error },
+      );
+    }
+  };
 
   return {
-    async getCameras(): Promise<OfficialSafetyCameraResponse> {
-      const now = clock();
-      if (cachedResponse !== undefined && now < cachedResponse.expiresAt) {
-        return cachedResponse.value;
-      }
-
-      try {
-        const [collectionPayload, metadataPayload] = await Promise.all([
-          fetchJson(fetchImplementation, dataUrl, requestTimeoutMs),
-          fetchJson(fetchImplementation, metadataUrl, requestTimeoutMs),
-        ]);
-        const collection = TorontoCameraCollectionSchema.parse(collectionPayload);
-        const metadata = TorontoMetadataSchema.parse(metadataPayload);
-        const value = OfficialSafetyCameraResponseSchema.parse({
-          cameras: collection.features
-            .map((feature) => {
-              const coordinate = feature.geometry.coordinates[0];
-              if (coordinate === undefined) {
-                throw new TorontoCameraProviderError('A Toronto camera coordinate is missing.');
-              }
-              const [longitude, latitude] = coordinate;
-              return {
-                coordinate: { latitude, longitude },
-                enforcement: ['red-light'],
-                id: `toronto-rlc:${String(feature.properties.RLC)}`,
-                jurisdiction: 'City of Toronto',
-                location: feature.properties.NAME.replace(/\s+/gu, ' ').trim(),
-                regionId: 'toronto-on',
-              };
-            })
-            .sort((left, right) => left.id.localeCompare(right.id, 'en-CA')),
-          generatedAt: new Date(now).toISOString(),
-          source: {
-            attribution: 'City of Toronto',
-            datasetId: DATASET_ID,
-            datasetUrl: DATASET_URL,
-            licenseUrl: LICENSE_URL,
-            regionId: 'toronto-on',
-            updateFrequency: 'daily',
-            updatedAt: parseTorontoDate(metadata.result.last_refreshed),
-          },
-        });
-        cachedResponse = { expiresAt: now + cacheTtlMs, value };
-        return value;
-      } catch (error: unknown) {
-        if (error instanceof TorontoCameraProviderError) throw error;
-        throw new TorontoCameraProviderError(
-          'Official Toronto red-light-camera data could not be loaded.',
-          { cause: error },
-        );
-      }
+    getCameras(): Promise<OfficialSafetyCameraResponse> {
+      refreshing ??= loadCameras().finally(() => {
+        refreshing = undefined;
+      });
+      return refreshing;
     },
   };
 }
