@@ -23,6 +23,8 @@ const EDGE_ATTRIBUTES = [
   'edge.road_class',
   'edge.source_percent_along',
   'edge.speed',
+  // Requested but not validated: it is unused, and Valhalla answers the text "unlimited" for a
+  // road without a limit. The recorded matcher exchanges are keyed by this exact request.
   'edge.speed_limit',
   'edge.target_percent_along',
   'edge.use',
@@ -42,7 +44,6 @@ const ValhallaEdgeSchema = z.object({
   road_class: z.string(),
   source_percent_along: z.number().min(0).max(1).optional(),
   speed: z.number().nonnegative(),
-  speed_limit: z.number().positive().optional(),
   target_percent_along: z.number().min(0).max(1).optional(),
   use: z.string(),
   way_id: z.number().int().positive(),
