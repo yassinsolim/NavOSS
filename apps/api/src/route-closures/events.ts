@@ -90,6 +90,19 @@ const DriveBcRoutingSchema = z
     status: z.literal('ACTIVE'),
   })
   .loose();
+/** Feeds hand over the same row objects until they change, so each is validated once. */
+const driveBcRoutingRows = new WeakMap<object, z.infer<typeof DriveBcRoutingSchema>>();
+
+function driveBcRoutingRow(input: unknown): z.infer<typeof DriveBcRoutingSchema> {
+  if (typeof input !== 'object' || input === null) return DriveBcRoutingSchema.parse(input);
+  let row = driveBcRoutingRows.get(input);
+  if (row === undefined) {
+    row = DriveBcRoutingSchema.parse(input);
+    driveBcRoutingRows.set(input, row);
+  }
+  return row;
+}
+
 const Routing511Schema = z
   .object({
     Description: z.string().nullish(),
@@ -445,6 +458,7 @@ function window511(
     const from = source511Instant(row.StartDate, timeZone);
     const until = source511Instant(row.EndDate, timeZone);
     if (until <= from) throw new RejectedEvent('schedule-uncertain');
+    const inForce = now >= from && now < until;
     for (const range of row.Times) {
       const start = secondsOfDay(range.StartTime);
       const end = secondsOfDay(range.EndTime);
@@ -456,13 +470,16 @@ function window511(
       const endDay = new Date(`${anchorDate}T12:00:00Z`);
       if (overnight) endDay.setUTCDate(endDay.getUTCDate() + 1);
       const endDate = endDay.toISOString().slice(0, 10);
-      if (!offsetAgrees(anchorDate, start, timeZone) || !offsetAgrees(endDate, end, timeZone))
+      // A row for another season rightly carries that season's offset, not today's.
+      if (
+        inForce &&
+        (!offsetAgrees(anchorDate, start, timeZone) || !offsetAgrees(endDate, end, timeZone))
+      )
         throw new RejectedEvent('schedule-uncertain');
       const weekday = WEEKDAYS[anchorWeekday];
       if (weekday === undefined) throw new RejectedEvent('schedule-uncertain');
       if (
-        now >= from &&
-        now < until &&
+        inForce &&
         row.DaysOfWeek.includes(weekday) &&
         (overnight
           ? local.seconds >= start.seconds || afterMidnight
@@ -646,7 +663,7 @@ function closureEvents(
     ];
   }
   if (source.sourceId === 'drivebc-open511-events') {
-    const row = DriveBcRoutingSchema.parse(input);
+    const row = driveBcRoutingRow(input);
     if (row.roads.length !== 1) throw new RejectedEvent('ambiguous-road');
     const road = row.roads[0];
     if (road?.state !== 'CLOSED') throw new RejectedEvent('not-full-closure');
