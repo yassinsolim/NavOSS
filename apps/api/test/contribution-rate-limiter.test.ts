@@ -21,6 +21,25 @@ describe('contribution rate limiter', () => {
     expect(limiter.consume('192.0.2.1')).toBe(true);
   });
 
+  it('does not stall when the largest burst it allows expires at once', () => {
+    let now = 0;
+    // The community read limit: 200,000 requests an hour.
+    const limiter = createContributionRateLimiter({
+      clock: () => now,
+      globalLimit: 200_000,
+      sourceLimit: 200_000,
+    });
+    for (let request = 0; request < 200_000; request += 1) limiter.consume('192.0.2.1');
+    expect(limiter.consume('192.0.2.1')).toBe(false);
+
+    now = 60 * 60 * 1_000;
+    const startedAt = performance.now();
+    expect(limiter.consume('192.0.2.1')).toBe(true);
+    // A few milliseconds; removing the entries one by one takes over ten seconds.
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+    limiter.close();
+  });
+
   describe('retention of source fingerprints', () => {
     afterEach(() => {
       vi.useRealTimers();
