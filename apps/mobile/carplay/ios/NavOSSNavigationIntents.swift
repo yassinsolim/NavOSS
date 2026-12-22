@@ -80,7 +80,9 @@ enum NavOSSIntentPlaces {
 
   static func saved() -> [NavOSSPlaceEntity] {
     let catalog = NavOSSCarPlayDestinationStore.shared.snapshot()
+    var seen = Set<String>()
     return ([catalog.home, catalog.work].compactMap { $0 } + catalog.favorites + catalog.recents)
+      .filter { seen.insert($0.id).inserted }
       .map(NavOSSPlaceEntity.init)
   }
 
@@ -149,8 +151,11 @@ extension Notification.Name {
 enum NavOSSCarPlayIntentRequests {
   private static var pending: NavOSSCarPlayDestination?
 
+  /// A Dashboard-only connection is a car screen too: `request` brings the main scene forward.
   static var isCarPlayConnected: Bool {
-    UIApplication.shared.connectedScenes.contains { $0.session.role == .carTemplateApplication }
+    UIApplication.shared.connectedScenes.contains {
+      $0 is CPTemplateApplicationScene || $0 is CPTemplateApplicationDashboardScene
+    }
   }
 
   static func request(_ destination: NavOSSCarPlayDestination) {
@@ -160,13 +165,19 @@ enum NavOSSCarPlayIntentRequests {
       $0.session.role == .carTemplateApplication && $0.activationState == .foregroundActive
     }
     guard !foreground else { return }
+    // Routes to a place asked for now must not appear when the scene next connects.
+    let clearPending: @Sendable (Error) -> Void = { _ in
+      Task { @MainActor in
+        if pending == destination { pending = nil }
+      }
+    }
     if #available(iOS 17.0, *) {
       let request = UISceneSessionActivationRequest(role: .carTemplateApplication)
-      UIApplication.shared.activateSceneSession(for: request, errorHandler: nil)
+      UIApplication.shared.activateSceneSession(for: request, errorHandler: clearPending)
     } else {
       let session = UIApplication.shared.openSessions.first { $0.role == .carTemplateApplication }
       UIApplication.shared.requestSceneSessionActivation(
-        session, userActivity: nil, options: nil, errorHandler: nil)
+        session, userActivity: nil, options: nil, errorHandler: clearPending)
     }
   }
 
