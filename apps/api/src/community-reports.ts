@@ -123,6 +123,11 @@ export interface CommunityReportServiceOptions {
   isInCoverage: (coordinate: Coordinate) => boolean;
   pool: Pool;
   publication: CommunityReportPublication;
+  /**
+   * Told that a scheduled retention purge failed, with SQLSTATE codes or error names and nothing
+   * else: a database error's message can quote stored values. The next interval tries again.
+   */
+  onPurgeFailure?: (errorCodes: string[]) => void;
   purgeIntervalMs?: number;
   /** Undefined when App Attest is not configured: reading works, writing is unavailable. */
   verifier: AppAttestVerifier | undefined;
@@ -194,6 +199,16 @@ function base64ToBytes(value: string): Buffer {
   return Buffer.from(value, 'base64');
 }
 
+/** What may be logged about a failed purge: SQLSTATE or system codes, else the error's name. */
+function purgeErrorCodes(error: unknown): string[] {
+  if (error instanceof AggregateError) return error.errors.flatMap(purgeErrorCodes);
+  if (error instanceof CommunityReportError) {
+    return error.cause === undefined ? [error.reason] : purgeErrorCodes(error.cause);
+  }
+  if (!(error instanceof Error)) return ['unknown'];
+  return ['code' in error && typeof error.code === 'string' ? error.code : error.name];
+}
+
 function toReportEvidence(row: ReportRow, now: Date): ReportEvidenceInput {
   return {
     createdAt: row.created_at,
@@ -226,6 +241,7 @@ export function createCommunityReportService(
   const pool = options.pool;
   let schemaReady = false;
   let purgeTimer: ReturnType<typeof setInterval> | undefined;
+  let closed = false;
 
   const keyed = (purpose: string, keyId: Buffer): Buffer =>
     createHmac('sha256', options.installationSecret).update(purpose).update(keyId).digest();
@@ -538,21 +554,42 @@ export function createCommunityReportService(
     return expiresAt;
   };
 
+  /** Every step runs even when an earlier one fails, so one bad table cannot hold up the others. */
   const purgeExpired = async (): Promise<void> => {
     await ensureSchema();
     const now = clock().getTime();
-    await pool.query('DELETE FROM community_challenges WHERE expires_at <= $1', [new Date(now)]);
-    await pool.query('DELETE FROM community_reports WHERE expires_at < $1', [
-      new Date(now - EXPIRED_REPORT_RETENTION_MS),
-    ]);
-    await pool.query(
-      `UPDATE community_installations SET last_write_position = NULL, last_write_at = NULL
-       WHERE last_write_at < $1`,
-      [new Date(now - TRAVEL_POSITION_RETENTION_MS)],
-    );
-    await pool.query('DELETE FROM community_installations WHERE last_active_at < $1', [
-      new Date(now - INACTIVE_INSTALLATION_RETENTION_MS),
-    ]);
+    const steps: [sql: string, before: Date][] = [
+      ['DELETE FROM community_challenges WHERE expires_at <= $1', new Date(now)],
+      [
+        'DELETE FROM community_reports WHERE expires_at < $1',
+        new Date(now - EXPIRED_REPORT_RETENTION_MS),
+      ],
+      [
+        `UPDATE community_installations SET last_write_position = NULL, last_write_at = NULL
+         WHERE last_write_at < $1`,
+        new Date(now - TRAVEL_POSITION_RETENTION_MS),
+      ],
+      [
+        'DELETE FROM community_installations WHERE last_active_at < $1',
+        new Date(now - INACTIVE_INSTALLATION_RETENTION_MS),
+      ],
+    ];
+    const errors: unknown[] = [];
+    for (const [sql, before] of steps) {
+      try {
+        await pool.query(sql, [before]);
+      } catch (error: unknown) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) throw new AggregateError(errors, 'Community retention purge failed');
+  };
+
+  const runScheduledPurge = (): void => {
+    purgeExpired().catch((error: unknown) => {
+      // A purge interrupted by shutdown is not a failure of the retention job.
+      if (!closed) options.onPurgeFailure?.(purgeErrorCodes(error));
+    });
   };
 
   return {
@@ -560,16 +597,15 @@ export function createCommunityReportService(
     publication: options.publication,
 
     async close() {
+      closed = true;
       clearInterval(purgeTimer);
       await pool.end();
     },
 
     start() {
       if (purgeTimer !== undefined) return;
-      void purgeExpired().catch(() => undefined);
-      purgeTimer = setInterval(() => {
-        void purgeExpired().catch(() => undefined);
-      }, options.purgeIntervalMs ?? PURGE_INTERVAL_MS);
+      runScheduledPurge();
+      purgeTimer = setInterval(runScheduledPurge, options.purgeIntervalMs ?? PURGE_INTERVAL_MS);
       purgeTimer.unref();
     },
 
@@ -977,6 +1013,10 @@ export function createConfiguredCommunityReportService(input: {
       'utf8',
     ),
     isInCoverage: input.isInCoverage,
+    // stderr, like the search indexer: the app's logger is not available here.
+    onPurgeFailure: (errorCodes) => {
+      console.error(`Community report retention purge failed: ${errorCodes.join(', ')}`);
+    },
     pool,
     publication: environment.COMMUNITY_REPORTS_PUBLICATION,
     verifier:

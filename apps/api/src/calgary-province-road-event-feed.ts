@@ -135,9 +135,17 @@ function calgaryFeed(
       timeZone: TIME_ZONE,
     },
     async ({ fetchJson }) => {
-      const [data, metadata] = await Promise.all([fetchJson(rowsUrl), fetchJson(metadataUrl)]);
-      const rows = z.array(z.unknown()).max(1_000).parse(data);
-      const { rowsUpdatedAt } = DatasetMetadataSchema.parse(metadata);
+      const [data, metadata] = await Promise.allSettled([
+        fetchJson(rowsUrl),
+        fetchJson(metadataUrl),
+      ]);
+      if (data.status === 'rejected') throw data.reason;
+      const rows = z.array(z.unknown()).max(1_000).parse(data.value);
+      // The dataset's own timestamp is optional; closure routing refuses rows without one.
+      const rowsUpdatedAt =
+        metadata.status === 'fulfilled'
+          ? DatasetMetadataSchema.safeParse(metadata.value).data?.rowsUpdatedAt
+          : undefined;
       const events: ProvincialRoadEvent[] = [];
       const routingRows: RoadEventRoutingRow[] = [];
       let droppedRows = 0;
@@ -162,7 +170,9 @@ function calgaryFeed(
         events,
         routingRows,
         totalRows,
-        updatedAt: new Date(rowsUpdatedAt * 1_000).toISOString(),
+        ...(rowsUpdatedAt === undefined
+          ? {}
+          : { updatedAt: new Date(rowsUpdatedAt * 1_000).toISOString() }),
       };
     },
     options,

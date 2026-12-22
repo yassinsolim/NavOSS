@@ -9,18 +9,26 @@
 // changes.
 //
 // The zone is detected from `Date` alone (no `Intl` construction, so it is cheap on Android):
-// the UTC offsets of two fixed instants, one in January and one in July. A formatter is bound to
-// its zone, not to an offset, so it applies each instant's own offset: a clock change between now
-// and an arrival time, or a list of dates either side of one, formats correctly and shares one
-// formatter. Only a different zone needs a rebuild. Two zones with the same January and July
-// offsets but different names format these numeric and short-name outputs identically, so telling
-// them apart is not needed and is not attempted. This is not for formats that print a zone name.
+// the UTC offsets of a few instants. A formatter is bound to its zone, not to an offset, so it
+// applies each instant's own offset: a clock change between now and an arrival time, or a list of
+// dates either side of one, formats correctly and shares one formatter. Only a different zone needs
+// a rebuild. January and July separate most zones; January 2027 separates zones that share the 2026
+// offsets but no longer share a clock (British Columbia stays on UTC-7 where Los Angeles falls back,
+// Alberta on UTC-6 where Denver does); and the current moment covers zones that only differ in when
+// they change their clocks. It also rebuilds once when the device's own offset changes. Zones that
+// agree at all of these format these numeric and short-name outputs identically around now. This is
+// not for formats that print a zone name.
 
-const WINTER_PROBE = Date.UTC(2026, 0, 15, 12);
-const SUMMER_PROBE = Date.UTC(2026, 6, 15, 12);
+const FIXED_PROBES = [
+  Date.UTC(2026, 0, 15, 12),
+  Date.UTC(2026, 6, 15, 12),
+  Date.UTC(2027, 0, 15, 12),
+] as const;
 
 function deviceZoneSignature(): string {
-  return `${String(new Date(WINTER_PROBE).getTimezoneOffset())}/${String(new Date(SUMMER_PROBE).getTimezoneOffset())}`;
+  return [...FIXED_PROBES, Date.now()]
+    .map((instant) => String(new Date(instant).getTimezoneOffset()))
+    .join('/');
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>();

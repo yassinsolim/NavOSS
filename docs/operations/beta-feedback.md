@@ -62,8 +62,8 @@ corepack pnpm feedback:status -- feedback-0123456789abcdefabcd rejected
 ```
 
 Resolving or rejecting an approved item removes it from the local approved inbox. The production
-retention sweep continues deleting server rows after 90 days. Never commit anything under
-`artifacts/`.
+retention sweep continues deleting server rows after 90 days; an approved item whose row is already
+gone is still removed locally. Never commit anything under `artifacts/`.
 
 ## Privacy rules
 
