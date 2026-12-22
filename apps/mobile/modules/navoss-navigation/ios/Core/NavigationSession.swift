@@ -199,7 +199,7 @@ final class NavigationSession {
       let speed = core.anchorSpeed, speed.isFinite, speed >= 0,
       let length = core.routeLengthMeters, length > 0, let fixAlong = core.fixAlongMeters
     else { return nil }
-    var limit = length * arrivalProgressThreshold
+    var limit = navigationPredictionLimitMeters(routeLengthMeters: length)
     if let maneuver = stepGeometry.nextStepStart(after: fixAlong) {
       limit = min(limit, maneuver - Self.deadReckoningManeuverMarginMeters)
     }

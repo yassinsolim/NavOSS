@@ -19,7 +19,7 @@ final class CarPlayMotionInvariantTests: XCTestCase {
   /// What the navigation core lets an accepted fix run on to: short of the next maneuver (by the
   /// session's dead-reckoning margin) and of arrival, never behind the fix itself.
   private func coreLimit(along: Double) -> Double {
-    var limit = destination * arrivalProgressThreshold
+    var limit = navigationPredictionLimitMeters(routeLengthMeters: destination)
     if along < turnAt { limit = min(limit, turnAt - NavigationSession.deadReckoningManeuverMarginMeters) }
     return max(along, limit)
   }

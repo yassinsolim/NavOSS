@@ -291,11 +291,17 @@ public final class NavOSSNavigationAPIClient: @unchecked Sendable {
   /// Whether an online failure should be answered from offline data: the service or the
   /// network was unreachable. A rejected request (400) is not retried offline.
   static func isUnreachable(_ error: Error) -> Bool {
+    if isTransportFailure(error) { return true }
+    if case NavOSSNavigationAPIError.serviceUnavailable = error { return true }
+    return false
+  }
+
+  /// No answer at all (no connection, DNS, TLS, timeout), as opposed to an error answer.
+  private static func isTransportFailure(_ error: Error) -> Bool {
     if error is NavOSSHTTPUnreachable { return true }
     #if !NAVOSS_HOST_HTTP
       if error is URLError { return true }
     #endif
-    if case NavOSSNavigationAPIError.serviceUnavailable = error { return true }
     return false
   }
 
@@ -390,13 +396,13 @@ public final class NavOSSNavigationAPIClient: @unchecked Sendable {
     passThroughWaypointIds: Set<String> = [],
     requireCoverage: Bool = true
   ) async throws -> [NavOSSCarPlayTrip] {
-    func online(timeout: TimeInterval) async throws -> [NavOSSCarPlayTrip] {
+    func online(timeout: TimeInterval, hasOfflineAnswer: Bool) async throws -> [NavOSSCarPlayTrip] {
       try await onlineRoutes(
         origin: origin, originHeadingDegrees: originHeadingDegrees,
         originHorizontalAccuracyMeters: originHorizontalAccuracyMeters, destination: destination,
         preferences: preferences, alternatives: alternatives, waypoints: waypoints,
         passThroughWaypointIds: passThroughWaypointIds, requireCoverage: requireCoverage,
-        timeout: timeout)
+        timeout: timeout, hasOfflineAnswer: hasOfflineAnswer)
     }
     let points =
       [origin]
@@ -406,7 +412,7 @@ public final class NavOSSNavigationAPIClient: @unchecked Sendable {
     // Offline routes have no pass-through waypoints; such a trip stays online-only.
     guard let offlineFallback, passThroughWaypointIds.isEmpty, offlineFallback.covers(points)
     else {
-      return try await online(timeout: 20)
+      return try await online(timeout: 20, hasOfflineAnswer: false)
     }
     func offline() async throws -> [NavOSSCarPlayTrip] {
       try await offlineFallback.offlineRoutes(
@@ -416,7 +422,8 @@ public final class NavOSSNavigationAPIClient: @unchecked Sendable {
     }
     if !offlineFallback.isNetworkAvailable { return try await offline() }
     do {
-      return try await online(timeout: Self.timeoutWithOfflineFallback)
+      return try await online(
+        timeout: Self.timeoutWithOfflineFallback, hasOfflineAnswer: true)
     } catch where Self.isUnreachable(error) {
       return try await offline()
     } catch NavOSSNavigationAPIError.outsideCoverage {
@@ -434,7 +441,8 @@ public final class NavOSSNavigationAPIClient: @unchecked Sendable {
     waypoints: [NavOSSCarPlayDestination],
     passThroughWaypointIds: Set<String>,
     requireCoverage: Bool,
-    timeout: TimeInterval
+    timeout: TimeInterval,
+    hasOfflineAnswer: Bool
   ) async throws -> [NavOSSCarPlayTrip] {
     func request(_ version: NavigationRoutesAPIVersion) -> NavigationRouteRequest {
       NavigationRouteRequest(
@@ -480,7 +488,8 @@ public final class NavOSSNavigationAPIClient: @unchecked Sendable {
       return version == .v1 ? navOSSCarPlayTripsOrderedForDisplay(decoded) : decoded
     }
 
-    let config = await serverConfig()
+    let config = try await serverConfig(
+      timeout: min(10, timeout), throwsWhenUnreachable: hasOfflineAnswer)
     if requireCoverage, let coverage = config?.coverage {
       let places =
         [origin]
@@ -510,18 +519,26 @@ public final class NavOSSNavigationAPIClient: @unchecked Sendable {
   /// unknown (a transient failure or an unreadable config); the caller then tries `/v2/routes`,
   /// falls back on 404 and refuses nothing locally. A server without `/v2/config` predates
   /// `/v2/routes`.
-  private func serverConfig() async -> NavigationServerConfig? {
+  ///
+  /// With `throwsWhenUnreachable` (the trip can be routed on the device) a request that got no
+  /// answer is thrown, so a dead connection is waited for once and not again by the route request.
+  private func serverConfig(
+    timeout: TimeInterval,
+    throwsWhenUnreachable: Bool
+  ) async throws -> NavigationServerConfig? {
     if let known = routesDiscovery.config(for: baseURL) {
       return known
     }
     let request = NavOSSHTTPRequest(
       method: "GET", url: baseURL.appending(path: "v2/config"), headers: [:], body: nil,
-      timeout: 10)
+      timeout: timeout)
     let config: NavigationServerConfig
     do {
       config = try await send(request)
     } catch NavOSSNavigationAPIError.endpointNotFound {
       config = NavigationServerConfig(routesVersion: .v1)
+    } catch where throwsWhenUnreachable && Self.isTransportFailure(error) {
+      throw error
     } catch {
       return nil
     }
