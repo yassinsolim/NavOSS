@@ -242,4 +242,48 @@ final class CommunityServiceTests: XCTestCase {
     service.navigationDidEnd()
     XCTAssertFalse(CommunityStubProtocol.sent.contains { $0.path.hasPrefix("/v2/community") })
   }
+
+  /// Guidance asks every few seconds while reports are not live. A config read that failed (the
+  /// trip started without a connection) is still tried again once it is old.
+  func testAFailedConfigReadIsTriedAgainOnceItIsOldHoweverOftenItIsAsked() async {
+    CommunityStubProtocol.sent = []
+    CommunityStubProtocol.handler = { _ in (503, [:], [:]) }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [CommunityStubProtocol.self]
+    let client = NavOSSCommunityClient(
+      baseURL: URL(string: "http://127.0.0.1:3001")!,
+      provider: NavOSSUnavailableAttestationProvider(),
+      store: NavOSSCommunityMemorySecretStore(),
+      session: URLSession(configuration: configuration), discovery: NavOSSRoutesEndpointDiscovery())
+    let defaults = UserDefaults(suiteName: "community-config-age-\(UUID().uuidString)")!
+    let clock = Clock(Date(timeIntervalSinceReferenceDate: 800_000_000))
+    let service = NavOSSCommunityService(
+      client: client,
+      preferencesStore: NavOSSCommunityPreferencesStore(
+        defaults: defaults, notificationCenter: NotificationCenter()),
+      alertStore: NavOSSCarPlayMapAlertStore(notificationCenter: NotificationCenter()),
+      notificationCenter: NotificationCenter(),
+      now: { clock.value })
+    let first = await service.refreshFeatures()
+    XCTAssertFalse(first)
+    let readsAfterFailure = CommunityStubProtocol.sent.filter { $0.path == "/v2/config" }.count
+    XCTAssertGreaterThan(readsAfterFailure, 0)
+
+    // The server can be reached again.
+    CommunityStubProtocol.handler = { _ in (200, ["features": ["communityReports": true]], [:]) }
+    let step = NavOSSCommunityService.featuresRefreshSeconds / 4
+    for _ in 0..<3 {
+      clock.value = clock.value.addingTimeInterval(step)
+      let live = await service.refreshFeatures()
+      XCTAssertFalse(live, "the failed read is remembered for the interval")
+    }
+    let readsInsideInterval = CommunityStubProtocol.sent.filter { $0.path == "/v2/config" }.count
+    XCTAssertEqual(readsInsideInterval, readsAfterFailure, "not asked again inside the interval")
+
+    clock.value = clock.value.addingTimeInterval(step + 1)
+    let live = await service.refreshFeatures()
+    let readsAfterInterval = CommunityStubProtocol.sent.filter { $0.path == "/v2/config" }.count
+    XCTAssertTrue(live, "asked again once the answer is old")
+    XCTAssertGreaterThan(readsAfterInterval, readsAfterFailure)
+  }
 }
