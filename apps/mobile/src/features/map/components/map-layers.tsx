@@ -17,6 +17,7 @@ import { communityReportFeatures } from '@/features/community/community';
 import { MapVehicle } from '@/features/map/components/map-vehicle';
 import type { FreeDriveTrack } from '@/features/map/free-drive-vehicle';
 import { headingConeFeature } from '@/features/map/heading-cone';
+import { MAP_LAYER_SLOT_IDS, mapLayerSlotId } from '@/features/map/map-layer-slots';
 import type { MapRoadEvent } from '@/features/map/road-events';
 import {
   roadEventFeatures,
@@ -37,6 +38,7 @@ import { palette, trafficColors } from '@/theme/tokens';
 // OpenFreeMap serves Noto Sans glyphs for every style NavOSS loads.
 const LABEL_FONT = ['Noto Sans Regular'];
 const ROUND_LINE = { 'line-cap': 'round', 'line-join': 'round' } as const;
+const NO_FEATURES: FeatureCollection = { features: [], type: 'FeatureCollection' };
 
 /**
  * The compass cone under the position dot. It is the only component that subscribes to the
@@ -67,6 +69,7 @@ function FacingConeLayer({
   return (
     <GeoJSONSource data={feature} id="navoss-facing-cone">
       <Layer
+        beforeId={mapLayerSlotId('facing-cone')}
         id="navoss-facing-cone-fill"
         paint={{ 'fill-color': palette.tealLight, 'fill-opacity': 0.25 }}
         type="fill"
@@ -113,9 +116,10 @@ export interface MapLayersProps {
 }
 
 /**
- * Everything NavOSS draws over the basemap, bottom to top: position, route lines, then point
- * symbols. Every source's data is memoised on the data it is built from, so a re-render that
- * changes nothing here uploads nothing to the map.
+ * Everything NavOSS draws over the basemap, in the order of `map-layer-slots.ts`. A layer added
+ * here must name its slot in `beforeId`; its place in the JSX does not decide what it covers.
+ * Every source's data is memoised on the data it is built from, so a re-render that changes
+ * nothing here uploads nothing to the map.
  */
 export function MapLayers({
   alternateRoutes,
@@ -184,14 +188,26 @@ export function MapLayers({
       ? { afterId: 'selected-route-casing', key: 'route' }
       : basemapLabelLayerId !== undefined
         ? { beforeId: basemapLabelLayerId, key: `label-${basemapLabelLayerId}` }
-        : { key: 'top' };
+        : { beforeId: mapLayerSlotId('traffic-flow'), key: 'slot' };
   const labelColor = darkMap ? '#F2F5F2' : palette.ink;
   const labelHalo = darkMap ? palette.ink : palette.white;
 
   return (
     <>
+      <GeoJSONSource data={NO_FEATURES} id="navoss-layer-slots">
+        {MAP_LAYER_SLOT_IDS.map((id) => (
+          <Layer
+            id={id}
+            key={id}
+            paint={{ 'circle-opacity': 0, 'circle-radius': 0 }}
+            type="circle"
+          />
+        ))}
+      </GeoJSONSource>
+
+      {/* The cone belongs to the vehicle: it goes when the position is no longer shown. */}
       <FacingConeLayer
-        coordinate={vehicleCoordinate}
+        coordinate={isNavigating || showUserLocation ? vehicleCoordinate : undefined}
         courseFallback={isNavigating ? userHeading : undefined}
         deviceHeadingStore={deviceHeadingStore}
         zoomStepStore={zoomStepStore}
@@ -200,6 +216,7 @@ export function MapLayers({
       {alternateRoutes.length > 0 && (
         <GeoJSONSource data={alternateRouteData} id="alternate-routes">
           <Layer
+            beforeId={mapLayerSlotId('alternate-routes')}
             id="alternate-route-lines"
             layout={ROUND_LINE}
             paint={{ 'line-color': '#81908E', 'line-opacity': 0.7, 'line-width': 5 }}
@@ -210,6 +227,7 @@ export function MapLayers({
       {selectedRouteData !== undefined && (
         <GeoJSONSource data={selectedRouteData} id="selected-route">
           <Layer
+            beforeId={mapLayerSlotId('selected-route')}
             id="selected-route-casing"
             layout={ROUND_LINE}
             paint={{ 'line-color': palette.white, 'line-width': 10 }}
@@ -218,6 +236,7 @@ export function MapLayers({
           {/* Route colour is a paint property of our own layer: changing it repaints this line
               and leaves the basemap style untouched. */}
           <Layer
+            beforeId={mapLayerSlotId('selected-route')}
             id="selected-route-line"
             layout={ROUND_LINE}
             paint={{ 'line-color': ROUTE_COLORS[routeColor], 'line-width': 6.5 }}
@@ -228,6 +247,7 @@ export function MapLayers({
       {selectedRouteCongestion !== undefined && selectedRouteCongestion.features.length > 0 && (
         <GeoJSONSource data={selectedRouteCongestion} id="selected-route-congestion">
           <Layer
+            beforeId={mapLayerSlotId('selected-route-congestion')}
             id="selected-route-congestion-line"
             layout={ROUND_LINE}
             paint={{
@@ -288,11 +308,13 @@ export function MapLayers({
 
       <GeoJSONSource data={selectedPlaceData} id="selected-place">
         <Layer
+          beforeId={mapLayerSlotId('selected-place')}
           id="selected-place-halo"
           paint={{ 'circle-color': palette.coral, 'circle-opacity': 0.22, 'circle-radius': 20 }}
           type="circle"
         />
         <Layer
+          beforeId={mapLayerSlotId('selected-place')}
           id="selected-place-dot"
           paint={{
             'circle-color': palette.coral,
@@ -308,6 +330,7 @@ export function MapLayers({
           React Native positioning a native view per result on every camera frame. */}
       <GeoJSONSource data={searchResultData} id="search-results">
         <Layer
+          beforeId={mapLayerSlotId('search-results')}
           id="search-result-dots"
           paint={{
             'circle-color': palette.coral,
@@ -318,6 +341,7 @@ export function MapLayers({
           type="circle"
         />
         <Layer
+          beforeId={mapLayerSlotId('search-results')}
           id="search-result-labels"
           layout={{
             'symbol-sort-key': ['get', 'rank'],
@@ -341,6 +365,7 @@ export function MapLayers({
       {showSafetyCameras && trafficCameras.length > 0 && (
         <GeoJSONSource data={trafficCameraData} id="traffic-cameras">
           <Layer
+            beforeId={mapLayerSlotId('traffic-cameras')}
             id="traffic-camera-dots"
             paint={{
               'circle-color': palette.tealLight,
@@ -351,6 +376,7 @@ export function MapLayers({
             type="circle"
           />
           <Layer
+            beforeId={mapLayerSlotId('traffic-cameras')}
             id="traffic-camera-labels"
             layout={{
               'text-anchor': 'top',
@@ -373,6 +399,7 @@ export function MapLayers({
       {showSafetyFacilities && safetyFacilities.length > 0 && (
         <GeoJSONSource data={safetyFacilityData} id="safety-facilities">
           <Layer
+            beforeId={mapLayerSlotId('safety-facilities')}
             id="safety-facility-dots"
             paint={{
               'circle-color': '#31418F',
@@ -383,6 +410,7 @@ export function MapLayers({
             type="circle"
           />
           <Layer
+            beforeId={mapLayerSlotId('safety-facilities')}
             id="safety-facility-labels"
             layout={{
               'text-anchor': 'top',
@@ -406,6 +434,7 @@ export function MapLayers({
       {showSafetyCameras && safetyCameras.length > 0 && (
         <GeoJSONSource data={safetyCameraData} id="safety-cameras">
           <Layer
+            beforeId={mapLayerSlotId('safety-cameras')}
             id="safety-camera-symbols"
             layout={{
               'icon-allow-overlap': true,
@@ -420,6 +449,7 @@ export function MapLayers({
       {showSafetyCameras && torontoSafetyCameras.length > 0 && (
         <GeoJSONSource data={torontoCameraData} id="toronto-safety-cameras">
           <Layer
+            beforeId={mapLayerSlotId('toronto-safety-cameras')}
             id="toronto-safety-camera-symbols"
             layout={{
               'icon-allow-overlap': true,
@@ -435,6 +465,7 @@ export function MapLayers({
         <>
           <GeoJSONSource data={roadEventData.construction} id="official-construction-events-source">
             <Layer
+              beforeId={mapLayerSlotId('construction-events')}
               id="official-construction-events"
               layout={{
                 'icon-image': 'road-construction',
@@ -447,6 +478,7 @@ export function MapLayers({
           </GeoJSONSource>
           <GeoJSONSource data={roadEventData.closure} id="road-closure-events-source">
             <Layer
+              beforeId={mapLayerSlotId('closure-events')}
               id="road-closure-events"
               layout={{
                 'icon-image': 'road-closure',
@@ -459,6 +491,7 @@ export function MapLayers({
           </GeoJSONSource>
           <GeoJSONSource data={roadEventData.incident} id="road-incident-events-source">
             <Layer
+              beforeId={mapLayerSlotId('incident-events')}
               id="road-incident-events"
               layout={{
                 'icon-image': 'road-incident',
@@ -476,6 +509,7 @@ export function MapLayers({
       {communityReports.length > 0 && (
         <GeoJSONSource data={communityReportData} id="community-reports-source">
           <Layer
+            beforeId={mapLayerSlotId('community-reports')}
             id="community-reports"
             layout={{
               'icon-allow-overlap': true,
