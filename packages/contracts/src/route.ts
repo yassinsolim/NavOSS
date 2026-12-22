@@ -30,16 +30,6 @@ export const RouteRequestSchema = z
   })
   .strict()
   .superRefine((request, context) => {
-    if (
-      request.origin.latitude === request.destination.latitude &&
-      request.origin.longitude === request.destination.longitude
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: 'origin and destination must be different',
-        path: ['destination'],
-      });
-    }
     const waypoints = request.waypoints ?? [];
     const locations = [request.origin, ...waypoints, request.destination];
     for (let index = 1; index < locations.length; index += 1) {
