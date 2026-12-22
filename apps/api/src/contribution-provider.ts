@@ -5,8 +5,11 @@ import {
   type ContributionSubmissionRequest,
   type ContributionSubmissionResponse,
 } from '@navoss/contracts';
-import { Pool, type PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
+import { createBoundedPool, rollbackOrDiscard } from './bounded-pool.js';
+
+const MAX_CONNECTIONS = 10;
 const MAX_PENDING_SUBMISSIONS = 10_000;
 const RETENTION_DAYS = 90;
 const RETENTION_SWEEP_INTERVAL_MS = 60 * 60 * 1_000;
@@ -63,8 +66,8 @@ export function createInMemoryContributionProvider(
   };
 }
 
-async function initialize(client: PoolClient): Promise<void> {
-  await client.query(`
+async function initialize(pool: Pool): Promise<void> {
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS contribution_submissions (
       id uuid PRIMARY KEY,
       draft_id text NOT NULL UNIQUE CHECK (length(draft_id) BETWEEN 1 AND 100),
@@ -76,7 +79,7 @@ async function initialize(client: PoolClient): Promise<void> {
       status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewed', 'resolved', 'rejected'))
     )
   `);
-  await client.query(
+  await pool.query(
     'CREATE INDEX IF NOT EXISTS contribution_submissions_received_at_idx ON contribution_submissions (received_at)',
   );
 }
@@ -87,27 +90,22 @@ export function createPostgresContributionProvider(
   const clock = options.clock ?? (() => new Date());
   const maximumPendingSubmissions = options.maximumPendingSubmissions ?? MAX_PENDING_SUBMISSIONS;
   const retentionSweepIntervalMs = options.retentionSweepIntervalMs ?? RETENTION_SWEEP_INTERVAL_MS;
-  const pool = new Pool();
-  // An idle connection the server drops is reported here; unheard, it would end the process.
-  pool.on('error', () => undefined);
+  const pool = createBoundedPool(MAX_CONNECTIONS);
   let retentionSweep: ReturnType<typeof setInterval> | undefined;
   let sweeping = false;
 
   const removeExpired = async (): Promise<void> => {
     if (sweeping) return;
     sweeping = true;
-    let client: PoolClient | undefined;
     try {
-      client = await pool.connect();
-      await initialize(client);
-      await client.query(
+      await initialize(pool);
+      await pool.query(
         `DELETE FROM contribution_submissions
          WHERE received_at < now() - ($1::text || ' days')::interval`,
         [String(RETENTION_DAYS)],
       );
     } finally {
       sweeping = false;
-      client?.release();
     }
   };
 
@@ -125,10 +123,21 @@ export function createPostgresContributionProvider(
       retentionSweep.unref();
     },
     async submit(request) {
-      const client = await pool.connect();
+      let client: PoolClient;
+      try {
+        // Before the transaction: CREATE INDEX locks the table even when the index exists. Held
+        // to the end of the transaction, that lock deadlocks submissions that arrive together.
+        await initialize(pool);
+        client = await pool.connect();
+      } catch (error: unknown) {
+        throw new ContributionProviderError('Contribution could not be stored.', 'unavailable', {
+          cause: error,
+        });
+      }
+      // Set when a rollback cannot be confirmed: the connection is destroyed, never reused.
+      let discard: Error | undefined;
       try {
         await client.query('BEGIN');
-        await initialize(client);
         await client.query('LOCK TABLE contribution_submissions IN SHARE ROW EXCLUSIVE MODE');
         await client.query(
           `DELETE FROM contribution_submissions
@@ -174,13 +183,13 @@ export function createPostgresContributionProvider(
         await client.query('COMMIT');
         return response(submissionId, acceptedAt);
       } catch (error: unknown) {
-        await client.query('ROLLBACK').catch(() => undefined);
+        discard = await rollbackOrDiscard(client);
         if (error instanceof ContributionProviderError) throw error;
         throw new ContributionProviderError('Contribution could not be stored.', 'unavailable', {
           cause: error,
         });
       } finally {
-        client.release();
+        client.release(discard);
       }
     },
   };
