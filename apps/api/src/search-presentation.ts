@@ -28,6 +28,16 @@ function text(value: string | undefined): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
+/** "Avenue SW" or "Street": no name of its own, so the number before it names the street. */
+function isBareStreetType(value: string): boolean {
+  const [type = '', direction, ...rest] = normalizeSearchText(value).split(' ');
+  return (
+    rest.length === 0 &&
+    STREET_WORD.test(type) &&
+    (direction === undefined || STREET_DIRECTION_TOKENS[direction] === true)
+  );
+}
+
 /** Prefer structured provider addresses; the breadcrumb fallback also supports older providers. */
 export function searchLocation(
   name: string,
@@ -72,8 +82,12 @@ export function searchLocation(
     /^\s*(?:#[\p{L}\d/-]+\s+)?\d/u.test(name) && STREET_WORD.test(name) ? name : undefined;
   streetAddress ??= namedAddress;
   const civic = streetAddress?.match(/^(?:#([\p{L}\d/-]+)\s+)?(\d+[\p{L}\d/-]*)\s+(.+)$/u);
-  houseNumber ??= civic?.[2];
-  const street = civic?.[3] ?? road ?? streetAddress;
+  const numberedStreet =
+    civic?.[2] !== undefined && civic[3] !== undefined && isBareStreetType(civic[3])
+      ? `${civic[2]} ${civic[3]}`
+      : undefined;
+  if (numberedStreet === undefined) houseNumber ??= civic?.[2];
+  const street = numberedStreet ?? civic?.[3] ?? road ?? streetAddress;
   const last = localParts.at(-1);
   const city =
     text(
