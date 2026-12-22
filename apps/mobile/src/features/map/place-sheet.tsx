@@ -1,6 +1,6 @@
 import type { SearchResult } from '@navoss/contracts';
 import { SymbolView } from 'expo-symbols';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
@@ -17,6 +17,7 @@ import {
 import { placeSheetDetents, type ScreenMetrics } from '@/features/map/overlay-layout';
 import { searchResultContext } from '@/features/map/search-proximity';
 import { categoryLabel } from '@/features/map/search-result-category';
+import { useMinuteClock } from '@/lib/use-minute-clock';
 import { type ColorRoles, createThemedStyles, radius, space, typography, useTheme } from '@/theme';
 import { Button, type SymbolName } from '@/ui/button';
 import { ListRow } from '@/ui/list-row';
@@ -122,22 +123,11 @@ export function PlaceSheet({
   const remeasure = String(fontScale);
   const details = place.details;
   const category = categoryLabel(place, undefined) || searchResultContext(place);
-  const [now, setNow] = useState(() => new Date());
   const openingHours = details?.openingHours;
+  // Only tick while a resolvable status needs to stay current; there is nothing to refresh
+  // otherwise.
+  const now = useMinuteClock(place.id, openingHours !== undefined);
   const openStatus = openingHours === undefined ? undefined : placeOpenStatus(place, now);
-
-  useEffect(() => {
-    setNow(new Date());
-    if (openingHours === undefined) return undefined;
-    // Only tick while a resolvable status needs to stay current; there is nothing to refresh
-    // otherwise, and this timer is torn down whenever the place or its hours change.
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 60_000);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [place.id, openingHours]);
 
   return (
     <BottomSheet

@@ -885,6 +885,9 @@ final class NavOSSCarPlayMapViewController: UIViewController,
   }
 
   func applyMapOrientation(_ mapOrientation: NavOSSCarPlayMapOrientation) {
+    // Every preference change reapplies all of them; one that leaves the orientation alone must
+    // not close the route overview or move the camera.
+    guard mapOrientation != self.mapOrientation else { return }
     self.mapOrientation = mapOrientation
     guard isViewLoaded, activeGuidance || idleLocationFollowEnabled else { return }
     recenter()

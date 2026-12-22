@@ -55,7 +55,7 @@ export function UpdateCard({
       break;
     case 'ready':
       title = `NavOSS ${update.versionName} is ready to install`;
-      message = 'It downloaded during your trip. NavOSS closes while it installs.';
+      message = 'It is already downloaded. NavOSS closes while it installs.';
       actions = (
         <>
           {later}

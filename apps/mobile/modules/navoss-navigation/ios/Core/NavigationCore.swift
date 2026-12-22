@@ -3,6 +3,17 @@ import Foundation
 private let arrivalConfirmationSampleCount = 2
 private let arrivalDistanceThresholdMeters = 30.0
 let arrivalProgressThreshold = 0.98
+
+/// How far along the route a predicted position may run. Arrival itself must come from real,
+/// accurate fixes, so prediction stops short of where they could count: at 98% of a short route,
+/// and the arrival distance before the end of a long one.
+func navigationPredictionLimitMeters(routeLengthMeters: Double) -> Double {
+  max(
+    routeLengthMeters * arrivalProgressThreshold,
+    routeLengthMeters - arrivalDistanceThresholdMeters
+  )
+}
+
 private let backwardProgressPenaltyFactor = 0.5
 private let backwardProgressToleranceMeters = 15.0
 private let continuityPenaltyFactor = 0.25
@@ -1058,6 +1069,15 @@ final class NavigationCore {
         defersArrivalOnNextAcceptedFix = true
       }
     }
+    // Before the first match the anchor is only where an off-road fix (or one that was not
+    // accepted) lies nearest the route, which on an out-and-back can be the return leg. It is
+    // no evidence of the pass: the first fix that fits the route is placed afresh.
+    if !hasMatchedRoute,
+      fitsAnyPass(sample, on: route, accuracyMeters: accuracyAllowanceMeters)
+    {
+      hasAnchor = false
+      fixProgress = 0
+    }
     let anchorAlongMeters = hasAnchor ? fixProgress * route.totalDistanceMeters : nil
     // Seconds since the anchor was captured, when both are timestamped and this fix is newer.
     let sinceAnchorSeconds = sample.timestamp.flatMap { timestamp in
@@ -1406,7 +1426,7 @@ final class NavigationCore {
     // Stop short of the destination: arrival must come from real, accurate fixes.
     let alongMeters = min(
       fixAlongMeters + min(deadReckoningMaximumDistanceMeters, lastFixSpeed * gapSeconds),
-      route.totalDistanceMeters * arrivalProgressThreshold,
+      navigationPredictionLimitMeters(routeLengthMeters: route.totalDistanceMeters),
       maximumAlongMeters ?? .infinity
     )
     guard alongMeters > snapshot.routeProgress * route.totalDistanceMeters else {

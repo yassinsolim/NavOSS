@@ -197,6 +197,8 @@ the trip as "NavOSS <version> is ready to install". The system's install prompt 
 the driver taps **Install** then. **Start** marks the trip for the updater synchronously, and the
 app reads that mark immediately before committing an install session (it abandons the session
 during a trip) and before opening Android's install prompt (it cancels the prompt during a trip).
+The prompt is also cancelled when NavOSS is no longer on screen, because Android blocks a prompt
+opened from the background: the same "ready to install" card waits for the driver's return.
 
 The updater never refuses or delays navigation. Two narrow cases are accepted: a trip that starts in
 the instant after that check, and a trip started while Android is installing an update the driver

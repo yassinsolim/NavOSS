@@ -27,8 +27,13 @@ function writtenRoadName(names: readonly RoadName[]): string {
   const route = names.find((name) => name.isRouteNumber && name.value.trim() !== '');
   if (route === undefined || route.value.trim() === primary) return primary;
   const number = /\d+[A-Z]?/u.exec(route.value)?.[0];
+  // A numbered street is not its route: Saskatchewan's Highway 2 runs along "2 Avenue West".
   const carried =
-    number !== undefined && new RegExp(`(?<![\\p{L}\\p{N}])${number}(?![\\p{L}\\p{N}])`, 'u');
+    number !== undefined &&
+    new RegExp(
+      `(?<![\\p{L}\\p{N}])${number}(?![\\p{L}\\p{N}])(?!\\s+(?:Avenue|Street)(?![\\p{L}\\p{N}]))`,
+      'u',
+    );
   return carried !== false && carried.test(primary) ? primary : `${route.value.trim()}/${primary}`;
 }
 

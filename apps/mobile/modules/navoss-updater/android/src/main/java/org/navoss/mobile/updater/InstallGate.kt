@@ -27,6 +27,13 @@ class InstallGate {
     return true
   }
 
+  /**
+   * Whether Android's install prompt must wait for the driver to tap Install again: during a trip,
+   * and while NavOSS is not on screen. Android 10 and later silently block an activity started
+   * from the background, so the prompt would never appear and nothing would report it.
+   */
+  fun shouldDeferPrompt(isAppVisible: Boolean): Boolean = tripActive.get() || !isAppVisible
+
   companion object {
     /** The app's one flag, shared by the module, the installer and the result receiver. */
     val shared = InstallGate()

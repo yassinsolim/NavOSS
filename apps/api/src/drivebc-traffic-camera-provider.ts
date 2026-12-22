@@ -7,6 +7,7 @@ const DEFAULT_DATA_URL =
 const DEFAULT_CACHE_TTL_MS = 6 * 60 * 60 * 1_000;
 const DEFAULT_MAXIMUM_STALE_MS = 24 * 60 * 60 * 1_000;
 const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
+const FAILED_REFRESH_RETRY_MS = 60_000;
 const KELOWNA_BOUNDS = { east: -119.2, north: 50.15, south: 49.7, west: -119.65 } as const;
 
 /**
@@ -90,12 +91,29 @@ export function createDriveBcTrafficCameraProvider(
   const refreshIntervalMs = options.refreshIntervalMs ?? cacheTtlMs;
   const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   let cached: { expiresAt: number; loadedAt: number; value: TrafficCameraResponse } | undefined;
+  let failed: { error: DriveBcTrafficCameraProviderError; retryAt: number } | undefined;
   let interval: ReturnType<typeof setInterval> | undefined;
   let refreshing: Promise<TrafficCameraResponse> | undefined;
+
+  const staleCameras = (now: number): TrafficCameraResponse | undefined =>
+    cached === undefined || now - cached.loadedAt > maximumStaleMs
+      ? undefined
+      : TrafficCameraResponseSchema.parse({
+          ...cached.value,
+          degraded: true,
+          generatedAt: new Date(now).toISOString(),
+          stale: true,
+        });
 
   const loadCameras = async (): Promise<TrafficCameraResponse> => {
     const now = clock();
     if (cached !== undefined && now < cached.expiresAt) return cached.value;
+    // While DriveBC is down, one request a minute tries it; the others do not wait for it.
+    if (failed !== undefined && now < failed.retryAt) {
+      const stale = staleCameras(now);
+      if (stale !== undefined) return stale;
+      throw failed.error;
+    }
     try {
       const response = await fetchImplementation(dataUrl, {
         headers: { accept: 'text/csv' },
@@ -163,21 +181,20 @@ export function createDriveBcTrafficCameraProvider(
         stale: false,
       });
       cached = { expiresAt: now + cacheTtlMs, loadedAt: now, value };
+      failed = undefined;
       return value;
     } catch (error: unknown) {
-      if (cached !== undefined && now - cached.loadedAt <= maximumStaleMs) {
-        return TrafficCameraResponseSchema.parse({
-          ...cached.value,
-          degraded: true,
-          generatedAt: new Date(now).toISOString(),
-          stale: true,
-        });
-      }
-      if (error instanceof DriveBcTrafficCameraProviderError) throw error;
-      throw new DriveBcTrafficCameraProviderError(
-        'Official DriveBC HighwayCams data could not be loaded.',
-        { cause: error },
-      );
+      const failure =
+        error instanceof DriveBcTrafficCameraProviderError
+          ? error
+          : new DriveBcTrafficCameraProviderError(
+              'Official DriveBC HighwayCams data could not be loaded.',
+              { cause: error },
+            );
+      failed = { error: failure, retryAt: clock() + FAILED_REFRESH_RETRY_MS };
+      const stale = staleCameras(now);
+      if (stale !== undefined) return stale;
+      throw failure;
     }
   };
 
