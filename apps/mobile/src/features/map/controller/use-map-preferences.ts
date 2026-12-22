@@ -20,6 +20,7 @@ import {
   offlineStyleSource,
   useOfflineState,
 } from '@/features/offline/offline-maps';
+import { retryUntilLoaded } from '@/lib/retry';
 
 export interface MapPreferencesState {
   preferences: MapPreferences;
@@ -92,24 +93,29 @@ export function useMapStyle(
   const offlineInstalled = hasInstalledOfflineRegion(offlineState);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     const inputs = { showBuildings, showPlaces, showTransit, stylePreset };
     const localStyles = offlineInstalled ? offlineStyleSource(viewCenter) : undefined;
     // The previous style stays on screen until the next one is ready, so a change never flashes
     // through an uncustomised basemap.
-    void loadCustomizedMapStyle(inputs, colorScheme, fetch, localStyles)
-      .then((loaded) => {
-        if (!active) return;
-        setMapStyle(loaded.style);
-        setOffline(loaded.offline);
-      })
-      .catch(() => {
-        if (!active) return;
+    retryUntilLoaded(() => loadCustomizedMapStyle(inputs, colorScheme, fetch, localStyles), {
+      // Meanwhile the map loads the hosted style itself, without the driver's layer choices.
+      onFailure: () => {
         setMapStyle(mapStyleUrl(stylePreset, colorScheme));
         setOffline(false);
-      });
+      },
+      signal,
+    }).then(
+      (loaded) => {
+        if (signal.aborted) return;
+        setMapStyle(loaded.style);
+        setOffline(loaded.offline);
+      },
+      () => undefined,
+    );
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [
     colorScheme,
