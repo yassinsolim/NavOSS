@@ -168,3 +168,52 @@ test('approved document metadata is strict', () => {
     /invalid document/,
   );
 });
+
+// Git's `install` cannot change permissions on a Windows drive, so the script stops there.
+const posixOnly = { skip: process.platform === 'win32' };
+
+// Runs the real backup script; `docker` is a stand-in for the reports database's pg_dump.
+async function backUp(context, pgDump) {
+  const directory = await mkdtemp(join(tmpdir(), 'navoss-backup-'));
+  context.after(() => rm(directory, { force: true, recursive: true }));
+  const tools = join(directory, 'bin');
+  const backups = join(directory, 'backups');
+  await mkdir(tools);
+  await mkdir(backups);
+  await writeFile(join(tools, 'docker'), `#!/bin/sh\n${pgDump}\n`);
+  await chmod(join(tools, 'docker'), 0o755);
+  for (const [name, days] of [
+    ['navoss-recent.sql.gz', 11],
+    ['navoss-old.sql.gz', 13],
+    ['.navoss-old.sql.gz.tmp', 13],
+  ]) {
+    await writeFile(join(backups, name), 'earlier dump');
+    const written = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    await utimes(join(backups, name), written, written);
+  }
+  const script = fileURLToPath(new URL('../infra/compose/backup-reports-db.sh', import.meta.url));
+  const result = spawnSync('sh', [script], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      NAVOSS_BACKUP_DIR: backups,
+      NAVOSS_COMPOSE_DIR: directory,
+      PATH: `${tools}${delimiter}${process.env.PATH}`,
+    },
+  });
+  return { files: (await readdir(backups)).sort(), result };
+}
+
+test('a failed database dump leaves no partial backup', posixOnly, async (context) => {
+  const { files, result } = await backUp(context, 'echo "-- cut off"; exit 1');
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(files, ['navoss-recent.sql.gz']);
+});
+
+test('a finished database dump is kept and expired backups go', posixOnly, async (context) => {
+  const { files, result } = await backUp(context, 'echo "-- complete"');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(files.length, 2);
+  assert.match(files[0], /^navoss-\d{8}T\d{6}Z\.sql\.gz$/u);
+  assert.equal(files[1], 'navoss-recent.sql.gz');
+});
