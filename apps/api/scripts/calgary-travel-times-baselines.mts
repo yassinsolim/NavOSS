@@ -9,7 +9,6 @@
 // 22:00 to 05:00, each `last_update` counted once). A corridor with fewer than two such readings
 // keeps no baseline and is never applied. The recordings hold public data only.
 
-import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +16,7 @@ import { z } from 'zod/v4';
 
 import { CorridorTableSchema } from '../src/calgary-travel-times/corridors.ts';
 import { calgaryWallTimeToUtcMs } from '../src/calgary-travel-times/feed.ts';
+import { formatFile } from './format-file.mts';
 
 const QUIET_FROM_HOUR = 22;
 const QUIET_TO_HOUR = 5;
@@ -92,7 +92,7 @@ table.baselines = {
   snapshots,
 };
 writeFileSync(tablePath, `${JSON.stringify(CorridorTableSchema.parse(table), null, 2)}\n`);
-execFileSync('corepack', ['pnpm', 'exec', 'prettier', '--write', tablePath], { stdio: 'inherit' });
+formatFile(tablePath);
 console.log(
   `${String(withBaseline)} of ${String(table.corridors.length)} corridors have a baseline.`,
 );
