@@ -662,7 +662,12 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
     service.setCarPlayConnected(true, scene: "visual-proof")
     if phase == "seed" {
       service.clearNavigation()
-      service.startNavigation(Self.turnTrip, seedCurrentLocation: false)
+      do {
+        try service.startNavigation(Self.turnTrip)
+      } catch {
+        print("NAVOSS_CARPLAY_VISUAL_FAILED \(scenario): seed trip did not start (\(error))")
+        return
+      }
     }
     proofSeedTripID = NavOSSCarPlayTripStore.shared.snapshot().trip?.id
     for name in [Notification.Name.navOSSCarPlayStateDidChange, .navOSSNavigationSnapshotDidChange] {
