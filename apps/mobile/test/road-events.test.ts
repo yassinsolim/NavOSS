@@ -272,9 +272,10 @@ describe('events in effect, newest first (recorded 2026-11-15)', () => {
     );
     if (edmonton === undefined) throw new Error('fixture has an Edmonton event');
     const snapshot = { ...alberta, events: [{ ...edmonton, endsOn: '2026-11-15' }] };
-    // 23:30 in Edmonton on the 15th, then 00:30 on the 16th.
-    expect(currentRoadEvents(snapshot, Date.parse('2026-11-16T06:30:00Z'))).toHaveLength(1);
-    expect(currentRoadEvents(snapshot, Date.parse('2026-11-16T07:30:00Z'))).toHaveLength(0);
+    // 05:30Z is still the 15th in Edmonton and 08:30Z already the 16th, whether the time-zone
+    // data puts Edmonton at UTC-7 in November (older data) or at UTC-6 all year (current data).
+    expect(currentRoadEvents(snapshot, Date.parse('2026-11-16T05:30:00Z'))).toHaveLength(1);
+    expect(currentRoadEvents(snapshot, Date.parse('2026-11-16T08:30:00Z'))).toHaveLength(0);
   });
 });
 
