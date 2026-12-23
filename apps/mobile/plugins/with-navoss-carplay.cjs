@@ -141,22 +141,23 @@ const LEGACY_SCENE_REACT_NATIVE_START =
   '    // NavOSSPhoneSceneDelegate starts React Native when the phone scene connects.\n';
 
 /**
- * Restores the SDK 57 template React Native start in `AppDelegate.swift` for CarPlay builds when
- * `expo prebuild --no-clean` switches from a non-CarPlay build (whether deferred by Expo's
- * `ios.enableSceneSupport` or by the earlier custom scene marker).
+ * Gives `AppDelegate.swift` back the SDK 57 template React Native start when `expo prebuild
+ * --no-clean` runs over a project an earlier prebuild deferred. A project from before Expo scene
+ * support defers it behind the NavOSS marker, which neither flavour can keep: CarPlay builds need
+ * the template start, and Expo's `ios.enableSceneSupport` only converts the template (it refuses
+ * the marker). CarPlay builds also restore it from Expo's own deferred start; builds without
+ * CarPlay leave that, and anything else, to Expo's scene support.
  */
 function applyReactNativeStart(contents, carPlayEnabled) {
-  if (!carPlayEnabled) return contents;
-  if (
-    contents.includes(TEMPLATE_REACT_NATIVE_START) &&
-    !contents.includes(EXPO_SCENE_APP_DELEGATE)
-  ) {
+  const expoSceneSupport = contents.includes(EXPO_SCENE_APP_DELEGATE);
+  if (contents.includes(TEMPLATE_REACT_NATIVE_START) && !expoSceneSupport) {
     return contents;
   }
-  if (contents.includes(LEGACY_SCENE_REACT_NATIVE_START)) {
+  if (contents.includes(LEGACY_SCENE_REACT_NATIVE_START) && (carPlayEnabled || !expoSceneSupport)) {
     return contents.replace(LEGACY_SCENE_REACT_NATIVE_START, TEMPLATE_REACT_NATIVE_START);
   }
-  if (contents.includes(EXPO_SCENE_APP_DELEGATE)) {
+  if (!carPlayEnabled) return contents;
+  if (expoSceneSupport) {
     return contents
       .replace(EXPO_SCENE_APP_DELEGATE, TEMPLATE_APP_DELEGATE)
       .replace(
@@ -172,6 +173,16 @@ function applyReactNativeStart(contents, carPlayEnabled) {
 function withNavOSSCarPlay(config) {
   const carPlayEnabled = process.env.NAVOSS_CARPLAY_ENABLED === '1';
   const googlePlaces = googlePlacesBuildConfiguration();
+
+  if (!carPlayEnabled) {
+    // Non-CarPlay builds adopt Expo's supported SDK 57 scene lifecycle (`EXExpoAppSceneDelegate`),
+    // which refuses a scene manifest or an AppDelegate start it did not write. Mods run in reverse
+    // order of registration, so registered first it runs after this plugin's Info.plist and
+    // AppDelegate mods: across `--no-clean` switches `applySceneManifest` has cleared any prior
+    // CarPlay/NavOSSPhoneSceneDelegate manifest and `applyReactNativeStart` has put back the
+    // template start before Expo's scene support checks them.
+    config = withBuildProperties(config, { ios: { enableSceneSupport: true } });
+  }
 
   config = withInfoPlist(config, (modConfig) => {
     modConfig.modResults.NavOSSAPIURL = configuredApiUrl();
@@ -212,11 +223,16 @@ function withNavOSSCarPlay(config) {
     return modConfig;
   });
 
+  config = withAppDelegate(config, (modConfig) => {
+    modConfig.modResults.contents = applyReactNativeStart(
+      modConfig.modResults.contents,
+      carPlayEnabled,
+    );
+    return modConfig;
+  });
+
   if (!carPlayEnabled) {
-    // Non-CarPlay builds adopt Expo's supported SDK 57 scene lifecycle (`EXExpoAppSceneDelegate`).
-    // `applySceneManifest` above cleared any prior CarPlay/NavOSSPhoneSceneDelegate manifest so
-    // Expo owns `UIApplicationSceneManifest` cleanly across `--no-clean` switches.
-    return withBuildProperties(config, { ios: { enableSceneSupport: true } });
+    return config;
   }
 
   for (const filePath of sourceFiles) {
@@ -226,13 +242,6 @@ function withNavOSSCarPlay(config) {
       overwrite: true,
     });
   }
-  config = withAppDelegate(config, (modConfig) => {
-    modConfig.modResults.contents = applyReactNativeStart(
-      modConfig.modResults.contents,
-      carPlayEnabled,
-    );
-    return modConfig;
-  });
 
   config = withXcodeProject(config, (modConfig) => {
     // `getProjectName` infers the name by probing for an AppDelegate, which does not exist yet

@@ -1,15 +1,12 @@
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const {
-  applyReactNativeStart,
-  applySceneManifest,
-  phoneSourceFiles,
-  sourceFiles,
-} = require('../plugins/with-navoss-carplay.cjs');
+const withNavOSSCarPlay = require('../plugins/with-navoss-carplay.cjs');
+const { applyReactNativeStart, applySceneManifest, phoneSourceFiles, sourceFiles } =
+  withNavOSSCarPlay;
 
 const phoneScene = {
   UISceneClassName: 'UIWindowScene',
@@ -94,6 +91,14 @@ const templateAppDelegate = readFileSync(
   'utf8',
 );
 
+// The template's React Native start, and the marker the NavOSS plugin on `main` put in its place in
+// builds without CarPlay before Expo scene support (`ios/` projects generated then still have it).
+const templateStart = `#if os(iOS) || os(tvOS)\n    window = UIWindow(frame: UIScreen.main.bounds)\n    factory.startReactNative(\n      withModuleName: "main",\n      in: window,\n      launchOptions: launchOptions)\n#endif\n`;
+const legacyDeferredAppDelegate = templateAppDelegate.replace(
+  templateStart,
+  '    // NavOSSPhoneSceneDelegate starts React Native when the phone scene connects.\n',
+);
+
 // Non-CarPlay builds defer React Native startup via Expo's `ios.enableSceneSupport`. CarPlay
 // builds must always keep or restore the SDK 57 template start, including after
 // `expo prebuild --no-clean` switches flavours.
@@ -103,14 +108,19 @@ describe('React Native start in AppDelegate', () => {
       'class AppDelegate: ExpoAppDelegate {',
       'class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {',
     )
-    .replace(
-      `#if os(iOS) || os(tvOS)\n    window = UIWindow(frame: UIScreen.main.bounds)\n    factory.startReactNative(\n      withModuleName: "main",\n      in: window,\n      launchOptions: launchOptions)\n#endif\n`,
-      '',
-    );
+    .replace(templateStart, '');
 
   it('leaves non-CarPlay AppDelegate handling to Expo scene support', () => {
     expect(applyReactNativeStart(templateAppDelegate, false)).toBe(templateAppDelegate);
     expect(applyReactNativeStart(expoSceneAppDelegate, false)).toBe(expoSceneAppDelegate);
+  });
+
+  it('old off -> off (legacy marker): restores the template for Expo scene support to convert', () => {
+    expect(applyReactNativeStart(legacyDeferredAppDelegate, false)).toBe(templateAppDelegate);
+  });
+
+  it('old off -> on (legacy marker): restores the template byte for byte', () => {
+    expect(applyReactNativeStart(legacyDeferredAppDelegate, true)).toBe(templateAppDelegate);
   });
 
   it('off -> on (from Expo scene support): restores the template byte for byte', () => {
@@ -124,5 +134,69 @@ describe('React Native start in AppDelegate', () => {
   it('fails loudly in CarPlay mode when neither the template start nor scene state is present', () => {
     const changed = templateAppDelegate.replace('withModuleName', 'moduleName');
     expect(() => applyReactNativeStart(changed, true)).toThrow(/React Native start/);
+  });
+});
+
+// The plugin's own mods and Expo's scene support (`expo-build-properties`) as `expo prebuild
+// --no-clean` runs them over an existing `ios/` project: each file through its whole mod chain.
+describe('prebuild without CarPlay over an earlier project', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  async function prebuilt(mod, modResults) {
+    vi.stubEnv('NAVOSS_CARPLAY_ENABLED', undefined);
+    vi.stubEnv('NAVOSS_GOOGLE_PLACES_ENABLED', undefined);
+    vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://navoss-api.yassin.app');
+    const projectRoot = resolve(import.meta.dirname, '..');
+    const config = withNavOSSCarPlay({
+      _internal: { projectRoot },
+      name: 'NavOSS',
+      slug: 'navoss',
+    });
+    const result = await config.mods.ios[mod]({
+      ...config,
+      modRequest: {
+        introspect: false,
+        modName: mod,
+        platform: 'ios',
+        platformProjectRoot: resolve(projectRoot, 'ios'),
+        projectRoot,
+      },
+      modResults,
+    });
+    return result.modResults;
+  }
+
+  const appDelegate = async (contents) =>
+    (await prebuilt('appDelegate', { contents, language: 'swift', path: 'AppDelegate.swift' }))
+      .contents;
+
+  it('old off -> off: converts the legacy AppDelegate as Expo converts a fresh template', async () => {
+    const fresh = await appDelegate(templateAppDelegate);
+    expect(fresh).toContain('ExpoReactNativeFactoryProvider');
+    expect(fresh).not.toContain('startReactNative');
+    expect(await appDelegate(legacyDeferredAppDelegate)).toBe(fresh);
+    // A later prebuild leaves Expo's own AppDelegate as it is.
+    expect(await appDelegate(fresh)).toBe(fresh);
+  });
+
+  it("old off -> off and on -> off: Expo's scene manifest replaces a NavOSS one", async () => {
+    const expoManifest = (await prebuilt('infoPlist', {})).UIApplicationSceneManifest;
+    expect(
+      expoManifest.UISceneConfigurations.UIWindowSceneSessionRoleApplication[0]
+        .UISceneDelegateClassName,
+    ).toBe('EXExpoAppSceneDelegate');
+    const legacyManifest = {
+      UIApplicationSupportsMultipleScenes: false,
+      UISceneConfigurations: { UIWindowSceneSessionRoleApplication: [phoneScene] },
+    };
+    for (const earlier of [
+      legacyManifest,
+      applySceneManifest({}, true).UIApplicationSceneManifest,
+    ]) {
+      const infoPlist = await prebuilt('infoPlist', { UIApplicationSceneManifest: earlier });
+      expect(infoPlist.UIApplicationSceneManifest).toEqual(expoManifest);
+    }
   });
 });
