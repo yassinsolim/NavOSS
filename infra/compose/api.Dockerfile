@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:24.18.0-bookworm-slim AS build
+FROM node:24.24.0-bookworm-slim AS build
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -16,7 +16,7 @@ RUN pnpm --filter @navoss/contracts build \
     && pnpm --filter @navoss/api build \
     && pnpm --filter @navoss/api deploy --prod --legacy /opt/navoss-api
 
-FROM node:24.18.0-bookworm-slim AS runtime
+FROM node:24.24.0-bookworm-slim AS runtime
 
 ENV HOST=0.0.0.0
 ENV NODE_ENV=production

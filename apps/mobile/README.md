@@ -33,7 +33,7 @@ The `NavOSSNavigation` module has an Android implementation (`modules/navoss-nav
 
 Host logic tests run on the JVM: `cd android && ./gradlew :navoss-navigation:testDebugUnitTest` after a prebuild.
 
-Toolchain: Node 24.18 and pnpm (as above), JDK 17, and the Android SDK with `platforms;android-36`, `build-tools;36.0.0`, `ndk;27.1.12297006` and `cmake;3.22.1`. The build produces arm64-v8a only.
+Toolchain: Node 24.24 and pnpm (as above), JDK 17, and the Android SDK with `platforms;android-36`, `build-tools;36.0.0`, `ndk;27.1.12297006` and `cmake;3.22.1`. The build produces arm64-v8a only.
 
 From a clean checkout, build and install a Debug APK:
 
