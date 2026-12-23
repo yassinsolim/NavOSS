@@ -7,6 +7,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { carPlayProofDecisionApplied } from './carplay-proof-decision.mjs';
+
 import {
   isRetryableMaestroInfrastructureFailure,
   readMaestroDebugOutput,
@@ -430,6 +432,16 @@ async function waitForCarPlayProofState(outputPath, predicate, checkpoint, timeo
   throw new Error(`CarPlay proof never reached ${checkpoint}; see ${outputPath}`);
 }
 
+async function waitForCarPlayProofDecision(outputPath, expected) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const output = await readFile(outputPath, 'utf8');
+    if (carPlayProofDecisionApplied(output, expected)) return;
+    await delay(250);
+  }
+  throw new Error(`CarPlay proof did not acknowledge ${expected.action}; see ${outputPath}`);
+}
+
 async function captureCarPlayProof(name, outputPath, predicate) {
   const before = await waitForCarPlayProofState(outputPath, predicate, name);
   await screenshot(name);
@@ -441,6 +453,7 @@ async function captureCarPlayProof(name, outputPath, predicate) {
   }
   carPlayMapFrames[`${name}.png`] = before.frame;
   carPlayProofCaptures.push({ file: `${name}.png`, before: before.state, after: after.state });
+  return after.state;
 }
 
 async function driveCarPlayProofTrace(configuration, trace) {
@@ -535,7 +548,12 @@ async function runCarPlayFollowups() {
         const proposed = (state) => state.proposal && !state.guidance && state.pause !== '';
         await waitForCarPlayProofState(outputPath, proposed, `${scenario.id} paused proposal`);
         await clearCarPlayProofLocation();
-        await captureCarPlayProof(`carplay-proof-${scenario.id}-proposal`, outputPath, proposed);
+        const proposalState = await captureCarPlayProof(
+          `carplay-proof-${scenario.id}-proposal`,
+          outputPath,
+          proposed,
+        );
+        const decisionOffset = (await readFile(outputPath, 'utf8')).length;
         await runMaestroFlow(
           join(
             rootDirectory,
@@ -544,11 +562,16 @@ async function runCarPlayFollowups() {
           join(logsDirectory, `carplay-proof-${scenario.id}-decision.log`),
           60_000,
         );
+        await waitForCarPlayProofDecision(outputPath, {
+          action: scenario.decision,
+          proposalID: proposalState.proposalID,
+          after: decisionOffset,
+        });
         const decided = (state) =>
           !state.proposal &&
           (scenario.decision === 'accept'
             ? state.routeChanged && state.guidance
-            : !state.routeChanged && !state.guidance);
+            : !state.routeChanged && !state.guidance && state.rerouteDeclined === true);
         await captureCarPlayProof(
           `carplay-proof-${scenario.id}-${scenario.decision}`,
           outputPath,

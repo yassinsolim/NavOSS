@@ -56,6 +56,7 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
   private var proofObservers: [NSObjectProtocol] = []
   private var proofLastState: NavOSSCarPlayState?
   private var proofLastLive: NavOSSCarPlayLiveGuidance?
+  private var proofLastRerouteDeclined: Bool?
   private var proofSeedTripID: String?
   private var proofMode: NavOSSRerouteMode?
 
@@ -684,9 +685,13 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
     let state = NavOSSCarPlayTripStore.shared.snapshot()
     let service = NavOSSNavigationService.shared
     let live = service.carPlayLiveGuidance()
-    guard state != proofLastState || live != proofLastLive else { return }
+    let rerouteDeclined = service.rerouteDeclinedTestState
+    guard state != proofLastState || live != proofLastLive
+      || rerouteDeclined != proofLastRerouteDeclined
+    else { return }
     proofLastState = state
     proofLastLive = live
+    proofLastRerouteDeclined = rerouteDeclined
     navOSSCarPlayDisplayNavigationState(state, live: live, on: mapViewController)
     proofChromeHost?.subviews.forEach { $0.removeFromSuperview() }
     if let trip = state.trip, let guidance = state.guidance {
@@ -703,7 +708,10 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
         let accepted = index == 0
           ? service.acceptRerouteProposal(id: proposal.id)
           : service.declineRerouteProposal(id: proposal.id)
-        print("NAVOSS_CARPLAY_PROOF_DECISION \(accepted ? "applied" : "rejected") index=\(index)")
+        let action = index == 0 ? "accept" : "decline"
+        print(
+          "NAVOSS_CARPLAY_PROOF_DECISION \(accepted ? "applied" : "rejected")"
+            + " action=\(action) proposal=\(proposal.id) index=\(index)")
         fflush(stdout)
       }
     }
@@ -716,6 +724,7 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
       "trip": state.trip != nil, "navigating": state.isNavigating,
       "guidance": state.guidance != nil, "pause": state.tripPause?.rawValue ?? "",
       "position": state.position != nil, "proposal": live.rerouteProposal != nil,
+      "proposalID": live.rerouteProposal?.id ?? "", "rerouteDeclined": rerouteDeclined,
       "routeChanged": state.trip.map { $0.id != proofSeedTripID } ?? false,
       "checkpointReady": state.routeProgress >= 0.08 && state.routeProgress < 0.3,
       "pausedMapClean": pausedMapClean,

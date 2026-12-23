@@ -269,6 +269,10 @@ map readout, missed state, or state changing during capture fails the run and re
 `carplay-followup-configuration.json` records the selected IDs, modes and traces;
 `carplay-followup-captures.json` records the native state immediately before and after each
 screen capture. Per-launch logs contain `NAVOSS_CARPLAY_PROOF_STATE` and decision results.
+Each tap must produce a new `NAVOSS_CARPLAY_PROOF_DECISION applied` record for the captured
+proposal ID and the requested action; a rejected or missing acknowledgement fails the run.
+The decline checkpoint also requires the service's `rerouteDeclined` flag, so an unanswered
+offer expiring cannot substitute for **Keep mine**.
 
 The selected mid-trip banner policy is **Off route after five seconds of confirmed off-route
 fix time**, or **Finding a new route** while a request is in flight; request spacing is unchanged.
