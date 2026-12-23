@@ -11,6 +11,8 @@ public final class NavOSSNavigationAppDelegateSubscriber: ExpoAppDelegateSubscri
     NavOSSNavigationAPIClient.offlineFallback = NavOSSOfflineRouter.shared
     Task { await NavOSSOfflineStore.shared.refreshManifest() }
     NavOSSNavigationService.shared.resumePersistedNavigation()
+    // Erases expired private report drafts even when no further report is made.
+    NavOSSCarPlayReportStore.shared.load()
     #if DEBUG && targetEnvironment(simulator)
       NavOSSCommunitySimulatorHarness.runIfRequested()
       NavOSSRestoreSimulatorHarness.runIfRequested()
