@@ -289,7 +289,6 @@ jobs:
       VERSION_NAME: ${{ needs.build.outputs.version-name }}
       CORE_SHA256: ${{ needs.build.outputs.core-sha256 }}
       CORE_CONTRACT: ${{ needs.build.outputs.core-contract-version }}
-      PUBLISH: ${{ inputs.publish }}
       NOTES: ${{ inputs.notes }}
     steps:
       - name: Download release assets
@@ -319,9 +318,8 @@ jobs:
           Signing certificate SHA-256: $NAVOSS_RELEASE_CERT_SHA256
           Navigation core: contract v$CORE_CONTRACT, libNavOSSCore.so SHA-256 $CORE_SHA256
           How to verify and install: https://github.com/$GITHUB_REPOSITORY/blob/main/docs/release/android.md"
-          draft=--draft
-          if [ "$PUBLISH" = true ]; then draft=''; fi
-          gh release create "$TAG" $draft \
+          # Always a draft first: nothing is published before the digest check below passes.
+          gh release create "$TAG" --draft \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "NavOSS for Android $VERSION_NAME ($VERSION_CODE)" \
@@ -340,4 +338,8 @@ jobs:
             echo "GitHub reports $actual for $apk, expected $expected" >&2
             exit 1
           fi
-          echo "Release $TAG ready ($([ "$PUBLISH" = true ] && echo published || echo draft))"
+          echo "Draft release $TAG matches the build"
+
+      - name: Publish release
+        if: inputs.publish
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
