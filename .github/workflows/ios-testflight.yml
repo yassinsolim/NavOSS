@@ -42,8 +42,7 @@ jobs:
         run: corepack pnpm install --frozen-lockfile
 
       - name: Verify release tag
-        run: |
-          node -e "const app=require('./apps/mobile/app.json').expo; const expected='ios-v'+app.version; if(process.env.RELEASE_TAG!==expected){console.error('Expected '+expected+', received '+process.env.RELEASE_TAG); process.exit(1)}"
+        run: node apps/mobile/scripts/verify-ios-release-ref.mjs
 
       - name: Require Expo token
         env:
