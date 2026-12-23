@@ -275,7 +275,10 @@ describe('vehicle hand-over between free drive and a trip', () => {
       tripFix({ rawCourseDegrees: undefined, speedMetersPerSecond: 0 }),
       live,
     );
-    expect(marker(end(stopped))).toMatchObject({ headingDegrees: 182, headingSource: 'last-course' });
+    expect(marker(end(stopped))).toMatchObject({
+      headingDegrees: 182,
+      headingSource: 'last-course',
+    });
   });
 
   it("the trip's fix ages from when it was measured, never from when the snapshot arrived", () => {
@@ -287,13 +290,21 @@ describe('vehicle hand-over between free drive and a trip', () => {
     expect(freeDriveMillisecondsUntilStale(end(measured).fix, NOW)).toBe(1_001);
     // Already 16 s old when it arrived: neither drawn nor trusted for a course.
     const stale = end(
-      trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, tripFix({ fixTimestampMs: NOW - 16_000 }), live),
+      trackWithTripSnapshot(
+        EMPTY_FREE_DRIVE_TRACK,
+        tripFix({ fixTimestampMs: NOW - 16_000 }),
+        live,
+      ),
     );
     expect(stale.lastCourseDegrees).toBeUndefined();
     expect(marker(stale)).toEqual({ kind: 'location-dot' });
     // Too inaccurate to be the vehicle, as for the phone's own fixes.
     const poor = end(
-      trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, tripFix({ horizontalAccuracyMeters: 150 }), live),
+      trackWithTripSnapshot(
+        EMPTY_FREE_DRIVE_TRACK,
+        tripFix({ horizontalAccuracyMeters: 150 }),
+        live,
+      ),
     );
     expect(poor.lastCourseDegrees).toBeUndefined();
     expect(marker(poor)).toEqual({ kind: 'location-dot' });
@@ -303,7 +314,11 @@ describe('vehicle hand-over between free drive and a trip', () => {
     const during = trackWithTripSnapshot(EMPTY_FREE_DRIVE_TRACK, tripFix(), live);
     // Dead-reckoned (no fix time) or the same fix again: nothing changes, nothing re-renders.
     expect(
-      trackWithTripSnapshot(during, tripFix({ fixTimestampMs: undefined, rawCoordinate: here }), live),
+      trackWithTripSnapshot(
+        during,
+        tripFix({ fixTimestampMs: undefined, rawCoordinate: here }),
+        live,
+      ),
     ).toBe(during);
     expect(trackWithTripSnapshot(during, tripFix(), live)).toBe(during);
     // The phone's own newer fix stays when a trip snapshot carries an older one.

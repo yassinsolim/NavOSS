@@ -68,7 +68,10 @@ function applySceneManifest(infoPlist, carPlayEnabled) {
     const manifest = infoPlist.UIApplicationSceneManifest;
     if (manifest !== undefined) {
       const configurations = manifest.UISceneConfigurations;
-      if (configurations?.UIWindowSceneSessionRoleApplication?.[0]?.UISceneDelegateClassName === 'NavOSSPhoneSceneDelegate') {
+      if (
+        configurations?.UIWindowSceneSessionRoleApplication?.[0]?.UISceneDelegateClassName ===
+        'NavOSSPhoneSceneDelegate'
+      ) {
         delete infoPlist.UIApplicationSceneManifest;
       } else {
         delete manifest.CPSupportsDashboardNavigationScene;
@@ -144,7 +147,10 @@ const LEGACY_SCENE_REACT_NATIVE_START =
  */
 function applyReactNativeStart(contents, carPlayEnabled) {
   if (!carPlayEnabled) return contents;
-  if (contents.includes(TEMPLATE_REACT_NATIVE_START) && !contents.includes(EXPO_SCENE_APP_DELEGATE)) {
+  if (
+    contents.includes(TEMPLATE_REACT_NATIVE_START) &&
+    !contents.includes(EXPO_SCENE_APP_DELEGATE)
+  ) {
     return contents;
   }
   if (contents.includes(LEGACY_SCENE_REACT_NATIVE_START)) {
@@ -153,7 +159,10 @@ function applyReactNativeStart(contents, carPlayEnabled) {
   if (contents.includes(EXPO_SCENE_APP_DELEGATE)) {
     return contents
       .replace(EXPO_SCENE_APP_DELEGATE, TEMPLATE_APP_DELEGATE)
-      .replace(`${FACTORY_ASSIGNMENT}\n\n`, `${FACTORY_ASSIGNMENT}\n\n${TEMPLATE_REACT_NATIVE_START}`);
+      .replace(
+        `${FACTORY_ASSIGNMENT}\n\n`,
+        `${FACTORY_ASSIGNMENT}\n\n${TEMPLATE_REACT_NATIVE_START}`,
+      );
   }
   throw new Error(
     'AppDelegate.swift does not contain the Expo SDK 57 React Native start or scene support state.',

@@ -226,17 +226,17 @@ corepack pnpm --filter @navoss/mobile validate:navigation:ios -- --carplay-follo
 The exact selected IDs are checked in at
 `apps/mobile/test/fixtures/carplay-followups/scenarios.json`:
 
-| ID | Production preference | Proof |
-| --- | --- | --- |
-| `restore-2-automatic` | `adaptive` | Cold restore off route, then a replacement with guidance. |
-| `restore-3-ask-first-accept` | `ask-first` | Cold restore, paused proposal, tap **Use new route**, then replacement guidance. |
-| `restore-3-ask-first-decline` | `ask-first` | Cold restore, tap **Keep mine**, remain paused, then rejoin the same route. |
-| `restore-4-keep-route` | `keep-route` | Cold restore, production Keep my route request, then replacement guidance. |
-| `restore-7b-early-progress` | `adaptive` | Early checkpoint, 40 s killed, fix about 100 m west of the destination; the trip must not falsely end. |
-| `departure-automatic` | `adaptive` | Established trip, leave its route mid-trip, then replacement guidance. |
-| `departure-ask-first-accept` | `ask-first` | Mid-trip departure, paused proposal, accept, then replacement guidance. |
-| `departure-ask-first-decline` | `ask-first` | Mid-trip departure, decline, then guidance resumes on the same route when rejoined. |
-| `departure-keep-route` | `keep-route` | Mid-trip departure using Keep my route, then replacement guidance. |
+| ID                            | Production preference | Proof                                                                                                  |
+| ----------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `restore-2-automatic`         | `adaptive`            | Cold restore off route, then a replacement with guidance.                                              |
+| `restore-3-ask-first-accept`  | `ask-first`           | Cold restore, paused proposal, tap **Use new route**, then replacement guidance.                       |
+| `restore-3-ask-first-decline` | `ask-first`           | Cold restore, tap **Keep mine**, remain paused, then rejoin the same route.                            |
+| `restore-4-keep-route`        | `keep-route`          | Cold restore, production Keep my route request, then replacement guidance.                             |
+| `restore-7b-early-progress`   | `adaptive`            | Early checkpoint, 40 s killed, fix about 100 m west of the destination; the trip must not falsely end. |
+| `departure-automatic`         | `adaptive`            | Established trip, leave its route mid-trip, then replacement guidance.                                 |
+| `departure-ask-first-accept`  | `ask-first`           | Mid-trip departure, paused proposal, accept, then replacement guidance.                                |
+| `departure-ask-first-decline` | `ask-first`           | Mid-trip departure, decline, then guidance resumes on the same route when rejoined.                    |
+| `departure-keep-route`        | `keep-route`          | Mid-trip departure using Keep my route, then replacement guidance.                                     |
 
 This explicitly covers the C3 Ask first and Keep my route configurations rather than assuming
 an Automatic run covers them. To rerun only those modes, use:

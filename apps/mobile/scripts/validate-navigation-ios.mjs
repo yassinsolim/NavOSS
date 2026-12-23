@@ -435,7 +435,9 @@ async function captureCarPlayProof(name, outputPath, predicate) {
   await screenshot(name);
   const after = readCarPlayProofOutput(await readFile(outputPath, 'utf8'));
   if (after.state === undefined || !predicate(after.state)) {
-    throw new Error(`${name}: state changed during capture; preserve logs and rerun this scenario.`);
+    throw new Error(
+      `${name}: state changed during capture; preserve logs and rerun this scenario.`,
+    );
   }
   carPlayMapFrames[`${name}.png`] = before.frame;
   carPlayProofCaptures.push({ file: `${name}.png`, before: before.state, after: after.state });
@@ -445,9 +447,13 @@ async function driveCarPlayProofTrace(configuration, trace) {
   await run(
     'xcrun',
     [
-      'simctl', 'location', simulatorId, 'start',
+      'simctl',
+      'location',
+      simulatorId,
+      'start',
       `--speed=${configuration.speedMetersPerSecond}`,
-      `--distance=${configuration.sampleDistanceMeters}`, ...configuration[trace],
+      `--distance=${configuration.sampleDistanceMeters}`,
+      ...configuration[trace],
     ],
     { logPath: join(logsDirectory, 'carplay-proof-location.log'), timeoutMs: 30_000 },
   );
@@ -455,14 +461,15 @@ async function driveCarPlayProofTrace(configuration, trace) {
 
 async function clearCarPlayProofLocation() {
   await run('xcrun', ['simctl', 'location', simulatorId, 'clear'], {
-    logPath: join(logsDirectory, 'carplay-proof-location.log'), timeoutMs: 30_000,
+    logPath: join(logsDirectory, 'carplay-proof-location.log'),
+    timeoutMs: 30_000,
   });
 }
 
 async function runCarPlayFollowups() {
-  const configuration = JSON.parse(await readFile(
-    join(mobileDirectory, 'test/fixtures/carplay-followups/scenarios.json'), 'utf8',
-  ));
+  const configuration = JSON.parse(
+    await readFile(join(mobileDirectory, 'test/fixtures/carplay-followups/scenarios.json'), 'utf8'),
+  );
   const selectedIds = process.env.NAVOSS_CARPLAY_PROOF_SCENARIOS?.split(',').filter(Boolean);
   if (selectedIds?.some((id) => !configuration.scenarios.some((scenario) => scenario.id === id))) {
     throw new Error('NAVOSS_CARPLAY_PROOF_SCENARIOS contains an unknown scenario ID.');
@@ -470,8 +477,10 @@ async function runCarPlayFollowups() {
   const scenarios = configuration.scenarios.filter(
     (scenario) => selectedIds === undefined || selectedIds.includes(scenario.id),
   );
-  await writeFile(join(temporaryArtifacts, 'carplay-followup-configuration.json'),
-    `${JSON.stringify({ ...configuration, scenarios }, null, 2)}\n`);
+  await writeFile(
+    join(temporaryArtifacts, 'carplay-followup-configuration.json'),
+    `${JSON.stringify({ ...configuration, scenarios }, null, 2)}\n`,
+  );
   try {
     for (const scenario of scenarios) {
       await clearCarPlayProofLocation();
@@ -480,7 +489,10 @@ async function runCarPlayFollowups() {
         SIMCTL_CHILD_NAVOSS_CARPLAY_PROOF_PHASE: 'seed',
       };
       let outputPath = await launchCarPlayScenario(
-        `${scenario.id}-seed`, scenario.id, 'light', launchEnvironment,
+        `${scenario.id}-seed`,
+        scenario.id,
+        'light',
+        launchEnvironment,
       );
       await waitForCarPlayProofState(outputPath, (state) => state.trip, `${scenario.id} seeded`);
       await driveCarPlayProofTrace(configuration, 'seedTrace');
@@ -490,46 +502,74 @@ async function runCarPlayFollowups() {
       await captureCarPlayProof(`carplay-proof-${scenario.id}-seed`, outputPath, seeded);
       if (scenario.restoreAfterSeconds !== undefined) {
         await run('xcrun', ['simctl', 'terminate', simulatorId, 'org.navoss.mobile'], {
-          logPath: join(logsDirectory, 'carplay.log'), timeoutMs: 30_000,
+          logPath: join(logsDirectory, 'carplay.log'),
+          timeoutMs: 30_000,
         });
         // More than the native 15 s live-fix window, so the simulator's cached seed cannot
         // resolve the restored trip before the locating capture. Countercase 7b uses 40 s.
         await delay(scenario.restoreAfterSeconds * 1_000);
         outputPath = await launchCarPlayScenario(`${scenario.id}-restore`, scenario.id, 'light', {
-          ...launchEnvironment, SIMCTL_CHILD_NAVOSS_CARPLAY_PROOF_PHASE: 'observe',
+          ...launchEnvironment,
+          SIMCTL_CHILD_NAVOSS_CARPLAY_PROOF_PHASE: 'observe',
         });
-        await captureCarPlayProof(`carplay-proof-${scenario.id}-locating`, outputPath,
-          (state) => state.navigating && !state.guidance && state.pause === 'locating' && !state.position);
+        await captureCarPlayProof(
+          `carplay-proof-${scenario.id}-locating`,
+          outputPath,
+          (state) =>
+            state.navigating && !state.guidance && state.pause === 'locating' && !state.position,
+        );
       }
       await driveCarPlayProofTrace(configuration, scenario.trace);
-      await captureCarPlayProof(`carplay-proof-${scenario.id}-first-fix`, outputPath,
-        (state) => state.navigating && state.position);
+      await captureCarPlayProof(
+        `carplay-proof-${scenario.id}-first-fix`,
+        outputPath,
+        (state) => state.navigating && state.position,
+      );
       if (scenario.decision !== undefined) {
         const proposed = (state) => state.proposal && !state.guidance && state.pause !== '';
         await waitForCarPlayProofState(outputPath, proposed, `${scenario.id} paused proposal`);
         await clearCarPlayProofLocation();
         await captureCarPlayProof(`carplay-proof-${scenario.id}-proposal`, outputPath, proposed);
         await runMaestroFlow(
-          join(rootDirectory, `.maestro/navigation-validation/carplay-proof-${scenario.decision}.yaml`),
-          join(logsDirectory, `carplay-proof-${scenario.id}-decision.log`), 60_000,
+          join(
+            rootDirectory,
+            `.maestro/navigation-validation/carplay-proof-${scenario.decision}.yaml`,
+          ),
+          join(logsDirectory, `carplay-proof-${scenario.id}-decision.log`),
+          60_000,
         );
-        const decided = (state) => !state.proposal && (scenario.decision === 'accept'
-          ? state.routeChanged && state.guidance : !state.routeChanged && !state.guidance);
-        await captureCarPlayProof(`carplay-proof-${scenario.id}-${scenario.decision}`, outputPath, decided);
+        const decided = (state) =>
+          !state.proposal &&
+          (scenario.decision === 'accept'
+            ? state.routeChanged && state.guidance
+            : !state.routeChanged && !state.guidance);
+        await captureCarPlayProof(
+          `carplay-proof-${scenario.id}-${scenario.decision}`,
+          outputPath,
+          decided,
+        );
         if (scenario.decision === 'decline') {
           await driveCarPlayProofTrace(configuration, 'rejoinTrace');
-          await captureCarPlayProof(`carplay-proof-${scenario.id}-rejoin`, outputPath,
-            (state) => state.guidance && !state.routeChanged && state.pause === '');
+          await captureCarPlayProof(
+            `carplay-proof-${scenario.id}-rejoin`,
+            outputPath,
+            (state) => state.guidance && !state.routeChanged && state.pause === '',
+          );
         }
       } else {
-        await captureCarPlayProof(`carplay-proof-${scenario.id}-rerouted`, outputPath,
-          (state) => state.routeChanged && state.guidance && state.pause === '');
+        await captureCarPlayProof(
+          `carplay-proof-${scenario.id}-rerouted`,
+          outputPath,
+          (state) => state.routeChanged && state.guidance && state.pause === '',
+        );
       }
     }
   } finally {
     await clearCarPlayProofLocation();
-    await writeFile(join(temporaryArtifacts, 'carplay-followup-captures.json'),
-      `${JSON.stringify(carPlayProofCaptures, null, 2)}\n`);
+    await writeFile(
+      join(temporaryArtifacts, 'carplay-followup-captures.json'),
+      `${JSON.stringify(carPlayProofCaptures, null, 2)}\n`,
+    );
   }
 }
 
@@ -1217,7 +1257,13 @@ try {
   const summary = {
     failures,
     finishedAt: new Date().toISOString(),
-    mode: carPlayFollowups ? 'carplay-followups' : carPlayOnly ? 'carplay-only' : phoneOnly ? 'phone-only' : 'all',
+    mode: carPlayFollowups
+      ? 'carplay-followups'
+      : carPlayOnly
+        ? 'carplay-only'
+        : phoneOnly
+          ? 'phone-only'
+          : 'all',
     reuseBuild,
     passed: failures.length === 0,
     phases,
