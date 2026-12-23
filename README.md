@@ -135,7 +135,7 @@ The mobile client does not depend on provider-specific route models. Public Phot
 
 ## Run it locally
 
-Toolchain: Node.js 24.18.0 and pnpm 11.13.1 through Corepack (`mise.toml` pins both). The maintainer's Mac currently has Xcode 27.2; CI and release runners use Xcode 26.6. MapLibre needs the custom NavOSS development client; Expo Go cannot run this app.
+Toolchain: Node.js 24.24.0 and pnpm 11.13.1 through Corepack (`mise.toml` pins both). The maintainer's Mac currently has Xcode 27.2; CI and release runners use Xcode 26.6. MapLibre needs the custom NavOSS development client; Expo Go cannot run this app.
 
 ```sh
 corepack pnpm install --frozen-lockfile

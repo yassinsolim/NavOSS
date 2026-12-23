@@ -550,7 +550,7 @@ or have a reviewed, recorded reason:
 
 ```sh
 mkdir -p /tmp/rq
-sudo docker run --rm --network host --read-only --cap-drop ALL --memory 512m -v ~/NavOSS/apps/api/scripts:/s:ro -v /tmp/rq:/out -w /s -e NAVOSS_API_URL=http://127.0.0.1:18300 -e ROUTE_QUALITY_CASES=./route-quality-canada.json -e ROUTE_QUALITY_OUTPUT=/out/route-quality-canada-staged.json node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d node ./route-quality.mjs
+sudo docker run --rm --network host --read-only --cap-drop ALL --memory 512m -v ~/NavOSS/apps/api/scripts:/s:ro -v /tmp/rq:/out -w /s -e NAVOSS_API_URL=http://127.0.0.1:18300 -e ROUTE_QUALITY_CASES=./route-quality-canada.json -e ROUTE_QUALITY_OUTPUT=/out/route-quality-canada-staged.json node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 node ./route-quality.mjs
 # Repeat with ROUTE_QUALITY_CASES=./route-quality-alberta-bc.json and a different output name.
 ```
 
@@ -932,7 +932,7 @@ sudoedit /srv/navoss/state/offline-guard.env
 # CLOUDFLARE_API_TOKEN=<guard token>
 # CLOUDFLARE_ACCOUNT_ID=<account id>
 # The guard runs with --pull never, so pull its digest-pinned image once.
-sudo docker pull node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d
+sudo docker pull node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 sudo install -m 0644 navoss-offline-guard.service navoss-offline-guard.timer \
   navoss-offline-withdraw.service /etc/systemd/system/
 sudo systemctl daemon-reload

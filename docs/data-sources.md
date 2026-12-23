@@ -435,11 +435,15 @@ unverified. Official events and community reports are never merged.
   events equalled the event's `created` time **in UTC**, and none equalled it as Pacific wall
   time, so offsetless interval times are read as UTC (this also corrects the Kelowna provider,
   which had read them as Pacific time).
-- Calgary construction times are floating Calgary wall time and are converted with
-  `America/Edmonton` daylight-saving rules; a repeated fall-back time resolves to its first
-  occurrence.
+- Calgary construction times are floating Calgary wall time and are converted with the
+  `America/Edmonton` time-zone rules; a repeated fall-back time (the last was on 2025-11-02)
+  resolves to its first occurrence.
 - Edmonton publishes dates only (every value is local midnight). Those events carry `startsOn` and
   `endsOn` dates instead of invented clock times, and stay in effect through their last local day.
+- Local times follow the time-zone data of the API's Node runtime. Alberta has kept UTC-6 all year
+  since 2026-11-01, which needs time-zone data 2026c or later: Node 24.24.0 bundles 2026e. Node
+  24.18.0 (2026b) still put Alberta on MST (UTC-7) from that date, so it read Alberta wall times an
+  hour off.
 
 Events whose start is still ahead or whose planned end has passed are dropped, on the server and
 again on the phone. Each source has a maximum age (one hour for 511, DriveBC, Toronto and Calgary
