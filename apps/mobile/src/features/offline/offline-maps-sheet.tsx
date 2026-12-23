@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fullSheetHeight, type ScreenMetrics } from '@/features/map/overlay-layout';
+import { offlineConnectionMessage } from '@/features/offline/offline-connection-message';
 import {
   formatBytes,
   offlineCatalogNotice,
@@ -192,7 +193,7 @@ export function OfflineMapsSheet({
         {!state.networkAvailable && (
           <Banner
             announce
-            message="Downloaded regions are in use. Routes have no live traffic or closures."
+            message={offlineConnectionMessage(state.regions)}
             title="No connection"
             tone="warning"
           />

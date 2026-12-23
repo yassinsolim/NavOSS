@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fullSheetHeight, type ScreenMetrics } from '@/features/map/overlay-layout';
+import { roadEventsEmptyState } from '@/features/map/road-events-empty';
 import {
   isProvincialSnapshot,
   legacyRoadEventSourceLines,
@@ -159,11 +160,7 @@ export function RoadEventsSheet({
                 <SectionTitle>{`In effect now · ${String(events.length)}`}</SectionTitle>
                 {events.length === 0 ? (
                   <View style={styles.card}>
-                    <StateView
-                      message="The sources above report nothing in effect here right now."
-                      title="No road events"
-                      visual={{ android: 'check_circle', ios: 'checkmark.circle' }}
-                    />
+                    <StateView {...roadEventsEmptyState(sourceLines, refreshDelayed)} />
                   </View>
                 ) : (
                   <View style={styles.card}>
