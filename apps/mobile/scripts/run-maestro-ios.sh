@@ -38,11 +38,11 @@ xcrun simctl bootstatus "$device_id" -b
 installed_app="$(xcrun simctl get_app_container "$device_id" org.navoss.mobile app)"
 staged_directory="$(mktemp -d "${TMPDIR:-/tmp}/navoss-maestro-app.XXXXXX")"
 staged_app="$staged_directory/NavOSS.app"
-maestro_log="$(mktemp "${TMPDIR:-/tmp}/navoss-maestro.XXXXXX.log")"
+trap 'rm -rf "$staged_directory"' EXIT HUP INT TERM
+maestro_log="$staged_directory/maestro.log"
 maestro_debug="$staged_directory/maestro-debug"
 maestro_output="$staged_directory/maestro-output"
 ditto "$installed_app" "$staged_app"
-trap 'rm -rf "$staged_directory"; rm -f "$maestro_log"' EXIT HUP INT TERM
 xcrun simctl terminate "$device_id" org.navoss.mobile >/dev/null 2>&1 || true
 xcrun simctl uninstall "$device_id" org.navoss.mobile >/dev/null 2>&1 || true
 xcrun simctl install "$device_id" "$staged_app"
