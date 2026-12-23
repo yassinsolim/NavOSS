@@ -109,6 +109,11 @@ export interface TripSnapshotFix {
   rawCoordinate?: Coordinate;
   /** The fix's GPS course, present only when it proves the direction of travel. */
   rawCourseDegrees?: number;
+  /**
+   * Android: the snapshot belongs to a Simulate drive trip, set natively when it was made, so it
+   * holds whenever the snapshot arrives (after End, too).
+   */
+  simulated?: true;
   speedMetersPerSecond?: number;
   trip?: unknown;
 }
@@ -140,8 +145,9 @@ function tripSnapshotFix(snapshot: TripSnapshotFix): FreeDriveFix | undefined {
  * is live, pointing the way the trip's fixes last proved, instead of the dot until the restarted
  * watch delivers. A snapshot without a fix time (dead-reckoned, before the first fix) adds no fix,
  * and a repeated one changes nothing. An Android simulated drive's fixes are not where the phone
- * is: its snapshots drop the free-drive fix and course, so after it the vehicle starts over as at
- * launch: the dot until the restarted watch delivers a drawable fix.
+ * is: its snapshots (`simulated`, carried by each snapshot rather than read when it arrives, as a
+ * late one can arrive after End) drop the free-drive fix and course, so after it the vehicle starts
+ * over as at launch: the dot until the restarted watch delivers a drawable fix.
  *
  * The snapshot also gives the trip vehicle its course (`tripVehicleCourseDegrees`: the matched
  * road's, else off the route the fix's own), used at Start before the trip has drawn one; with
@@ -151,7 +157,7 @@ function tripSnapshotFix(snapshot: TripSnapshotFix): FreeDriveFix | undefined {
 export function trackWithTripSnapshot(
   track: FreeDriveTrack,
   snapshot: TripSnapshotFix,
-  { nowMs, simulated }: { nowMs: number; simulated: boolean },
+  { nowMs }: { nowMs: number },
 ): FreeDriveTrack {
   if (snapshot.trip === undefined) {
     return track.tripCourseDegrees === undefined
@@ -159,7 +165,7 @@ export function trackWithTripSnapshot(
       : { ...track, tripCourseDegrees: undefined };
   }
   const tripCourseDegrees = tripVehicleCourseDegrees(snapshot) ?? track.tripCourseDegrees;
-  if (simulated) {
+  if (snapshot.simulated === true) {
     return track.fix === undefined &&
       track.lastCourseDegrees === undefined &&
       track.tripCourseDegrees === tripCourseDegrees

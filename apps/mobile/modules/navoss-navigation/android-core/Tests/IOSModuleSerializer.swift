@@ -4,9 +4,10 @@ import Foundation
 
 // The iOS module's serializers (`ios/NavOSSNavigationModule.swift`, `serialize(_ state:)` through
 // the end of the class), copied verbatim except for the community alert payload, which Android
-// does not have. They write the JSON the phone receives today; the facade must write the same.
-// When the module's serializers change, copy them again and regenerate the golden files
-// (`NAVOSS_REGENERATE_GOLDEN=1`).
+// does not have. They write the JSON the phone receives today; the facade must write the same,
+// plus `simulated` on a Simulate drive trip, which iOS never has
+// (`testEverySnapshotOfASimulatedTripSaysSo`). When the module's serializers change, copy them
+// again and regenerate the golden files (`NAVOSS_REGENERATE_GOLDEN=1`).
 enum IOSModuleSerializer {
   static func serialize(_ state: NavOSSNavigationServiceState) -> [String: Any] {
     let snapshot = state.navigation

@@ -38,6 +38,11 @@ struct NavOSSNavigationServiceState: Sendable {
   let roadContext: NavigationRoadContext
   let routeStatus: NavOSSNavigationRouteStatus
   let safetyCameraAlert: NavigationSafetyCameraAlert?
+  /// The trip was started as a simulated drive (Android's Simulate drive), not driven by the
+  /// vehicle's own fixes: its positions are not where the phone is. Read with the trip, so it
+  /// holds for every state of that trip through arrival, until it is cleared or another trip
+  /// starts. Never set on iOS.
+  var simulated = false
   let speedingState: NavOSSSpeedingState
   let stateVersion: UInt64
   let trip: NavOSSCarPlayTrip?

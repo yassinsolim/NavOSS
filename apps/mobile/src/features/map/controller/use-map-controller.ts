@@ -390,9 +390,9 @@ export function useMapController() {
   const routeIsIdle = routeState.type === 'idle';
 
   const session = useNavigationSession({
-    // A simulated drive's fixes are not where the phone is (Android, read when each arrives).
+    // A simulated drive's fixes are not where the phone is (Android: each snapshot says so).
     onFix: (snapshot) => {
-      location.setNavigationFix(snapshot, isSimulatedTrip());
+      location.setNavigationFix(snapshot);
     },
     onTripEnded: (reason) => {
       setIsIdleCameraFollowing(true);

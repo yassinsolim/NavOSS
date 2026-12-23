@@ -43,8 +43,12 @@ build its capabilities from the core it actually loaded.
 An added optional snapshot key changes neither: the Kotlin side passes the snapshot JSON through
 untouched, and JS reading an older core finds the key absent and behaves as before
 (`rawCourseDegrees` was added this way under ABI 2 and contract v11, and so were `fixTimestampMs`,
-the time the trip's raw fix was measured, and `rerouteDeclined`, set after "Keep mine" until a
-new offer, a rejoin or a mode change).
+the time the trip's raw fix was measured, `rerouteDeclined`, set after "Keep mine" until a
+new offer, a rejoin or a mode change, and `simulated`, set on every snapshot of a trip the host
+started for Simulate drive until it is cleared or replaced; see "Set route"). Its input, the trip
+record's optional `simulated` key, is ignored by an older core; JS then takes that drive's fixes
+for the phone's own, so the library must be rebuilt (`apps/mobile/scripts/build-android-core.sh`)
+with the Kotlin host that sends the key.
 
 Version 2 (review of the first implementation) changed, against version 1:
 
@@ -120,6 +124,12 @@ decodes it with the same rules as the iOS module's `CarPlayTripRecord` (Expo rec
 | `speedLimitsKph[]`, `steps[].roundaboutExit` | JS numbers (Kotlin maps hold `Double`), rounded to nearest, halves away from zero, as Expo does          | `Int`                                                                                                            |
 
 So the Android module's only mapping is `JSONObject(map).toString()` of the record Expo hands it.
+The one key that is not the JS record's is the host's own: the trip `NavigationRuntime` starts for
+Simulate drive carries `"simulated": true` (absent, `null` or `false` means a live trip). The core
+keeps it with the trip, set and cleared under the engine lock together with the trip itself, and
+every snapshot of that trip says `"simulated": true`, through arrival until the trip is cleared or
+another starts. Because the core writes it when it makes the snapshot, it stays right for a
+snapshot that reaches JS after End, when the host's own simulated-trip flag has already cleared.
 A trip that decodes but fails the core's validation (`NavOSSCarPlayTrip.isValid`) is an
 `invalid-route` error, as on iOS.
 
@@ -180,7 +190,9 @@ Every call that returns a snapshot, and the `onStateChanged` callback, produce a
   without `category`, waypoints with it, lanes as `active`/`valid`/`validIndication`,
   `traffic.oldestObservedAt` as ISO 8601 without fractional seconds);
 - `communityReportAlert` and `stillTherePrompt` are never present: Android has no community
-  reports (they need Apple App Attest), and JS already treats them as optional.
+  reports (they need Apple App Attest), and JS already treats them as optional;
+- `simulated` (only ever `true`) is the one key the iOS module never writes: only Android's
+  Simulate drive sets it ("Set route").
 
 Golden files in `android-core/Tests/Golden` pin these shapes; they were generated from the iOS
 module's serializers and are compared key for key by the macOS tests.

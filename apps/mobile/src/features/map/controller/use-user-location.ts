@@ -164,8 +164,8 @@ export interface UserLocation {
     started: LookupLedger,
     location: Location.LocationObject | undefined,
   ) => ReturnType<typeof lookupOutcome>;
-  /** Mirrors the navigation core's snapshot while a trip is active; `simulated`: it comes from a simulated drive, whose fixes are not where the phone is. */
-  setNavigationFix: (snapshot: NativeNavigationSnapshot, simulated: boolean) => void;
+  /** Mirrors the navigation core's snapshot while a trip is active; a simulated drive's (the snapshot's `simulated`) fixes are not where the phone is. */
+  setNavigationFix: (snapshot: NativeNavigationSnapshot) => void;
   userCoordinate: Coordinate | undefined;
   /** Course over ground: direction of travel, available only while moving. */
   userHeading: number;
@@ -383,9 +383,9 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
     }
   };
 
-  const setNavigationFix = (snapshot: NativeNavigationSnapshot, simulated: boolean) => {
+  const setNavigationFix = (snapshot: NativeNavigationSnapshot) => {
     freeDriveTrackStore.set(
-      trackWithTripSnapshot(freeDriveTrackStore.get(), snapshot, { nowMs: Date.now(), simulated }),
+      trackWithTripSnapshot(freeDriveTrackStore.get(), snapshot, { nowMs: Date.now() }),
     );
     if (snapshot.rawCoordinate !== undefined) setUserCoordinate(snapshot.rawCoordinate);
     const course = tripVehicleCourseDegrees(snapshot);

@@ -245,8 +245,7 @@ describe('vehicle hand-over between free drive and a trip', () => {
       ...overrides,
     };
   }
-  const live = { nowMs: NOW, simulated: false };
-  const simulated = { nowMs: NOW, simulated: true };
+  const live = { nowMs: NOW };
   const end = (track: FreeDriveTrack) => trackWithTripSnapshot(track, { trip: undefined }, live);
 
   it('the trip snapshot gives the trip its course, and without a fix time no free-drive fix', () => {
@@ -332,11 +331,13 @@ describe('vehicle hand-over between free drive and a trip', () => {
       fix({ speedMetersPerSecond: 0 }),
     );
     expect(marker(beforeTrip).kind).toBe('vehicle');
-    const during = trackWithTripSnapshot(beforeTrip, tripFix(), simulated);
+    const during = trackWithTripSnapshot(beforeTrip, tripFix({ simulated: true }), live);
     expect(during.fix).toBeUndefined();
     expect(during.lastCourseDegrees).toBeUndefined();
     expect(during.tripCourseDegrees).toBe(180);
-    expect(trackWithTripSnapshot(during, tripFix({ fixTimestampMs: NOW }), simulated)).toBe(during);
+    expect(
+      trackWithTripSnapshot(during, tripFix({ fixTimestampMs: NOW, simulated: true }), live),
+    ).toBe(during);
     const ended = end(during);
     expect(marker(ended)).toEqual({ kind: 'location-dot' });
     const firstStopped = trackWithFix(
@@ -357,6 +358,23 @@ describe('vehicle hand-over between free drive and a trip', () => {
     expect(marker(firstMoving, 45, NOW + 1_000)).toMatchObject({
       headingDegrees: 200,
       headingSource: 'course',
+    });
+  });
+
+  it('a simulated snapshot that arrives after End is still simulated: it carries its provenance', () => {
+    // Android delivers snapshots asynchronously: one made during the simulation can reach JS after
+    // End has cleared the native trip, so nothing read when it arrives can say where it came from.
+    const beforeTrip = trackOf(fix({ capturedAtMs: NOW - 5_000, speedMetersPerSecond: 0 }));
+    const late = trackWithTripSnapshot(beforeTrip, tripFix({ simulated: true }), live);
+    expect(late.fix).toBeUndefined();
+    expect(late.lastCourseDegrees).toBeUndefined();
+    expect(marker(end(late))).toEqual({ kind: 'location-dot' });
+    // The same snapshot from a real trip is the vehicle after End.
+    expect(marker(end(trackWithTripSnapshot(beforeTrip, tripFix(), live)))).toEqual({
+      coordinate: there,
+      headingDegrees: 182,
+      headingSource: 'course',
+      kind: 'vehicle',
     });
   });
 

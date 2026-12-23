@@ -245,6 +245,10 @@ final class NavigationEngine: @unchecked Sendable {
   /// The saved trip has been restored, or there was none: an engine restores once.
   private var hasResumedPersistedTrip = false
   private var tripEndReason: NavOSSTripEndReason?
+  /// The current trip was started as a simulated drive (`startNavigation(_:simulated:)`). Set
+  /// and cleared in the critical sections that start and clear the trip, so a state read always
+  /// pairs it with its own trip (`NavOSSNavigationServiceState.simulated`).
+  private var simulatedTrip = false
 
   init(
     tripStore: NavigationTripStoring,
@@ -382,6 +386,7 @@ final class NavigationEngine: @unchecked Sendable {
       roadContext: update.roadContext,
       routeStatus: routeStatus,
       safetyCameraAlert: safetyCameraMonitor.activeAlert,
+      simulated: simulatedTrip,
       speedingState: speedingMonitor.state,
       stateVersion: stateVersion,
       trip: update.trip,
@@ -518,8 +523,10 @@ final class NavigationEngine: @unchecked Sendable {
 
   // MARK: Trip lifecycle
 
-  func startNavigation(_ trip: NavOSSCarPlayTrip) throws {
-    try startNavigation(trip, persist: true)
+  /// `simulated`: the host drives this trip with simulated fixes (Android's Simulate drive);
+  /// every state of the trip says so until it is cleared or another trip starts.
+  func startNavigation(_ trip: NavOSSCarPlayTrip, simulated: Bool = false) throws {
+    try startNavigation(trip, persist: true, simulated: simulated)
   }
 
   /// Restores the trip an earlier process saved (on iOS at launch, on Android once after the
@@ -584,7 +591,8 @@ final class NavigationEngine: @unchecked Sendable {
     _ trip: NavOSSCarPlayTrip,
     persist: Bool,
     resume: NavigationResumePoint? = nil,
-    restoring: Bool = false
+    restoring: Bool = false,
+    simulated: Bool = false
   ) throws {
     let update: NavigationSessionUpdate
     let isWithheld = resume != nil && resume != .beforeFirstMatch
@@ -621,6 +629,7 @@ final class NavigationEngine: @unchecked Sendable {
         changeCheckpointGuidanceLocked(.trip(restoredFromCheckpoint: false))
       }
       tripEndReason = nil
+      simulatedTrip = simulated
       stateVersion &+= 1
       if persist {
         tripStore.save(trip)
@@ -657,6 +666,7 @@ final class NavigationEngine: @unchecked Sendable {
   func clearNavigation(endReason: NavOSSTripEndReason? = nil) {
     lock.lock()
     tripEndReason = endReason
+    simulatedTrip = false
     validatesPersistedNavigation = false
     judgesRestoredTripEnding = false
     restoredProgress = nil

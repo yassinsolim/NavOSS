@@ -76,8 +76,7 @@ class DriveSimulation private constructor(
     const val SIMULATED_ACCURACY_METERS = 5f
 
     /** `null` when the trip has no drivable geometry. */
-    fun fromTrip(tripJson: String): DriveSimulation? {
-      val trip = JSONObject(tripJson)
+    fun fromTrip(trip: JSONObject): DriveSimulation? {
       val points = coordinates(trip.optJSONArray("geometry"))
       if (points.size < 2) return null
       val distances = DoubleArray(points.size)

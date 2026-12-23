@@ -276,6 +276,13 @@ export interface NativeNavigationSnapshot {
   routeVersion: number;
   safetyCameraAlert?: NativeSafetyCameraAlert;
   sequence: number;
+  /**
+   * Android only: this snapshot belongs to a trip started by Simulate drive, from its start through
+   * its arrival until End, Done or a live route replaces it. The core writes it when it makes the
+   * snapshot, so it holds however late the snapshot arrives; the trip's position and fix are not
+   * where the phone is. Absent otherwise, and never sent by iOS.
+   */
+  simulated?: true;
   /** Posted limit at the matched position from route annotations; absent when unknown. */
   speedLimitKph?: number;
   speedMetersPerSecond?: number;
