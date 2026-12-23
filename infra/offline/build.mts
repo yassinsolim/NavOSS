@@ -312,9 +312,10 @@ export async function build(args: string[]): Promise<void> {
       ]),
     });
     const graphDirectory = join(output, 'graphs', graphKey);
+    // Every stage below works here, also when the graph is cached and `.work` was cleaned up.
+    await mkdir(join(output, '.work'), { recursive: true });
     let graphCache = await readCache(graphDirectory, graphKey);
     if (!graphCache) {
-      await mkdir(join(output, '.work'), { recursive: true });
       const stage = await mkdtemp(join(output, '.work/graph-'));
       await command(
         join(repo, 'infra/compose/prepare-valhalla-speeds.sh'),

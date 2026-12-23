@@ -54,7 +54,8 @@ if [[ -f "$merged" ]]; then
     exit 1
   fi
 else
-  osmium merge --output "$merged.partial.osm.pbf" \
+  # An interrupted merge leaves its partial output behind; replace it.
+  osmium merge --overwrite --output "$merged.partial.osm.pbf" \
     "alberta-$version.osm.pbf" "british-columbia-$version.osm.pbf"
   osmium fileinfo --extended "$merged.partial.osm.pbf" >/dev/null
   mv "$merged.partial.osm.pbf" "$merged"
