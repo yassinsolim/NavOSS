@@ -78,10 +78,19 @@ public final class NavOSSCarPlayReportStore: @unchecked Sendable {
     return draft
   }
 
+  /// The drafts still valid. Expired ones hold precise coordinates, so reading also erases them.
+  @discardableResult
   public func load(now: Date = Date()) -> [NavOSSCarPlayReportDraft] {
     lock.lock()
     defer { lock.unlock() }
-    return decodedDrafts().filter { $0.expiresAt > now }.prefix(maximumDrafts).map { $0 }
+    let stored = decodedDrafts()
+    let current = stored.filter { $0.expiresAt > now }
+    if current.isEmpty {
+      defaults.removeObject(forKey: key)
+    } else if current.count != stored.count, let data = try? JSONEncoder().encode(current) {
+      defaults.set(data, forKey: key)
+    }
+    return Array(current.prefix(maximumDrafts))
   }
 
   private func decodedDrafts() -> [NavOSSCarPlayReportDraft] {
