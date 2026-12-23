@@ -190,8 +190,8 @@ class NavOSSUpdaterModule : Module() {
             // A trip started during the copy: the verified file stays for after the trip.
             if (error.code != DEFERRED) file.delete()
             promise.reject(UpdaterException(error.code))
-          } catch (_: Exception) {
-            promise.reject(UpdaterException("failed"))
+          } catch (error: Exception) {
+            promise.reject(UpdaterException(installFailureCode(error)))
           }
         }
         .apply { name = "NavOSSUpdateInstall" }
