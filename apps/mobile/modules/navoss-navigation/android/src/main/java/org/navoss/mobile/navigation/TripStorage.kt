@@ -3,6 +3,7 @@ package org.navoss.mobile.navigation
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.TreeMap
 
 /**
  * The core's trip blobs (`storageRead` / `storageWrite`): one file per key in an app-private
@@ -11,10 +12,11 @@ import java.io.IOException
  * Called with the engine lock held, so it never calls into the core and never throws into Swift.
  *
  * A write that fails (a full disk, a failed rename) stays in memory for this process and is
- * retried, in order, before every later write: the core writes a progress checkpoint every
- * fifteen seconds, so that is the retry. Writes land on disk in the order they were made, so a
- * durable progress record is never newer than the durable trip it belongs to. While anything is
- * unsaved [isDurable] is false and [onDurabilityChanged] has said so: the trip would not be
+ * retried before every later write: the core writes a progress checkpoint every fifteen seconds,
+ * so that is the retry. Waiting writes land in key order, which puts a trip (`<key>`) before its
+ * progress (`<key>.progress`) whichever of the two failed first, so a durable progress record is
+ * never newer than the durable trip it belongs to. While anything is unsaved
+ * [isDurable] is false and [onDurabilityChanged] has said so: the trip would not be
  * restored if the process died. Staging files never outlive a failed write or a deleted key, and
  * any left by a process that died mid-write are swept when the storage opens.
  */
@@ -24,8 +26,8 @@ class TripStorage(
 ) {
   private val lock = Any()
   private val cache = HashMap<String, String?>()
-  /** Writes not yet on disk, in the order each key first waited; one entry per key holding its latest value. */
-  private val pending = LinkedHashMap<String, String?>()
+  /** Writes not yet on disk, in key order; one entry per key holding its latest value. */
+  private val pending = TreeMap<String, String?>()
 
   init {
     directory.listFiles { file -> file.name.endsWith(STAGING_SUFFIX) }?.forEach { it.delete() }
@@ -50,9 +52,8 @@ class TripStorage(
     val change = synchronized(lock) {
       val wasDurable = pending.isEmpty()
       cache[key] = value
-      // A key already waiting keeps its place (LinkedHashMap keeps the insertion order on
-      // replacement): a reroute that replaces an unsaved trip must still land before the
-      // checkpoint queued behind it, or disk would hold newer progress against older geometry.
+      // Reroutes keep the trip's id, so the restore cannot tell that a checkpoint is newer than
+      // the geometry on disk: the trip must land first even when its checkpoint failed first.
       pending[key] = value
       flushLocked()
       val durable = pending.isEmpty()
@@ -61,7 +62,7 @@ class TripStorage(
     change?.let(onDurabilityChanged)
   }
 
-  /** Writes pending values in order, stopping at the first that fails. */
+  /** Writes pending values in key order, stopping at the first that fails. */
   private fun flushLocked() {
     val iterator = pending.entries.iterator()
     while (iterator.hasNext()) {
