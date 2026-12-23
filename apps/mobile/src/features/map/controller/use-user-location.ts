@@ -47,32 +47,16 @@ import {
   type RouteOriginSample,
   type RouteRequestOrigin,
 } from '@/features/navigation/route-origin';
-import NavOSSNavigation, {
-  type NativeIdleLocationFix,
-} from '../../../../modules/navoss-navigation';
+import NavOSSNavigation from '../../../../modules/navoss-navigation';
 import {
   getLocationAvailability,
+  locationObjectFromIdleFix,
   type NativeNavigationSnapshot,
 } from '@/features/navigation/native-navigation';
 import { RouteOriginUnavailableError } from '@/features/navigation/route-ui-state';
 import { tripVehicleCourseDegrees } from '@/features/navigation/vehicle-heading';
 import { createValueStore, type ValueStore } from '@/lib/value-store';
 import { IS_ANDROID } from '@/lib/device-copy';
-
-function locationObjectFromIdleFix(fix: NativeIdleLocationFix): Location.LocationObject {
-  return {
-    coords: {
-      accuracy: fix.accuracy,
-      altitude: null,
-      altitudeAccuracy: null,
-      heading: fix.heading,
-      latitude: fix.latitude,
-      longitude: fix.longitude,
-      speed: fix.speed,
-    },
-    timestamp: fix.timestamp,
-  };
-}
 
 function usesNativeAospLocation(): boolean {
   return IS_ANDROID && NavOSSNavigation.hasPlayServicesLocation?.() === false;

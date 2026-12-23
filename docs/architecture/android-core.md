@@ -28,7 +28,8 @@ through one small boundary:
 
 The Kotlin side owns everything Android-specific: the location provider (platform `LocationManager`
 for active trips, plus `IdleLocationSource` when `hasPlayServicesLocation()` reports Google Play
-services unavailable so idle map lookups and watches bypass `expo-location` up front),
+services unavailable so idle map lookups and watches bypass `expo-location` up front, with
+Android's mock-location flag as `mocked`, as `expo-location` reports it),
 text-to-speech and audio focus, the foreground service, the one-second timer, HTTP, persistence
 and preferences storage.
 

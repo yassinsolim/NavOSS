@@ -122,13 +122,21 @@ internal fun Location.toRawFix(): RawFix = RawFix(
   },
 )
 
-internal fun Location.toIdleLocationMap(): Map<String, Any?> = mapOf(
-  "accuracy" to if (hasAccuracy()) accuracy.toDouble() else null,
-  "heading" to if (hasBearing()) bearing.toDouble() else null,
+internal fun Location.toIdleLocationMap(): Map<String, Any?> = toRawFix().toIdleLocationMap()
+
+/**
+ * The JS `NativeIdleLocationFix`: `null` for what the provider did not report, and `mocked`
+ * (`Location.isMock`, `isFromMockProvider` before API 31) as `expo-location` reports it, so the
+ * phone never draws a mock-location app's fix as the vehicle.
+ */
+internal fun RawFix.toIdleLocationMap(): Map<String, Any?> = mapOf(
+  "accuracy" to horizontalAccuracyMeters?.toDouble(),
+  "heading" to bearingDegrees?.toDouble(),
   "latitude" to latitude,
   "longitude" to longitude,
-  "speed" to if (hasSpeed()) speed.toDouble() else null,
-  "timestamp" to time.toDouble(),
+  "mocked" to isMock,
+  "speed" to speedMetersPerSecond?.toDouble(),
+  "timestamp" to timeMs.toDouble(),
 )
 
 internal fun isUsableLastKnown(

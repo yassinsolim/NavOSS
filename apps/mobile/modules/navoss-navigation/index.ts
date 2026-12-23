@@ -538,6 +538,11 @@ export interface NativeIdleLocationFix {
   heading: number | null;
   latitude: number;
   longitude: number;
+  /**
+   * Delivered by a mock-location app (`Location.isMock`, `isFromMockProvider` before Android 12),
+   * as `expo-location` reports it: never drawn as the vehicle.
+   */
+  mocked: boolean;
   speed: number | null;
   timestamp: number;
 }
