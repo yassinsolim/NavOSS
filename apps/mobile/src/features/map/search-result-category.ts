@@ -39,6 +39,10 @@ export function categoryLabel(item: SearchResult, activeCategoryLabel: string | 
     .join(' ');
 }
 
+/** Provinces a label names after the city; Alberta and British Columbia are omitted instead. */
+const NAMED_PROVINCE =
+  /^(?:Ontario|ON|Quebec|Québec|QC|Manitoba|MB|Saskatchewan|SK|Nova Scotia|NS|New Brunswick|NB|Newfoundland and Labrador|NL|Prince Edward Island|PE|Yukon|YT|Northwest Territories|NT|Nunavut|NU)$/iu;
+
 /** Keep older API breadcrumbs readable too; current providers already send compact labels. */
 export function searchResultSubtitle(item: SearchResult): string {
   const context = searchResultContext(item);
@@ -55,13 +59,18 @@ export function searchResultSubtitle(item: SearchResult): string {
         part,
       ),
   );
+  // Set aside so the part before it is read as the city, not dropped in its favour.
+  const province =
+    visible.length > 1 && NAMED_PROVINCE.test(visible.at(-1) ?? '') ? visible.pop() : undefined;
   const first = visible.at(0);
   if (first === undefined) return '';
   const second = visible.at(1);
   const address =
     /^\d+[\p{L}\d/-]*$/u.test(first) && second !== undefined ? `${first} ${second}` : first;
   const city = visible.at(-1);
-  return city === undefined || city === address || (city === second && address !== first)
-    ? address
-    : `${address}, ${city}`;
+  const place =
+    city === undefined || city === address || (city === second && address !== first)
+      ? address
+      : `${address}, ${city}`;
+  return province === undefined ? place : `${place}, ${province}`;
 }

@@ -3,6 +3,12 @@ import Foundation
 private let destinationOmittedContext: Set<String> = [
   "canada", "ca", "alberta", "ab", "british columbia", "bc"
 ]
+/// Provinces a label names after the city; Alberta and British Columbia are omitted instead.
+private let destinationNamedProvinces: Set<String> = [
+  "ontario", "on", "quebec", "québec", "qc", "manitoba", "mb", "saskatchewan", "sk",
+  "nova scotia", "ns", "new brunswick", "nb", "newfoundland and labrador", "nl",
+  "prince edward island", "pe", "yukon", "yt", "northwest territories", "nt", "nunavut", "nu"
+]
 private let destinationOmittedCategories: Set<String> = [
   "poi", "yes", "no", "unknown", "other", "point of interest", "point_of_interest",
   "building", "shop", "amenity", "house"
@@ -92,12 +98,20 @@ public struct NavOSSCarPlayDestination: Codable, Equatable, Sendable {
       String($0).trimmingCharacters(in: .whitespacesAndNewlines)
     }
     let start = parts.first?.caseInsensitiveCompare(name) == .orderedSame ? 1 : 0
-    let context = parts.dropFirst(start).filter { part in
+    var context = Array(parts.dropFirst(start)).filter { part in
       let range = NSRange(part.startIndex..<part.endIndex, in: part)
       return !part.isEmpty
         && !destinationOmittedContext.contains(part.lowercased())
         && destinationPostalCode.firstMatch(in: part, range: range) == nil
         && destinationAdministrativeBreadcrumb.firstMatch(in: part, range: range) == nil
+    }
+    // Set aside so the part before it is read as the city, not dropped in its favour.
+    var province = ""
+    if context.count > 1, let last = context.last,
+      destinationNamedProvinces.contains(last.lowercased())
+    {
+      context.removeLast()
+      province = ", \(last)"
     }
     guard let leading = context.first else { return "" }
     let range = NSRange(leading.startIndex..<leading.endIndex, in: leading)
@@ -107,8 +121,8 @@ public struct NavOSSCarPlayDestination: Codable, Equatable, Sendable {
     guard let city = context.last,
       city != address,
       !(address != leading && city == context[1])
-    else { return address }
-    return "\(address), \(city)"
+    else { return address + province }
+    return "\(address), \(city)\(province)"
   }
 
   public var searchCategoryLabel: String? {
