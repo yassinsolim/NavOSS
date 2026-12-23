@@ -109,6 +109,15 @@ export function AboutSheet({
               ? 'shortcuts. Ending navigation erases the transient active route.'
               : 'phone and CarPlay shortcuts. Ending navigation stops background location and erases the transient active route.'}
           </Text>
+          {!IS_ANDROID && (
+            <Text style={styles.body}>
+              Sharing with other drivers is off until you turn it on in Map appearance › Community.
+              Share traffic speeds sends short batches of the positions you drive during
+              turn-by-turn navigation, leaving out both ends of every trip. Share road reports sends
+              the report type, your location at that moment and your direction of travel, signed by
+              this iPhone. Neither sends a name, account, destination or planned route.
+            </Text>
+          )}
           {googlePlacesLicenseInfo !== undefined && (
             <Text style={styles.body}>
               This build includes Google place details. When you open a named place, its location
