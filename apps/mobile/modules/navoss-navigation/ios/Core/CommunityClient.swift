@@ -384,7 +384,10 @@ public actor NavOSSCommunityClient {
         )
       }
     } catch NavOSSCommunityFailure.attestationUnsupported {
-      // A key the device can no longer use cannot sign anything either.
+      // This build or device cannot sign, so the server was never asked: like a dead key, the
+      // identity is forgotten here without claiming its reports were deleted.
+      forget(keyId: keyId)
+      throw NavOSSCommunityFailure.identityUnavailable
     } catch NavOSSCommunityFailure.notFound {
       // The server no longer knows this installation; there is nothing left to delete.
     }
