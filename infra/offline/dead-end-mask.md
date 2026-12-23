@@ -200,7 +200,7 @@ One JSON object, `format: "navoss-traffic-dead-end-mask"`, `formatVersion: 2`:
 - `graph`: `graphId` (SHA-256 of `connected.tar`), `dataDate`, `routingEngineVersion` (must be
   `3.8.2`), `provenanceSha256` (SHA-256 of the serving graph's `provenance.json`);
 - `inputs`: the PBF name, its SHA-256, the OSM replication timestamp and `extractPolicyVersion`
-  (must be `2`);
+  (must be `3`);
 - `rules`: the core rule, publishable classes, terminal classes and `terminalMeters` (≥ 400);
 - `summary`: counts and lengths, for operators;
 - `ways`: `eligible`, `excluded` and `unknown` way-id lists (ascending, delta-encoded) for ways
