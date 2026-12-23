@@ -60,7 +60,16 @@ class ApkDownloader(
     if (freeSpace(directory) < needed) throw DownloadException("storage", "Not enough space")
     // One restart is allowed when the server refuses the saved range.
     for (attempt in 0..1) {
-      val result = attempt(url, part, expectedSize, cancelled, onProgress)
+      val result =
+        try {
+          attempt(url, part, expectedSize, cancelled, onProgress)
+        } catch (error: DownloadException) {
+          // A cancel during a stalled connect or read surfaces as that call's timeout; it is still
+          // the user's cancel, so nothing is kept and no failure is reported.
+          if (!cancelled.get()) throw error
+          part.delete()
+          throw DownloadException("cancelled", "Cancelled")
+        }
       if (result) {
         if (!part.renameTo(target)) {
           part.delete()
