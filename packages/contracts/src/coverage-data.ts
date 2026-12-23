@@ -35,9 +35,9 @@ export const COVERAGE_BOUNDARY_SOURCE_DATA = {
  *   Standard all year; far-north First Nations east of 90° W keep Central), so only the part south
  *   of 50° N and east of 90° W is declared. Quebec east of 63° W (the Lower North Shore, Magdalen
  *   Islands) keeps Atlantic time. Saskatchewan keeps Central Standard all year except Lloydminster
- *   (Mountain, with daylight saving) and border towns such as Creighton (Central, with daylight
- *   saving). Labrador mostly keeps Atlantic time; the island of Newfoundland and the Labrador
- *   Straits keep Newfoundland time (UTC−3:30), so only the box around them is declared.
+ *   (on Alberta's time) and border towns such as Creighton (Central, with daylight saving).
+ *   Labrador mostly keeps Atlantic time; the island of Newfoundland and the Labrador Straits keep
+ *   Newfoundland time (UTC−3:30), so only the box around them is declared.
  * - `readinessProbe`: a public downtown street point (no user data) at which `/ready` asks the
  *   routing graph for an edge and the search index for this province.
  */
