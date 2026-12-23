@@ -339,6 +339,7 @@ export function MapScreen() {
         <MapCanvas
           accessibilityLabel={mapSummary}
           cameraRef={c.cameraRef}
+          onLayout={c.onMapLayout}
           hidden={!exploring}
           idleCenter={c.camera.idleCenter}
           idleShouldFollow={c.camera.idleShouldFollow}

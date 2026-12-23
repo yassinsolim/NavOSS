@@ -8,12 +8,12 @@ const {
   withXcodeProject,
 } = require('@expo/config-plugins');
 const { withBuildSourceFile } = require('@expo/config-plugins/build/ios/XcodeProjectFile');
-
+const { withBuildProperties } = require('expo-build-properties');
 const sourceDirectory = path.join(__dirname, '..', 'carplay', 'ios');
 const vehicleArrowSource = path.join(__dirname, '..', 'assets', 'images', 'vehicle-arrow.png');
 const vehicleCarSource = path.join(__dirname, '..', 'assets', 'images', 'vehicle-car.png');
-/** Sources every build needs: the phone's window scene. */
-const phoneSourceFiles = ['NavOSSPhoneSceneDelegate.swift'];
+/** Sources every build needs: none now that non-CarPlay builds use Expo's own scene delegate. */
+const phoneSourceFiles = [];
 /** Every source under `carplay/ios`, copied together into CarPlay builds. */
 const sourceFiles = [
   'NavOSSCarPlayMapViewController.swift',
@@ -24,7 +24,7 @@ const sourceFiles = [
   'NavOSSCarPlayVoiceSearchCoordinator.swift',
   'NavOSSCarPlayVisualHarnessViewController.swift',
   'NavOSSNavigationIntents.swift',
-  ...phoneSourceFiles,
+  'NavOSSPhoneSceneDelegate.swift',
 ];
 
 function configuredApiUrl() {
@@ -57,63 +57,78 @@ function googlePlacesBuildConfiguration(environment = process.env) {
 }
 
 /**
- * Declares the app's scenes in `infoPlist`. Every build gets the phone window scene: UIKit stops an
- * app linked against the iOS 27 SDK at launch unless it adopts the scene life cycle, and the Expo
- * SDK 57 template does not. CarPlay builds add the CarPlay template, Dashboard and instrument
- * cluster scenes to the same manifest; other builds have them removed.
+ * Declares the app's scenes in `infoPlist`. Non-CarPlay builds use Expo's supported SDK 57 scene
+ * delegate (`EXExpoAppSceneDelegate` via `expo-build-properties` `ios.enableSceneSupport`);
+ * CarPlay builds declare `NavOSSPhoneSceneDelegate` alongside the CarPlay template, Dashboard and
+ * instrument-cluster scenes so the phone scene keeps its shipping window move and simulator visual
+ * harness hook.
  */
 function applySceneManifest(infoPlist, carPlayEnabled) {
+  if (!carPlayEnabled) {
+    const manifest = infoPlist.UIApplicationSceneManifest;
+    if (manifest !== undefined) {
+      const configurations = manifest.UISceneConfigurations;
+      if (
+        configurations?.UIWindowSceneSessionRoleApplication?.[0]?.UISceneDelegateClassName ===
+        'NavOSSPhoneSceneDelegate'
+      ) {
+        delete infoPlist.UIApplicationSceneManifest;
+      } else {
+        delete manifest.CPSupportsDashboardNavigationScene;
+        delete manifest.CPSupportsInstrumentClusterNavigationScene;
+        delete configurations?.CPTemplateApplicationSceneSessionRoleApplication;
+        delete configurations?.CPTemplateApplicationDashboardSceneSessionRoleApplication;
+        delete configurations?.CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication;
+        manifest.UIApplicationSupportsMultipleScenes = false;
+      }
+    }
+    return infoPlist;
+  }
+
   const manifest = infoPlist.UIApplicationSceneManifest ?? {};
   const configurations = manifest.UISceneConfigurations ?? {};
-  configurations.UIWindowSceneSessionRoleApplication ??= [
+  configurations.UIWindowSceneSessionRoleApplication = [
     {
       UISceneClassName: 'UIWindowScene',
       UISceneConfigurationName: 'NavOSS Phone',
       UISceneDelegateClassName: 'NavOSSPhoneSceneDelegate',
     },
   ];
-  if (carPlayEnabled) {
-    configurations.CPTemplateApplicationSceneSessionRoleApplication = [
-      {
-        UISceneClassName: 'CPTemplateApplicationScene',
-        UISceneConfigurationName: 'NavOSS CarPlay',
-        UISceneDelegateClassName: 'NavOSSCarPlaySceneDelegate',
-      },
-    ];
-    configurations.CPTemplateApplicationDashboardSceneSessionRoleApplication = [
-      {
-        UISceneClassName: 'CPTemplateApplicationDashboardScene',
-        UISceneConfigurationName: 'NavOSS CarPlay Dashboard',
-        UISceneDelegateClassName: 'NavOSSCarPlayDashboardSceneDelegate',
-      },
-    ];
-    // Instrument-cluster and HUD maps use Apple's public cluster scene (iOS 15.4+) under the same
-    // `carplay-maps` entitlement. The vehicle decides whether a cluster connects.
-    configurations.CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication = [
-      {
-        UISceneClassName: 'CPTemplateApplicationInstrumentClusterScene',
-        UISceneConfigurationName: 'NavOSS CarPlay Instrument Cluster',
-        UISceneDelegateClassName: 'NavOSSCarPlayInstrumentClusterSceneDelegate',
-      },
-    ];
-    manifest.CPSupportsDashboardNavigationScene = true;
-    manifest.CPSupportsInstrumentClusterNavigationScene = true;
-    manifest.UIApplicationSupportsMultipleScenes = true;
-  } else {
-    delete manifest.CPSupportsDashboardNavigationScene;
-    delete manifest.CPSupportsInstrumentClusterNavigationScene;
-    delete configurations.CPTemplateApplicationSceneSessionRoleApplication;
-    delete configurations.CPTemplateApplicationDashboardSceneSessionRoleApplication;
-    delete configurations.CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication;
-    manifest.UIApplicationSupportsMultipleScenes = false;
-  }
+  configurations.CPTemplateApplicationSceneSessionRoleApplication = [
+    {
+      UISceneClassName: 'CPTemplateApplicationScene',
+      UISceneConfigurationName: 'NavOSS CarPlay',
+      UISceneDelegateClassName: 'NavOSSCarPlaySceneDelegate',
+    },
+  ];
+  configurations.CPTemplateApplicationDashboardSceneSessionRoleApplication = [
+    {
+      UISceneClassName: 'CPTemplateApplicationDashboardScene',
+      UISceneConfigurationName: 'NavOSS CarPlay Dashboard',
+      UISceneDelegateClassName: 'NavOSSCarPlayDashboardSceneDelegate',
+    },
+  ];
+  // Instrument-cluster and HUD maps use Apple's public cluster scene (iOS 15.4+) under the same
+  // `carplay-maps` entitlement. The vehicle decides whether a cluster connects.
+  configurations.CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication = [
+    {
+      UISceneClassName: 'CPTemplateApplicationInstrumentClusterScene',
+      UISceneConfigurationName: 'NavOSS CarPlay Instrument Cluster',
+      UISceneDelegateClassName: 'NavOSSCarPlayInstrumentClusterSceneDelegate',
+    },
+  ];
+  manifest.CPSupportsDashboardNavigationScene = true;
+  manifest.CPSupportsInstrumentClusterNavigationScene = true;
+  manifest.UIApplicationSupportsMultipleScenes = true;
   manifest.UISceneConfigurations = configurations;
   infoPlist.UIApplicationSceneManifest = manifest;
   return infoPlist;
 }
 
-// The Expo SDK 57 template starts React Native in `didFinishLaunching`, in a window made before any
-// scene exists. Under the scene life cycle that start no longer sees the URL that opened the app.
+const TEMPLATE_APP_DELEGATE = 'class AppDelegate: ExpoAppDelegate {';
+const EXPO_SCENE_APP_DELEGATE =
+  'class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {';
+const FACTORY_ASSIGNMENT = '    reactNativeFactory = factory';
 const TEMPLATE_REACT_NATIVE_START = `#if os(iOS) || os(tvOS)
     window = UIWindow(frame: UIScreen.main.bounds)
     factory.startReactNative(
@@ -122,32 +137,52 @@ const TEMPLATE_REACT_NATIVE_START = `#if os(iOS) || os(tvOS)
       launchOptions: launchOptions)
 #endif
 `;
-const SCENE_REACT_NATIVE_START =
+const LEGACY_SCENE_REACT_NATIVE_START =
   '    // NavOSSPhoneSceneDelegate starts React Native when the phone scene connects.\n';
 
 /**
- * Sets where React Native starts in `AppDelegate.swift`, both ways, so `expo prebuild --no-clean`
- * can switch flavours. Builds without CarPlay replace the template's start with a marker, and the
- * phone scene starts React Native with the launch options of the scene connection. CarPlay builds
- * keep (or get back) the template start: their phone scene moves the started root view into the
- * scene's window, and must never take the deferred path.
+ * Gives `AppDelegate.swift` back the SDK 57 template React Native start when `expo prebuild
+ * --no-clean` runs over a project an earlier prebuild deferred. A project from before Expo scene
+ * support defers it behind the NavOSS marker, which neither flavour can keep: CarPlay builds need
+ * the template start, and Expo's `ios.enableSceneSupport` only converts the template (it refuses
+ * the marker). CarPlay builds also restore it from Expo's own deferred start; builds without
+ * CarPlay leave that, and anything else, to Expo's scene support.
  */
 function applyReactNativeStart(contents, carPlayEnabled) {
-  const [from, to] = carPlayEnabled
-    ? [SCENE_REACT_NATIVE_START, TEMPLATE_REACT_NATIVE_START]
-    : [TEMPLATE_REACT_NATIVE_START, SCENE_REACT_NATIVE_START];
-  if (contents.includes(to) && !contents.includes(from)) return contents;
-  if (!contents.includes(from) || contents.includes(to)) {
-    throw new Error(
-      'AppDelegate.swift does not contain exactly one Expo SDK 57 React Native start or NavOSS scene start marker.',
-    );
+  const expoSceneSupport = contents.includes(EXPO_SCENE_APP_DELEGATE);
+  if (contents.includes(TEMPLATE_REACT_NATIVE_START) && !expoSceneSupport) {
+    return contents;
   }
-  return contents.replace(from, to);
+  if (contents.includes(LEGACY_SCENE_REACT_NATIVE_START) && (carPlayEnabled || !expoSceneSupport)) {
+    return contents.replace(LEGACY_SCENE_REACT_NATIVE_START, TEMPLATE_REACT_NATIVE_START);
+  }
+  if (!carPlayEnabled) return contents;
+  if (expoSceneSupport) {
+    return contents
+      .replace(EXPO_SCENE_APP_DELEGATE, TEMPLATE_APP_DELEGATE)
+      .replace(
+        `${FACTORY_ASSIGNMENT}\n\n`,
+        `${FACTORY_ASSIGNMENT}\n\n${TEMPLATE_REACT_NATIVE_START}`,
+      );
+  }
+  throw new Error(
+    'AppDelegate.swift does not contain the Expo SDK 57 React Native start or scene support state.',
+  );
 }
 
 function withNavOSSCarPlay(config) {
   const carPlayEnabled = process.env.NAVOSS_CARPLAY_ENABLED === '1';
   const googlePlaces = googlePlacesBuildConfiguration();
+
+  if (!carPlayEnabled) {
+    // Non-CarPlay builds adopt Expo's supported SDK 57 scene lifecycle (`EXExpoAppSceneDelegate`),
+    // which refuses a scene manifest or an AppDelegate start it did not write. Mods run in reverse
+    // order of registration, so registered first it runs after this plugin's Info.plist and
+    // AppDelegate mods: across `--no-clean` switches `applySceneManifest` has cleared any prior
+    // CarPlay/NavOSSPhoneSceneDelegate manifest and `applyReactNativeStart` has put back the
+    // template start before Expo's scene support checks them.
+    config = withBuildProperties(config, { ios: { enableSceneSupport: true } });
+  }
 
   config = withInfoPlist(config, (modConfig) => {
     modConfig.modResults.NavOSSAPIURL = configuredApiUrl();
@@ -188,15 +223,6 @@ function withNavOSSCarPlay(config) {
     return modConfig;
   });
 
-  // The phone scene delegate is part of every build; the CarPlay sources only of CarPlay builds.
-  const copiedSourceFiles = carPlayEnabled ? sourceFiles : phoneSourceFiles;
-  for (const filePath of copiedSourceFiles) {
-    config = withBuildSourceFile(config, {
-      contents: fs.readFileSync(path.join(sourceDirectory, filePath), 'utf8'),
-      filePath,
-      overwrite: true,
-    });
-  }
   config = withAppDelegate(config, (modConfig) => {
     modConfig.modResults.contents = applyReactNativeStart(
       modConfig.modResults.contents,
@@ -204,8 +230,17 @@ function withNavOSSCarPlay(config) {
     );
     return modConfig;
   });
+
   if (!carPlayEnabled) {
     return config;
+  }
+
+  for (const filePath of sourceFiles) {
+    config = withBuildSourceFile(config, {
+      contents: fs.readFileSync(path.join(sourceDirectory, filePath), 'utf8'),
+      filePath,
+      overwrite: true,
+    });
   }
 
   config = withXcodeProject(config, (modConfig) => {

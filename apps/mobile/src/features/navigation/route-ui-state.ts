@@ -261,22 +261,21 @@ const TRIP_END_MESSAGES: Record<NativeTripEndReason, string> = {
 
 /**
  * What the phone says when the navigation core ended a trip on its own: a trip saved before the
- * app was closed that was not restored. Without a word the driver would see guidance vanish. On
- * Android the notice stays until it is dismissed: a relaunch lands straight on the map, often
- * while the driver is still looking elsewhere, and a five-second toast is easily missed. iOS
- * keeps the toast that leaves on its own.
+ * app was closed that was not restored. Without a word the driver would see guidance vanish. The
+ * notice stays until it is dismissed: a relaunch lands straight on the map, often while the
+ * driver is still looking elsewhere, and a toast that leaves on its own is easily missed. A trip
+ * that had reached its destination is an arrival, and says so.
  */
 export function tripEndNotice(
   reason: NativeTripEndReason | undefined,
-  platform: 'android' | 'ios',
-): { message: string; title: string; tone: 'info'; untilDismissed: boolean } | undefined {
+): { message: string; title: string; tone: 'info'; untilDismissed: true } | undefined {
   // A reason this build has no words for (sent by a newer core) says nothing.
   if (reason === undefined || !Object.hasOwn(TRIP_END_MESSAGES, reason)) return undefined;
   return {
     message: TRIP_END_MESSAGES[reason],
-    title: 'Trip ended',
+    title: reason === 'restored-trip-arrived' ? "You've arrived" : 'Trip ended',
     tone: 'info',
-    untilDismissed: platform === 'android',
+    untilDismissed: true,
   };
 }
 

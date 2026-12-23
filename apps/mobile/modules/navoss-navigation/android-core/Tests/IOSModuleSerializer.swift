@@ -4,9 +4,10 @@ import Foundation
 
 // The iOS module's serializers (`ios/NavOSSNavigationModule.swift`, `serialize(_ state:)` through
 // the end of the class), copied verbatim except for the community alert payload, which Android
-// does not have. They write the JSON the phone receives today; the facade must write the same.
-// When the module's serializers change, copy them again and regenerate the golden files
-// (`NAVOSS_REGENERATE_GOLDEN=1`).
+// does not have. They write the JSON the phone receives today; the facade must write the same,
+// plus `simulated` on a Simulate drive trip, which iOS never has
+// (`testEverySnapshotOfASimulatedTripSaysSo`). When the module's serializers change, copy them
+// again and regenerate the golden files (`NAVOSS_REGENERATE_GOLDEN=1`).
 enum IOSModuleSerializer {
   static func serialize(_ state: NavOSSNavigationServiceState) -> [String: Any] {
     let snapshot = state.navigation
@@ -31,6 +32,9 @@ enum IOSModuleSerializer {
     }
     if let tripPause = state.tripPause {
       payload["tripPause"] = tripPause.rawValue
+    }
+    if state.rerouteDeclined {
+      payload["rerouteDeclined"] = true
     }
     // Android has no community reports: `NavOSSCommunityBridge.navigationAlertsPayload()` omitted.
 
@@ -76,6 +80,10 @@ enum IOSModuleSerializer {
     }
     if let rawCourseDegrees = snapshot.rawCourseDegrees {
       payload["rawCourseDegrees"] = rawCourseDegrees
+    }
+    if let fixTimestamp = snapshot.fixTimestamp {
+      payload["fixTimestampMs"] = Date(timeIntervalSinceReferenceDate: fixTimestamp)
+        .timeIntervalSince1970 * 1_000
     }
     if let distanceFromRouteMeters = snapshot.distanceFromRouteMeters {
       payload["distanceFromRouteMeters"] = distanceFromRouteMeters

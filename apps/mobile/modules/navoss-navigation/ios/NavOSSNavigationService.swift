@@ -168,6 +168,11 @@ public final class NavOSSNavigationService: NSObject, CLLocationManagerDelegate,
 (guidanceAudio.owesRelease, guidanceAudio.hasPrompts, isCarPlayVoiceInputActive)
   }
 
+  /// Simulator proof only: distinguish an applied decline from an offer that expired.
+  public var rerouteDeclinedTestState: Bool {
+    engine.currentState().rerouteDeclined
+  }
+
   /// Simulator harness only: speaks the camera alert on demand to exercise audio-session
   /// activation and release. Real alerts come from `NavigationSafetyCameraMonitor`.
   public func announceSafetyCamera() {

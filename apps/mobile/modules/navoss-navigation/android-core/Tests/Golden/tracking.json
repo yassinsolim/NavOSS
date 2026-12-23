@@ -1,6 +1,7 @@
 {
   "currentRoadName" : "Deerfoot Trail SE",
   "distanceFromRouteMeters" : 2.806491884401961,
+  "fixTimestampMs" : 1800000059000,
   "guidance" : {
     "distanceToManeuverMeters" : 1548.4003980614032,
     "durationToManeuverSeconds" : 63.66380476925453,

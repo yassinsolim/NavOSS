@@ -120,7 +120,7 @@ describe('a restored trip off its route', () => {
     expect(
       pausedTripBanner({ matchStatus: 'matched', resuming: false, tripPause: 'locating' }),
     ).toEqual(resuming);
-    // A guided trip, on its route or departing mid-trip (as on main): the maneuver banner instead.
+    // A guided trip, on its route or just departed from it: the maneuver banner instead.
     expect(pausedTripBanner({ matchStatus: 'matched', resuming: false })).toBeUndefined();
     expect(pausedTripBanner({ matchStatus: 'off-route', resuming: false })).toBeUndefined();
   });
@@ -138,7 +138,7 @@ describe('a restored trip off its route', () => {
     expect(hasNoRouteGuidance({ ...tracking, isOffRoute: false, tripPause: 'locating' })).toBe(
       true,
     );
-    // A mid-trip departure (guided, or between guidance and a reroute) is not a pause.
+    // A departure the core has not paused (its first five seconds) is not a pause.
     expect(hasNoRouteGuidance({ ...tracking, isOffRoute: true })).toBe(false);
     expect(
       tripNotice({
@@ -163,6 +163,38 @@ describe('a restored trip off its route', () => {
       })?.title,
     ).toBe('Resuming your trip');
     expect(hasNoRouteGuidance(undefined)).toBe(false);
+  });
+});
+
+describe('a departure that outlasts the route guidance', () => {
+  const leaving = { isOffRoute: true, phase: 'tracking' as const };
+
+  it('shows the trip off route once the core pauses it, never the route it left', () => {
+    for (const [tripPause, message] of [
+      ['rerouting', 'Finding a new route'],
+      ['proceed-to-route', 'Finding a way back to your route'],
+    ] as const) {
+      expect(hasNoRouteGuidance({ ...leaving, tripPause })).toBe(true);
+      expect(pausedTripBanner({ matchStatus: 'off-route', resuming: false, tripPause })).toEqual({
+        message,
+        title: 'Off route',
+      });
+    }
+  });
+
+  it('tells a driver who kept the route when offered another to drive back to it', () => {
+    const declined = { matchStatus: 'off-route' as const, rerouteDeclined: true };
+    for (const resuming of [false, true]) {
+      expect(pausedTripBanner({ ...declined, resuming, tripPause: 'proceed-to-route' })).toEqual({
+        message: 'Drive back to your route',
+        title: 'Off route',
+      });
+    }
+    // A request made after the decline is a new route being found.
+    expect(pausedTripBanner({ ...declined, resuming: false, tripPause: 'rerouting' })).toEqual({
+      message: 'Finding a new route',
+      title: 'Off route',
+    });
   });
 });
 

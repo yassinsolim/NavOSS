@@ -26,8 +26,12 @@ through one small boundary:
   `modules/navoss-navigation/index.ts`, so the Android Expo module passes the JS object through as
   JSON and hands the snapshot JSON back to JS without touching a field.
 
-The Kotlin side owns everything Android-specific: the location provider, text-to-speech and audio
-focus, the foreground service, the one-second timer, HTTP, persistence and preferences storage.
+The Kotlin side owns everything Android-specific: the location provider (platform `LocationManager`
+for active trips, plus `IdleLocationSource` when `hasPlayServicesLocation()` reports Google Play
+services unavailable so idle map lookups and watches bypass `expo-location` up front, with
+Android's mock-location flag as `mocked`, as `expo-location` reports it),
+text-to-speech and audio focus, the foreground service, the one-second timer, HTTP, persistence
+and preferences storage.
 
 ## Versioning
 
@@ -39,7 +43,13 @@ callback, a JSON key or an error code changes meaning. The JS contract version (
 build its capabilities from the core it actually loaded.
 An added optional snapshot key changes neither: the Kotlin side passes the snapshot JSON through
 untouched, and JS reading an older core finds the key absent and behaves as before
-(`rawCourseDegrees` was added this way under ABI 2 and contract v11).
+(`rawCourseDegrees` was added this way under ABI 2 and contract v11, and so were `fixTimestampMs`,
+the time the trip's raw fix was measured, `rerouteDeclined`, set after "Keep mine" until a
+new offer, a rejoin or a mode change, and `simulated`, set on every snapshot of a trip the host
+started for Simulate drive until it is cleared or replaced; see "Set route"). Its input, the trip
+record's optional `simulated` key, is ignored by an older core; JS then takes that drive's fixes
+for the phone's own, so the library must be rebuilt (`apps/mobile/scripts/build-android-core.sh`)
+with the Kotlin host that sends the key.
 
 Version 2 (review of the first implementation) changed, against version 1:
 
@@ -115,6 +125,12 @@ decodes it with the same rules as the iOS module's `CarPlayTripRecord` (Expo rec
 | `speedLimitsKph[]`, `steps[].roundaboutExit` | JS numbers (Kotlin maps hold `Double`), rounded to nearest, halves away from zero, as Expo does          | `Int`                                                                                                            |
 
 So the Android module's only mapping is `JSONObject(map).toString()` of the record Expo hands it.
+The one key that is not the JS record's is the host's own: the trip `NavigationRuntime` starts for
+Simulate drive carries `"simulated": true` (absent, `null` or `false` means a live trip). The core
+keeps it with the trip, set and cleared under the engine lock together with the trip itself, and
+every snapshot of that trip says `"simulated": true`, through arrival until the trip is cleared or
+another starts. Because the core writes it when it makes the snapshot, it stays right for a
+snapshot that reaches JS after End, when the host's own simulated-trip flag has already cleared.
 A trip that decodes but fails the core's validation (`NavOSSCarPlayTrip.isValid`) is an
 `invalid-route` error, as on iOS.
 
@@ -175,7 +191,9 @@ Every call that returns a snapshot, and the `onStateChanged` callback, produce a
   without `category`, waypoints with it, lanes as `active`/`valid`/`validIndication`,
   `traffic.oldestObservedAt` as ISO 8601 without fractional seconds);
 - `communityReportAlert` and `stillTherePrompt` are never present: Android has no community
-  reports (they need Apple App Attest), and JS already treats them as optional.
+  reports (they need Apple App Attest), and JS already treats them as optional;
+- `simulated` (only ever `true`) is the one key the iOS module never writes: only Android's
+  Simulate drive sets it ("Set route").
 
 Golden files in `android-core/Tests/Golden` pin these shapes; they were generated from the iOS
 module's serializers and are compared key for key by the macOS tests.
@@ -551,8 +569,8 @@ The composite action `.github/actions/build-android-core` is the one implementat
    `Package.swift`, `ios/Core/**`, `android-core/Facade/**`, `android-core/JNI/**`,
    `build-android-core.sh`, `android-core-toolchain.env`, the action itself and
    `install-toolchain-linux.sh`. The release workflow passes `library-cache: false` and always
-   compiles: the build is not reproducible and the checks are structural, so a stale or poisoned
-   cache entry would otherwise be signed. A cache entry is only as trustworthy as the run that
+   compiles: the checks are structural and a cached build is not compared with a fresh one, so a
+   stale or poisoned cache entry would otherwise be signed. A cache entry is only as trustworthy as the run that
    saved it; GitHub scopes entries to the branch that made them (pull requests cannot write
    `main`'s), which is why CI may use them and a release may not;
 3. installs NDK r30 with `sdkmanager` and fails unless its `source.properties` revision is the
@@ -646,6 +664,25 @@ keeps between runs (release: 10.5 of 12 minutes warm); the release leg adds R8. 
 parallel, so the Android check takes as long as the release leg. One job building both variants took 19.5 minutes, so they
 run as two parallel legs. The core libraries' cache entry is about 24 MB.
 
-`swift build` is not byte-reproducible: two runners building the same commit produced different
-`libNavOSSCore.so` checksums. Every check therefore compares the APK with the libraries that job
-verified, and the release notes give the checksum of the shipped library.
+### Reproducibility and ICU footprint
+
+`build-android-core.sh` remaps package and scratch paths (`-file-prefix-map`, `-debug-prefix-map`),
+sets `ZERO_AR_DATE=1`, links with `--build-id=none`, and turns off incremental LLVM code
+generation (`-disable-incremental-llvm-codegen`). Without that last flag each object's
+`.swift_modhash` (one 16-byte hash per source file, used only to skip unchanged code generation)
+differed between checkouts even with the prefix maps; with it the section is left zeroed. On
+2026-12-23 two clean builds of the same commit from different checkout and scratch paths (macOS,
+Swift 6.4.3, NDK r30) gave byte-identical copies of all 18 libraries. A Linux runner has not been
+compared with a Mac. Every check still compares the APK with the libraries that job verified, and
+the release notes record the checksum of the shipped library.
+
+Dropping `libFoundationInternationalization.so` and `lib_FoundationICU.so` (~40 MB of the release
+APK) requires migrating the Android core subset from `import Foundation` to `FoundationEssentials`
+and replacing the remaining ICU-backed APIs in `ios/Core` and `android-core/Facade`:
+`CarPlayDestinations.swift` (`Locale(identifier: "en_CA")` + diacritic folding),
+`CarPlayGuidancePresentation.swift` (`Locale`, `DateFormatter`, `NumberFormatter`, `String(format:)`),
+`CarPlayTrip.swift` (`Measurement<UnitLength>`, `ISO8601DateFormatter`),
+`NavigationSpeechPlanner.swift` (`String(format:)`), `VoiceDestinationQuery.swift` (`Locale`), and
+`NavOSSCoreJSON.swift` (`Date.ISO8601FormatStyle()`). Until those files (owned by the shared Swift
+core) are migrated and verified against the golden replay, `libFoundationInternationalization.so`
+and `lib_FoundationICU.so` remain in the NEEDED closure.

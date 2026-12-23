@@ -4,6 +4,13 @@ internal import NavOSSNavigation
 import UIKit
 
 #if targetEnvironment(simulator)
+private final class NavOSSCarPlayProofChromeView: UIView {
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    let target = super.hitTest(point, with: event)
+    return target === self ? nil : target
+  }
+}
+
 /// The phone scene looks this class up by its Objective-C name (see `NavOSSSimulatorLaunchRoot`).
 @MainActor
 @objc(NavOSSCarPlayVisualHarnessViewController)
@@ -32,12 +39,26 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
     "free-drive-open", "free-drive-straight", "free-drive-turn", "free-drive-stopped",
     "free-drive-panned", "free-drive-recenter", "free-drive-north-up", "free-drive-no-fix",
     "free-drive-go", "free-drive-end", "free-drive-dashboard", "free-drive-end-without-heading",
+    "restore-2-automatic", "restore-3-ask-first-accept", "restore-3-ask-first-decline",
+    "restore-4-keep-route", "restore-7b-early-progress",
+    "departure-automatic", "departure-ask-first-accept", "departure-ask-first-decline",
+    "departure-keep-route",
   ]
 
   private let mapViewController = NavOSSCarPlayMapViewController()
   private let isDarkAppearance =
     ProcessInfo.processInfo.environment["NAVOSS_CARPLAY_VISUAL_APPEARANCE"] == "dark"
   private let scenario: String
+  private var isLiveTripProof: Bool {
+    scenario.hasPrefix("restore-") || scenario.hasPrefix("departure-")
+  }
+  private var proofChromeHost: UIView?
+  private var proofObservers: [NSObjectProtocol] = []
+  private var proofLastState: NavOSSCarPlayState?
+  private var proofLastLive: NavOSSCarPlayLiveGuidance?
+  private var proofLastRerouteDeclined: Bool?
+  private var proofSeedTripID: String?
+  private var proofMode: NavOSSRerouteMode?
 
   init(scenario: String) {
     self.scenario = scenario
@@ -66,7 +87,7 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
 
     // Free-drive scenarios feed synthetic fixes through the map's own free-drive path instead of
     // the simulator's location.
-    mapViewController.usesDeviceLocation = !scenario.hasPrefix("free-drive-")
+    mapViewController.usesDeviceLocation = !scenario.hasPrefix("free-drive-") && !isLiveTripProof
     mapViewController.setIdleLocationTrackingEnabled(false)
     addChild(mapViewController)
     mapViewController.view.frame = view.bounds
@@ -80,6 +101,10 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
   }
 
   private func renderScenario() {
+    if isLiveTripProof {
+      runLiveTripProofScenario()
+      return
+    }
     let route = Self.route
     let alternateRoute = route.enumerated().map { index, coordinate in
       NavOSSCarPlayCoordinate(
@@ -606,6 +631,128 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
     }
   }
 
+  // MARK: Live restore / departure proof
+
+  /// Unlike the static card fixtures, these scenarios observe the real service and trip store.
+  /// The runner starts the fixture trip, supplies CoreLocation simulator fixes, kills/relaunches
+  /// the process for restore cases, and taps the proposal actions on this actual map surface.
+  private func runLiveTripProofScenario() {
+    guard proofObservers.isEmpty else {
+      renderLiveTripProof()
+      return
+    }
+    let environment = ProcessInfo.processInfo.environment
+    guard let rawMode = environment["NAVOSS_CARPLAY_PROOF_MODE"],
+      let mode = NavOSSRerouteMode(rawValue: rawMode),
+      let phase = environment["NAVOSS_CARPLAY_PROOF_PHASE"], ["seed", "observe"].contains(phase)
+    else {
+      print("NAVOSS_CARPLAY_VISUAL_FAILED \(scenario): missing proof mode/phase")
+      fflush(stdout)
+      return
+    }
+    proofMode = mode
+    useCarPlayFrame(CGSize(width: 800, height: 480), guidanceCardInset: 300)
+    mapViewController.applyMapPreferences(showsPointsOfInterest: true, vehicleMarker: .arrow)
+    let chrome = NavOSSCarPlayProofChromeView(frame: mapViewController.view.bounds)
+    chrome.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    mapViewController.view.addSubview(chrome)
+    proofChromeHost = chrome
+
+    NavOSSNavigationPreferencesStore.shared.setRerouteMode(mode)
+    let service = NavOSSNavigationService.shared
+    service.setCarPlayConnected(true, scene: "visual-proof")
+    if phase == "seed" {
+      service.clearNavigation()
+      do {
+        try service.startNavigation(Self.turnTrip)
+      } catch {
+        print("NAVOSS_CARPLAY_VISUAL_FAILED \(scenario): seed trip did not start (\(error))")
+        return
+      }
+    }
+    proofSeedTripID = NavOSSCarPlayTripStore.shared.snapshot().trip?.id
+    for name in [Notification.Name.navOSSCarPlayStateDidChange, .navOSSNavigationSnapshotDidChange] {
+      proofObservers.append(
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+          [weak self] _ in
+          MainActor.assumeIsolated { self?.renderLiveTripProof() }
+        })
+    }
+    renderLiveTripProof()
+  }
+
+  private func renderLiveTripProof() {
+    let state = NavOSSCarPlayTripStore.shared.snapshot()
+    let service = NavOSSNavigationService.shared
+    let live = service.carPlayLiveGuidance()
+    let rerouteDeclined = service.rerouteDeclinedTestState
+    guard state != proofLastState || live != proofLastLive
+      || rerouteDeclined != proofLastRerouteDeclined
+    else { return }
+    proofLastState = state
+    proofLastLive = live
+    proofLastRerouteDeclined = rerouteDeclined
+    navOSSCarPlayDisplayNavigationState(state, live: live, on: mapViewController)
+    proofChromeHost?.subviews.forEach { $0.removeFromSuperview() }
+    if let trip = state.trip, let guidance = state.guidance {
+      showMockCard(trip: trip, guidance: guidance)
+    } else if let pause = state.tripPause {
+      showMockPauseCard(navOSSCarPlayTripPauseDescription(pause))
+    } else {
+      showMockAlert(title: "No active trip", subtitle: "Navigation has ended.", actions: ["Close"])
+    }
+    if let proposal = live.rerouteProposal {
+      let text = navOSSCarPlayRerouteProposalText(proposal)
+      showMockAlert(title: text.title, subtitle: text.subtitle, actions: ["Use new route", "Keep mine"]) {
+        index in
+        let accepted = index == 0
+          ? service.acceptRerouteProposal(id: proposal.id)
+          : service.declineRerouteProposal(id: proposal.id)
+        let action = index == 0 ? "accept" : "decline"
+        print(
+          "NAVOSS_CARPLAY_PROOF_DECISION \(accepted ? "applied" : "rejected")"
+            + " action=\(action) proposal=\(proposal.id) index=\(index)")
+        fflush(stdout)
+      }
+    }
+    let pausedMapClean = state.tripPause == nil
+      || (mapViewController.currentRoadNameReadout == nil
+        && mapViewController.speedLimitReadoutFrame == nil
+        && mapViewController.maneuverArrowPointCount == 0)
+    let message: [String: Any] = [
+      "scenario": scenario, "mode": proofMode?.rawValue ?? "",
+      "trip": state.trip != nil, "navigating": state.isNavigating,
+      "guidance": state.guidance != nil, "pause": state.tripPause?.rawValue ?? "",
+      "position": state.position != nil, "proposal": live.rerouteProposal != nil,
+      "proposalID": live.rerouteProposal?.id ?? "", "rerouteDeclined": rerouteDeclined,
+      "routeChanged": state.trip.map { $0.id != proofSeedTripID } ?? false,
+      "checkpointReady": state.routeProgress >= 0.08 && state.routeProgress < 0.3,
+      "pausedMapClean": pausedMapClean,
+    ]
+    guard let data = try? JSONSerialization.data(withJSONObject: message, options: [.sortedKeys]),
+      let json = String(data: data, encoding: .utf8)
+    else {
+      print("NAVOSS_CARPLAY_VISUAL_FAILED \(scenario): could not encode proof state")
+      fflush(stdout)
+      return
+    }
+    reportMapFrame()
+    print("NAVOSS_CARPLAY_PROOF_STATE \(json)")
+    fflush(stdout)
+  }
+
+  private func reportMapFrame() {
+    // Screenshot pixels, using the same map-frame convention as every other visual scenario.
+    let map = mapViewController
+    let mapFrame = map.view.convert(map.view.bounds, to: nil)
+    let pixelsPerPoint = view.window?.screen.scale ?? traitCollection.displayScale
+    let frameJSON = [mapFrame.minX, mapFrame.minY, mapFrame.width, mapFrame.height]
+      .map { String(Int(($0 * pixelsPerPoint).rounded())) }
+    print(
+      "NAVOSS_CARPLAY_VISUAL_MAP_FRAME {\"x\":\(frameJSON[0]),\"y\":\(frameJSON[1]),"
+        + "\"width\":\(frameJSON[2]),\"height\":\(frameJSON[3])}")
+  }
+
   /// Lays the map out at a CarPlay display size, scaled to fit the phone. A guidance card inset
   /// simulates the left column CarPlay keeps for the card and ETA bar, and the right column its map
   /// buttons take, as live safe-area insets; the mock buttons show where they are drawn.
@@ -642,24 +789,12 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
     speeding: NavOSSSpeedingState = .unknown,
     currentRoadName: String? = nil
   ) {
-    let presentation = navOSSCarPlayGuidancePresentation(trip: trip, guidance: guidance)
-    mapViewController.display(
-      route: trip.geometry,
-      routeId: trip.id,
-      activeGuidance: true,
-      position: position,
-      routeProgress: progress,
-      distanceToManeuverMeters: guidance.distanceToManeuverMeters,
-      speedLimitKph: speedLimitKph,
-      overlay: NavOSSCarPlayGuidanceOverlay(
-        maneuverArrow: presentation.map {
-          navOSSCarPlayManeuverArrow(trip: trip, maneuverStepIndex: $0.primary.stepIndex)
-        } ?? [],
-        currentRoadName: currentRoadName ?? presentation?.currentRoadName,
-        congestion: trip.congestion,
-        speeding: speeding
-      )
-    )
+    navOSSCarPlayDisplayNavigationState(
+      NavOSSCarPlayState(
+        connected: true, guidance: guidance, position: position, routeProgress: progress, trip: trip),
+      live: NavOSSCarPlayLiveGuidance(
+        currentRoadName: currentRoadName, speedLimitKph: speedLimitKph, speedingState: speeding),
+      on: mapViewController)
   }
 
   // MARK: Recorded routes
@@ -989,19 +1124,23 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
         courseDegrees: 90, speedMetersPerSecond: 12,
         source: Self.capturedNow),
       routeProgress: 0.2, trip: trip, tripPause: pause)
-    guard state.isNavigating else {
+    guard state.isNavigating, let position = state.position else {
       print("NAVOSS_CARPLAY_VISUAL_FAILED \(scenario): a paused trip is not under way")
       fflush(stdout)
       return
     }
-    // As `NavOSSCarPlaySceneDelegate` does with no guidance and the core's live readouts
-    // withheld for a trip without a maneuver.
-    mapViewController.display(
-      route: trip.geometry, routeId: trip.id, activeGuidance: state.isNavigating,
-      position: state.position, routeProgress: state.routeProgress,
-      distanceToManeuverMeters: state.guidance?.distanceToManeuverMeters, speedLimitKph: nil,
-      overlay: NavOSSCarPlayGuidanceOverlay(
-        maneuverArrow: [], currentRoadName: nil, congestion: trip.congestion, speeding: .unknown))
+    // First draw a maneuver and its road/limit, then take the real production paused branch.
+    // Nonempty live values deliberately model an out-of-order read; reconstructing nil inputs
+    // here would let a scene-delegate regression pass.
+    renderGuidance(
+      trip: trip, guidance: Self.guidance(stepIndex: 0, toManeuver: 250, remaining: 1_000),
+      position: position, progress: state.routeProgress, speedLimitKph: 50,
+      speeding: .overLimit, currentRoadName: "Stale fixture road")
+    navOSSCarPlayDisplayNavigationState(
+      state,
+      live: NavOSSCarPlayLiveGuidance(
+        currentRoadName: "Stale fixture road", speedLimitKph: 50, speedingState: .overLimit),
+      on: mapViewController)
     showMockPauseCard(navOSSCarPlayTripPauseDescription(pause))
     if pause == .proceedToRoute {
       let text = navOSSCarPlayRerouteProposalText(
@@ -1148,7 +1287,7 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
 
   // MARK: Mock CarPlay chrome (harness only)
 
-  private var mockHost: UIView { mapViewController.view }
+  private var mockHost: UIView { proofChromeHost ?? mapViewController.view }
 
   private func mockLabel(_ text: String, size: CGFloat, weight: UIFont.Weight, color: UIColor = .white)
     -> UILabel
@@ -1360,7 +1499,9 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
     addMockBadge(to: mockHost)
   }
 
-  private func showMockAlert(title: String, subtitle: String, actions: [String]) {
+  private func showMockAlert(
+    title: String, subtitle: String, actions: [String], onAction: ((Int) -> Void)? = nil
+  ) {
     let host = mockHost
     let alert = UIView(frame: CGRect(x: host.bounds.width / 2 - 170, y: 20, width: 340, height: 120))
     alert.backgroundColor = UIColor(white: 0.12, alpha: 0.97)
@@ -1384,6 +1525,12 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
       button.clipsToBounds = true
       button.frame = CGRect(x: 10 + CGFloat(index) * (width + 8), y: 70, width: width, height: 38)
       alert.addSubview(button)
+      if let onAction {
+        let control = UIButton(frame: button.frame)
+        control.accessibilityLabel = action
+        control.addAction(UIAction { _ in onAction(index) }, for: .touchUpInside)
+        alert.addSubview(control)
+      }
     }
     addMockBadge(to: host)
   }
@@ -2254,15 +2401,7 @@ final class NavOSSCarPlayVisualHarnessViewController: UIViewController, NavOSSSi
     }
     view.accessibilityLabel = "CarPlay visual \(scenario) ready"
     view.isAccessibilityElement = true
-    // Where the CarPlay map sits in the screenshot, in pixels, so the validator measures positions
-    // against the map itself rather than guessing it from the letterbox around it.
-    let mapFrame = map.view.convert(map.view.bounds, to: nil)
-    let pixelsPerPoint = view.window?.screen.scale ?? traitCollection.displayScale
-    let frameJSON = [mapFrame.minX, mapFrame.minY, mapFrame.width, mapFrame.height]
-      .map { String(Int(($0 * pixelsPerPoint).rounded())) }
-    print(
-      "NAVOSS_CARPLAY_VISUAL_MAP_FRAME {\"x\":\(frameJSON[0]),\"y\":\(frameJSON[1]),"
-        + "\"width\":\(frameJSON[2]),\"height\":\(frameJSON[3])}")
+    reportMapFrame()
     // The validator redirects this to a file, where stdout is block buffered, so a few bytes would
     // otherwise sit unwritten until the process exits.
     print("NAVOSS_CARPLAY_VISUAL_READY \(scenario)")

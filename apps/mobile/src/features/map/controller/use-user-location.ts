@@ -47,8 +47,10 @@ import {
   type RouteOriginSample,
   type RouteRequestOrigin,
 } from '@/features/navigation/route-origin';
+import NavOSSNavigation from '../../../../modules/navoss-navigation';
 import {
   getLocationAvailability,
+  locationObjectFromIdleFix,
   type NativeNavigationSnapshot,
 } from '@/features/navigation/native-navigation';
 import { RouteOriginUnavailableError } from '@/features/navigation/route-ui-state';
@@ -56,6 +58,42 @@ import { tripVehicleCourseDegrees } from '@/features/navigation/vehicle-heading'
 import { createValueStore, type ValueStore } from '@/lib/value-store';
 import { IS_ANDROID } from '@/lib/device-copy';
 
+function usesNativeAospLocation(): boolean {
+  return IS_ANDROID && NavOSSNavigation.hasPlayServicesLocation?.() === false;
+}
+
+async function lastKnownLocation(options: {
+  maxAge: number;
+  requiredAccuracy: number;
+}): Promise<Location.LocationObject | null> {
+  if (usesNativeAospLocation()) {
+    const nativeFix = await NavOSSNavigation.getLastKnownLocation?.(
+      options.maxAge,
+      options.requiredAccuracy,
+    );
+    return nativeFix == null ? null : locationObjectFromIdleFix(nativeFix);
+  }
+  return Location.getLastKnownPositionAsync(options);
+}
+
+async function currentPositionLocation(
+  options: Location.LocationOptions,
+  timeoutMs = 15_000,
+): Promise<Location.LocationObject> {
+  if (usesNativeAospLocation()) {
+    const nativeFix = await NavOSSNavigation.getCurrentLocation?.(timeoutMs);
+    if (nativeFix == null) throw new Error('Current location unavailable');
+    return locationObjectFromIdleFix(nativeFix);
+  }
+  return Location.getCurrentPositionAsync(options);
+}
+
+async function hasLocationServicesEnabled(): Promise<boolean> {
+  if (usesNativeAospLocation()) {
+    return getLocationAvailability() !== 'location-off';
+  }
+  return Location.hasServicesEnabledAsync();
+}
 /** The first-fix effect's permission request: once per session on Android (see the helper). */
 const automaticLocationPermission = mapLocationPermissionRequest(
   IS_ANDROID,
@@ -110,7 +148,7 @@ export interface UserLocation {
     started: LookupLedger,
     location: Location.LocationObject | undefined,
   ) => ReturnType<typeof lookupOutcome>;
-  /** Mirrors the navigation core's snapshot while a trip is active. */
+  /** Mirrors the navigation core's snapshot while a trip is active; a simulated drive's (the snapshot's `simulated`) fixes are not where the phone is. */
   setNavigationFix: (snapshot: NativeNavigationSnapshot) => void;
   userCoordinate: Coordinate | undefined;
   /** Course over ground: direction of travel, available only while moving. */
@@ -139,7 +177,8 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
   const [userHeading, setUserHeading] = useState(0);
   const [deviceHasNoGps, setDeviceHasNoGps] = useState(false);
 
-  // Read again whenever the app returns, since location may have been switched on meanwhile.
+  // Watch live provider/mode broadcasts (Quick Settings toggles while foregrounded) and re-read
+  // whenever the app returns from Settings.
   useEffect(() => {
     if (!IS_ANDROID) return;
     let cancelled = false;
@@ -148,16 +187,34 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
         (status) => {
           if (!cancelled) setDeviceHasNoGps(deviceLacksGps(status));
         },
-        () => undefined,
+        () => {
+          if (!cancelled) setDeviceHasNoGps(getLocationAvailability() === 'no-gps');
+        },
       );
     };
     read();
-    const subscription = AppState.addEventListener('change', (state) => {
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') read();
     });
+    const availabilitySubscription = NavOSSNavigation.addListener(
+      'onLocationAvailabilityChanged',
+      ({ availability }) => {
+        if (cancelled) return;
+        setDeviceHasNoGps(availability === 'no-gps');
+        if (availability === 'location-off') {
+          setLocationState((current) =>
+            current === 'visible' || current === 'locating' ? 'error' : current,
+          );
+        } else if (availability === 'permission-denied') {
+          setLocationPermission('denied');
+          setLocationState('denied');
+        }
+      },
+    );
     return () => {
       cancelled = true;
-      subscription.remove();
+      appStateSubscription.remove();
+      availabilitySubscription.remove();
     };
   }, []);
 
@@ -224,7 +281,7 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
       );
     }
 
-    const lastKnown = await Location.getLastKnownPositionAsync({
+    const lastKnown = await lastKnownLocation({
       maxAge: 15_000,
       requiredAccuracy: 100,
     });
@@ -232,9 +289,8 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
       lastKnown ??
       (await currentLocationFix(
         {
-          currentPosition: () =>
-            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-          servicesEnabled: Location.hasServicesEnabledAsync,
+          currentPosition: () => currentPositionLocation({ accuracy: Location.Accuracy.High }),
+          servicesEnabled: hasLocationServicesEnabled,
         },
         IS_ANDROID,
       ));
@@ -295,9 +351,8 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
       }
       const location = await currentLocationFix(
         {
-          currentPosition: () =>
-            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-          servicesEnabled: Location.hasServicesEnabledAsync,
+          currentPosition: () => currentPositionLocation({ accuracy: Location.Accuracy.High }),
+          servicesEnabled: hasLocationServicesEnabled,
         },
         IS_ANDROID,
       );
@@ -313,7 +368,9 @@ export function useUserLocation(coverage: ServerCoverage | undefined): UserLocat
   };
 
   const setNavigationFix = (snapshot: NativeNavigationSnapshot) => {
-    freeDriveTrackStore.set(trackWithTripSnapshot(freeDriveTrackStore.get(), snapshot));
+    freeDriveTrackStore.set(
+      trackWithTripSnapshot(freeDriveTrackStore.get(), snapshot, { nowMs: Date.now() }),
+    );
     if (snapshot.rawCoordinate !== undefined) setUserCoordinate(snapshot.rawCoordinate);
     const course = tripVehicleCourseDegrees(snapshot);
     if (course !== undefined) setUserHeading(course);
@@ -400,12 +457,9 @@ export function useLocationWatches(
         const started = onLookupStarted();
         stopFirstFixSearchRef.current = findFirstFix<Location.LocationObject>(
           {
-            lastKnown: () =>
-              Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 500 }),
+            lastKnown: () => lastKnownLocation({ maxAge: 60_000, requiredAccuracy: 500 }),
             lookup: () =>
-              Location.getCurrentPositionAsync(
-                automaticLocationOptions(Location.Accuracy.Balanced),
-              ),
+              currentPositionLocation(automaticLocationOptions(Location.Accuracy.Balanced)),
           },
           {
             onFix: (position) => {
@@ -455,21 +509,40 @@ export function useLocationWatches(
   useEffect(() => {
     if (!watchIdlePosition) return;
     let active = true;
-    let subscription: Location.LocationSubscription | undefined;
-    void Location.watchPositionAsync(
-      phoneIdleLocationWatchOptions(Location.Accuracy.High),
-      (position) => {
-        if (active) onWatchFix(position);
-      },
-    )
-      .then((nextSubscription) => {
-        if (active) subscription = nextSubscription;
-        else nextSubscription.remove();
-      })
-      .catch(() => undefined);
+    let expoSubscription: Location.LocationSubscription | undefined;
+    let nativeSubscription: { remove: () => void } | undefined;
+    let nativeWatchStarted = false;
+    if (usesNativeAospLocation()) {
+      // AOSP / disabled Google Play services: expo-location hangs without rejecting, so subscribe
+      // directly to the platform LocationManager watch up front.
+      if (NavOSSNavigation.startIdleLocationWatch !== undefined) {
+        nativeSubscription = NavOSSNavigation.addListener('onIdleLocation', (fix) => {
+          if (active) onWatchFix(locationObjectFromIdleFix(fix));
+        });
+        nativeWatchStarted = NavOSSNavigation.startIdleLocationWatch();
+        if (!nativeWatchStarted) {
+          nativeSubscription.remove();
+          nativeSubscription = undefined;
+        }
+      }
+    } else {
+      void Location.watchPositionAsync(
+        phoneIdleLocationWatchOptions(Location.Accuracy.High),
+        (position) => {
+          if (active) onWatchFix(position);
+        },
+      )
+        .then((nextSubscription) => {
+          if (active) expoSubscription = nextSubscription;
+          else nextSubscription.remove();
+        })
+        .catch(() => undefined);
+    }
     return () => {
       active = false;
-      subscription?.remove();
+      expoSubscription?.remove();
+      nativeSubscription?.remove();
+      if (nativeWatchStarted) NavOSSNavigation.stopIdleLocationWatch?.();
     };
   }, [watchIdlePosition]);
 }

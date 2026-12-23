@@ -182,39 +182,45 @@ describe('route from a native trip', () => {
 
 describe('trip end notice', () => {
   it('tells the driver why a saved trip was not restored, and nothing otherwise', () => {
-    expect(tripEndNotice('restored-trip-expired', 'ios')).toEqual({
+    expect(tripEndNotice('restored-trip-expired')).toEqual({
       message: 'Your last trip was more than 12 hours old, so it was ended.',
       title: 'Trip ended',
       tone: 'info',
-      untilDismissed: false,
+      untilDismissed: true,
     });
-    expect(tripEndNotice('restored-trip-too-far', 'ios')?.message).toBe(
+    expect(tripEndNotice('restored-trip-too-far')?.message).toBe(
       'Your last trip was ended because you are now far from its route.',
     );
-    expect(tripEndNotice('restored-trip-arrived', 'ios')?.message).toBe(
-      'Your last trip had reached its destination, so it was ended.',
-    );
-    expect(tripEndNotice('restored-trip-unavailable', 'ios')?.message).toBe(
+    expect(tripEndNotice('restored-trip-unavailable')?.message).toBe(
       'Your last trip could not be restored. Choose the destination again.',
     );
-    expect(tripEndNotice(undefined, 'ios')).toBeUndefined();
-    expect(tripEndNotice(undefined, 'android')).toBeUndefined();
+    expect(tripEndNotice(undefined)).toBeUndefined();
   });
 
-  it('keeps the notice on Android until the driver dismisses it', () => {
-    // Android relaunches straight into the map; a five-second toast is easily missed there.
-    expect(tripEndNotice('restored-trip-unavailable', 'android')).toMatchObject({
-      title: 'Trip ended',
+  it('says a trip restored beside its destination has arrived', () => {
+    expect(tripEndNotice('restored-trip-arrived')).toEqual({
+      message: 'Your last trip had reached its destination, so it was ended.',
+      title: "You've arrived",
+      tone: 'info',
       untilDismissed: true,
     });
   });
 
+  it('keeps every trip end notice until the driver dismisses it', () => {
+    // A relaunch lands straight on the map; a toast that leaves on its own is easily missed.
+    for (const reason of [
+      'restored-trip-arrived',
+      'restored-trip-expired',
+      'restored-trip-too-far',
+      'restored-trip-unavailable',
+    ] as const) {
+      expect(tripEndNotice(reason)?.untilDismissed).toBe(true);
+    }
+  });
+
   it('says nothing for a reason this build does not know', () => {
     expect(
-      tripEndNotice('restored-trip-off-route' as unknown as 'restored-trip-expired', 'ios'),
-    ).toBeUndefined();
-    expect(
-      tripEndNotice('restored-trip-off-route' as unknown as 'restored-trip-expired', 'android'),
+      tripEndNotice('restored-trip-off-route' as unknown as 'restored-trip-expired'),
     ).toBeUndefined();
   });
 });

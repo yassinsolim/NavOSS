@@ -159,7 +159,13 @@ In the car, parked or passenger-operated, on build 86 (it contains them):
     not rerouted while parked, and guided once the car reaches the road.
   - Close the app mid-trip, reopen it on the route: guidance continues with no new route request.
   - Close the app in the destination's car park before arrival is confirmed and reopen it there:
-    "Trip ended" with "Your last trip had reached its destination, so it was ended."
+    "You've arrived" with "Your last trip had reached its destination, so it was ended." On the
+    phone the notice stays until it is dismissed, on iOS as on Android.
+  - Mid-trip, without closing the app, leave the route on purpose: the route's next turn stays
+    on screen for about five seconds, then the phone and CarPlay show "Off route" ("Finding a new
+    route" while a request is out) until the car rejoins the route or a new route is installed.
+    New-route requests come no more often than before. After "Keep mine" in Ask first the phone
+    says "Drive back to your route".
   - Seen in a Release simulator on the phone (all of the above except the second case's
     counter-example); CarPlay was checked in the harness only, with synthetic states.
 - [ ] **Time zone (#165).** Change the time zone with the app open: arrival time and "updated
@@ -206,7 +212,6 @@ In the car, parked or passenger-operated, on build 86 (it contains them):
 
 Known and open:
 
-- The "Trip ended" notice after a restore shows for a few seconds only on iOS.
 - The `carplay-free-drive-no-fix` harness pixel gate fails on a simulator whose status bar shows
   the blue location badge; it is not a product defect.
 

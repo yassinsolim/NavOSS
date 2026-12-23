@@ -5,6 +5,7 @@ import type {
   RouteTrafficSource,
   SearchResult,
 } from '@navoss/contracts';
+import type { LocationObject } from 'expo-location';
 
 import NavOSSNavigation, {
   type NativeCarPlayState,
@@ -16,6 +17,7 @@ import NavOSSNavigation, {
   type NativeCommunityState,
   type NativeDestinationCatalog,
   type NativeHostStatus,
+  type NativeIdleLocationFix,
   type NativeLocationAvailability,
   type NativeNavigationDestination,
   type NativeNavigationAudioMode,
@@ -407,6 +409,27 @@ function nativeTrip(
 /** Android only; iOS owns location without this check and always answers `available`. */
 export function getLocationAvailability(): NativeLocationAvailability {
   return NavOSSNavigation.getLocationAvailability?.() ?? 'available';
+}
+
+/**
+ * Android without Google Play services: a platform `LocationManager` fix as the `expo-location`
+ * object the map reads from Expo's own lookups, with Android's mock flag, so a mock-location app's
+ * fix is never drawn as the vehicle on this path either (`isLiveFreeDriveFix`).
+ */
+export function locationObjectFromIdleFix(fix: NativeIdleLocationFix): LocationObject {
+  return {
+    coords: {
+      accuracy: fix.accuracy,
+      altitude: null,
+      altitudeAccuracy: null,
+      heading: fix.heading,
+      latitude: fix.latitude,
+      longitude: fix.longitude,
+      speed: fix.speed,
+    },
+    mocked: fix.mocked,
+    timestamp: fix.timestamp,
+  };
 }
 
 /**

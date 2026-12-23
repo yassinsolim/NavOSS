@@ -31,7 +31,10 @@ export interface FreeDriveFix {
 
 /** What the phone remembers between fixes. */
 export interface FreeDriveTrack {
-  /** The newest fix from the phone map's own location watch (it does not run during a trip). */
+  /**
+   * The newest real fix: from the phone map's own location watch, or while a trip runs (the watch
+   * is off then) the one behind the navigation snapshot (`trackWithTripSnapshot`).
+   */
   fix?: FreeDriveFix;
   /** The last course a drawable fix proved while moving; held while stopped. */
   lastCourseDegrees?: number;
@@ -97,19 +100,64 @@ export function trackWithFix(
   return { ...track, fix, lastCourseDegrees: course ?? track.lastCourseDegrees };
 }
 
+/** The fields of a navigation snapshot the track reads. */
+export interface TripSnapshotFix {
+  /** When the snapshot's real fix was measured; absent when dead-reckoned and without a fix. */
+  fixTimestampMs?: number;
+  horizontalAccuracyMeters?: number;
+  matchedCourseDegrees?: number;
+  rawCoordinate?: Coordinate;
+  /** The fix's GPS course, present only when it proves the direction of travel. */
+  rawCourseDegrees?: number;
+  /**
+   * Android: the snapshot belongs to a Simulate drive trip, set natively when it was made, so it
+   * holds whenever the snapshot arrives (after End, too).
+   */
+  simulated?: true;
+  speedMetersPerSecond?: number;
+  trip?: unknown;
+}
+
+/** The real fix behind a trip snapshot, timed by its measurement; undefined when it has none. */
+function tripSnapshotFix(snapshot: TripSnapshotFix): FreeDriveFix | undefined {
+  const capturedAtMs = snapshot.fixTimestampMs;
+  const coordinate = snapshot.rawCoordinate;
+  if (capturedAtMs === undefined || !Number.isFinite(capturedAtMs) || coordinate === undefined) {
+    return undefined;
+  }
+  const accuracyMeters = nonNegative(snapshot.horizontalAccuracyMeters);
+  const courseDegrees = validBearing(snapshot.rawCourseDegrees);
+  const speedMetersPerSecond = nonNegative(snapshot.speedMetersPerSecond);
+  return {
+    ...(accuracyMeters === undefined ? {} : { accuracyMeters }),
+    capturedAtMs,
+    coordinate,
+    ...(courseDegrees === undefined ? {} : { courseDegrees }),
+    ...(speedMetersPerSecond === undefined ? {} : { speedMetersPerSecond }),
+  };
+}
+
 /**
- * The navigation snapshot gives the trip vehicle its course (`tripVehicleCourseDegrees`: the
- * matched road's, else off the route the fix's own), used at Start before the trip has drawn one.
- * With neither the course held stays. It is never a free-drive fix: it carries no time of
- * measurement, and during an Android simulated drive it is not where the phone is. While a trip
- * runs the free-drive fix and course are dropped (the phone map's own watch is off then), so after
- * End the vehicle starts over as at launch: the dot until the restarted watch delivers a drawable
- * fix, and a course only from that fix or later ones. A snapshot without a trip clears the trip
- * course. An unchanged track is returned as is, so repeated snapshots re-render nothing.
+ * Records a navigation snapshot. While a trip runs the phone map's own watch is off, so the real
+ * fix behind the snapshot stands in for it under the same rules (`trackWithFix`): its raw position,
+ * accuracy, speed and GPS course, timed by when it was measured (`fixTimestampMs`), never by when
+ * the snapshot arrived. After End the vehicle carries on from the trip's last fix while that fix
+ * is live, pointing the way the trip's fixes last proved, instead of the dot until the restarted
+ * watch delivers. A snapshot without a fix time (dead-reckoned, before the first fix) adds no fix,
+ * and a repeated one changes nothing. An Android simulated drive's fixes are not where the phone
+ * is: its snapshots (`simulated`, carried by each snapshot rather than read when it arrives, as a
+ * late one can arrive after End) drop the free-drive fix and course, so after it the vehicle starts
+ * over as at launch: the dot until the restarted watch delivers a drawable fix.
+ *
+ * The snapshot also gives the trip vehicle its course (`tripVehicleCourseDegrees`: the matched
+ * road's, else off the route the fix's own), used at Start before the trip has drawn one; with
+ * neither the course held stays. A snapshot without a trip clears the trip course and keeps the
+ * fix. An unchanged track is returned as is, so repeated snapshots re-render nothing.
  */
 export function trackWithTripSnapshot(
   track: FreeDriveTrack,
-  snapshot: { matchedCourseDegrees?: number; rawCourseDegrees?: number; trip?: unknown },
+  snapshot: TripSnapshotFix,
+  { nowMs }: { nowMs: number },
 ): FreeDriveTrack {
   if (snapshot.trip === undefined) {
     return track.tripCourseDegrees === undefined
@@ -117,11 +165,21 @@ export function trackWithTripSnapshot(
       : { ...track, tripCourseDegrees: undefined };
   }
   const tripCourseDegrees = tripVehicleCourseDegrees(snapshot) ?? track.tripCourseDegrees;
-  return track.fix === undefined &&
-    track.lastCourseDegrees === undefined &&
-    track.tripCourseDegrees === tripCourseDegrees
-    ? track
-    : { tripCourseDegrees };
+  if (snapshot.simulated === true) {
+    return track.fix === undefined &&
+      track.lastCourseDegrees === undefined &&
+      track.tripCourseDegrees === tripCourseDegrees
+      ? track
+      : { tripCourseDegrees };
+  }
+  const fix = tripSnapshotFix(snapshot);
+  const withFix =
+    fix === undefined || fix.capturedAtMs === track.fix?.capturedAtMs
+      ? track
+      : trackWithFix(track, fix, nowMs);
+  return withFix.tripCourseDegrees === tripCourseDegrees
+    ? withFix
+    : { ...withFix, tripCourseDegrees };
 }
 
 export type FreeDriveHeadingSource = 'compass' | 'course' | 'last-course';

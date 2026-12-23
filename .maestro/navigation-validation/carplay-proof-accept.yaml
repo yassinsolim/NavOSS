@@ -1,0 +1,6 @@
+appId: org.navoss.mobile
+---
+- extendedWaitUntil:
+    visible: 'Use new route'
+    timeout: 20000
+- tapOn: 'Use new route'

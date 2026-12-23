@@ -1,5 +1,6 @@
 import type { CameraRef, MapRef } from '@maplibre/maplibre-react-native';
 import { type RefObject, useEffect, useRef } from 'react';
+import { PixelRatio } from 'react-native';
 
 import { NavOSSInput } from '../../../../modules/navoss-input';
 import { keyZoom, paddedCenterPoint, stickPanCenter } from '@/features/map/map-keys';
@@ -51,25 +52,37 @@ export function useMapKeys({
 
   useEffect(() => {
     if (!enabled || NavOSSInput === null) return;
+    let active = true;
     let timer: ReturnType<typeof setInterval> | undefined;
     let lastTick = 0;
     let panning = false;
+    // Incremented whenever a pan is overtaken (stick released, button command, or teardown) so an
+    // in-flight async `getViewState` / `unproject` step never jumps the camera after the fact.
+    let generation = 0;
 
     const panStep = async () => {
       if (panning) return;
+      const currentStick = stick.current;
+      if (currentStick.x === 0 && currentStick.y === 0) return;
       const map = mapRef.current;
       if (map === null) return;
       panning = true;
+      const stepGeneration = generation;
       try {
         const now = Date.now();
         const seconds = Math.min(0.2, (now - lastTick) / 1000);
         lastTick = now;
         const stepPadding = paddingRef.current;
+        const stepSize = sizeRef.current;
+        if (stepSize.width <= 0 || stepSize.height <= 0) return;
         const [view, from] = await Promise.all([
           map.getViewState(),
-          map.unproject(paddedCenterPoint(sizeRef.current, stepPadding)),
+          map.unproject(paddedCenterPoint(stepSize, stepPadding, PixelRatio.get())),
         ]);
-        const center = stickPanCenter({ ...view, center: from }, stick.current, seconds);
+        if (!active || stepGeneration !== generation) return;
+        const latestStick = stick.current;
+        if (latestStick.x === 0 && latestStick.y === 0) return;
+        const center = stickPanCenter({ ...view, center: from }, latestStick, seconds);
         cameraRef.current?.jumpTo({ center, padding: stepPadding });
       } catch {
         // The map is gone or not ready: the next tick tries again.
@@ -79,6 +92,7 @@ export function useMapKeys({
     };
 
     const commands = NavOSSInput.addListener('onMapCommand', ({ command }) => {
+      generation += 1;
       if (command === 'recenter') {
         recenter();
         return;
@@ -96,6 +110,7 @@ export function useMapKeys({
       stick.current = next;
       const resting = next.x === 0 && next.y === 0;
       if (resting) {
+        generation += 1;
         clearInterval(timer);
         timer = undefined;
         return;
@@ -108,6 +123,8 @@ export function useMapKeys({
       }, STICK_TICK_MS);
     });
     return () => {
+      active = false;
+      generation += 1;
       commands.remove();
       sticks.remove();
       clearInterval(timer);

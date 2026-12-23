@@ -338,7 +338,7 @@ private struct TrafficRecord: Decodable {
   }
 }
 
-/// `NativeCarPlayTrip`, as `CarPlayTripRecord`.
+/// `NativeCarPlayTrip`, as `CarPlayTripRecord`, plus the host's own optional `simulated` key.
 struct NavOSSCoreTripRecord: Decodable {
   private var destination: DestinationRecord?
   private var distanceMeters: Double = 0
@@ -353,10 +353,13 @@ struct NavOSSCoreTripRecord: Decodable {
   private var waypoints: [DestinationRecord] = []
   private var congestion: [String]?
   private var trafficSource: String?
+  /// Not part of the JS record: the Android host sets it on the trip it starts for Simulate drive
+  /// (absent, `null` or `false` otherwise), and every snapshot of the trip then says `simulated`.
+  private(set) var simulated = false
 
   private enum CodingKeys: String, CodingKey {
     case destination, distanceMeters, durationSeconds, geometry, id, preferences, source
-    case speedLimitsKph, steps, traffic, waypoints, congestion, trafficSource
+    case speedLimitsKph, steps, traffic, waypoints, congestion, trafficSource, simulated
   }
 
   init(from decoder: Decoder) throws {
@@ -383,6 +386,7 @@ struct NavOSSCoreTripRecord: Decodable {
     waypoints = try c.field(.waypoints, default: [])
     congestion = try c.decodeIfPresent([String].self, forKey: .congestion)
     trafficSource = try c.decodeIfPresent(String.self, forKey: .trafficSource)
+    simulated = try c.decodeIfPresent(Bool.self, forKey: .simulated) ?? false
   }
 
   var trip: NavOSSCarPlayTrip {
@@ -423,7 +427,7 @@ struct NavOSSCoreConfig: Decodable {
 // MARK: - Snapshot
 
 /// The iOS module's `serialize(_ state:)`, without the community alert payload (Android has no
-/// community reports).
+/// community reports), and with `simulated`, which only Android's Simulate drive sets.
 func navOSSCoreSnapshot(_ state: NavOSSNavigationServiceState) -> NavOSSCoreJSON {
   let snapshot = state.navigation
   var payload: [String: NavOSSCoreJSON] = [
@@ -447,6 +451,12 @@ func navOSSCoreSnapshot(_ state: NavOSSNavigationServiceState) -> NavOSSCoreJSON
   }
   if let tripPause = state.tripPause {
     payload["tripPause"] = .string(tripPause.rawValue)
+  }
+  if state.rerouteDeclined {
+    payload["rerouteDeclined"] = .bool(true)
+  }
+  if state.simulated {
+    payload["simulated"] = .bool(true)
   }
   if let speedMetersPerSecond = snapshot.speedMetersPerSecond {
     payload["speedMetersPerSecond"] = .double(speedMetersPerSecond)
@@ -490,6 +500,10 @@ func navOSSCoreSnapshot(_ state: NavOSSNavigationServiceState) -> NavOSSCoreJSON
   }
   if let rawCourseDegrees = snapshot.rawCourseDegrees {
     payload["rawCourseDegrees"] = .double(rawCourseDegrees)
+  }
+  if let fixTimestamp = snapshot.fixTimestamp {
+    payload["fixTimestampMs"] = .double(
+      Date(timeIntervalSinceReferenceDate: fixTimestamp).timeIntervalSince1970 * 1_000)
   }
   if let distanceFromRouteMeters = snapshot.distanceFromRouteMeters {
     payload["distanceFromRouteMeters"] = .double(distanceFromRouteMeters)

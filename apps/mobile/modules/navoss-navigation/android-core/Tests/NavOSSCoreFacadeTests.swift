@@ -229,8 +229,58 @@ final class NavOSSCoreFacadeTests: XCTestCase {
       try assertMatchesIOSModule(engine)
     }
     try assertGolden("tracking.json", engine)
+    // The capture time of the fix behind the snapshot, as measured, for the phone after End.
+    XCTAssertEqual(
+      try object(engine.snapshot())["fixTimestampMs"] as? Double,
+      try timestamp(try XCTUnwrap(try fixes().prefix(60).last)))
     _ = engine.clearRoute()
     try assertMatchesIOSModule(engine)
+  }
+
+  /// A trip the host starts for Simulate drive (`"simulated": true` on the trip record) says so
+  /// in every snapshot of it, returned or published, so a snapshot that reaches JS after End
+  /// still says where it came from. Nothing else differs from the iOS module's snapshot; a live
+  /// trip, and the cleared state, carry no key.
+  func testEverySnapshotOfASimulatedTripSaysSo() throws {
+    let host = RecordingCoreHost()
+    let engine = try makeEngine(host)
+    defer { engine.close() }
+    var record = try object(try calgaryTripJSON())
+    record["simulated"] = true
+    let simulatedTrip = String(
+      decoding: try JSONSerialization.data(withJSONObject: record), as: UTF8.self)
+
+    XCTAssertEqual(try object(try engine.setRoute(simulatedTrip))["simulated"] as? Bool, true)
+    XCTAssertEqual(try object(host.lastSnapshot)["simulated"] as? Bool, true)
+    for fix in try fixes().prefix(20) {
+      host.setNow(try timestamp(fix))
+      XCTAssertEqual(try object(try engine.updateLocation(fix))["simulated"] as? Bool, true)
+    }
+    let tracking = try object(host.lastSnapshot)
+    XCTAssertEqual(tracking["simulated"] as? Bool, true)
+    XCTAssertNotNil(tracking["fixTimestampMs"], "a simulated fix behind the snapshot")
+    let state = engine.engine.currentState()
+    let marked = try object(navOSSCoreSnapshot(state).encodedString())
+    XCTAssertEqual(
+      Set(marked.keys).subtracting(IOSModuleSerializer.serialize(state).keys), ["simulated"])
+    var live = state
+    live.simulated = false
+    XCTAssertEqual(
+      try canonicalJSON(navOSSCoreSnapshot(live).encodedString()),
+      canonicalJSON(object: IOSModuleSerializer.serialize(state)))
+
+    XCTAssertNil(try object(engine.clearRoute())["simulated"])
+    XCTAssertNil(try object(host.lastSnapshot)["simulated"])
+    XCTAssertNil(try object(try engine.setRoute(try calgaryTripJSON()))["simulated"])
+    // A live route replacing a simulated one.
+    _ = try engine.setRoute(simulatedTrip)
+    XCTAssertNil(try object(try engine.setRoute(try calgaryTripJSON()))["simulated"])
+    XCTAssertNil(try object(host.lastSnapshot)["simulated"])
+    // Only `true` marks a trip.
+    record["simulated"] = false
+    let unmarkedTrip = String(
+      decoding: try JSONSerialization.data(withJSONObject: record), as: UTF8.self)
+    XCTAssertNil(try object(try engine.setRoute(unmarkedTrip))["simulated"])
   }
 
   /// The whole replay, every state checked against the iOS serializer, and the transcript
@@ -290,7 +340,10 @@ final class NavOSSCoreFacadeTests: XCTestCase {
     try assertGolden("ask-first-proposal.json", engine)
     XCTAssertFalse(engine.acceptRerouteProposal(id: "not-the-proposal"))
     XCTAssertTrue(engine.declineRerouteProposal(id: id))
-    XCTAssertNil(try object(engine.snapshot())["rerouteProposal"])
+    let declined = try object(engine.snapshot())
+    XCTAssertNil(declined["rerouteProposal"])
+    // Off the route with the route kept: the phone tells the driver to drive back to it.
+    XCTAssertEqual(declined["rerouteDeclined"] as? Bool, true)
   }
 
   /// The recorded Calgary response with every coordinate moved `longitudeDegrees` east.
