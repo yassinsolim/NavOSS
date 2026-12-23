@@ -95,6 +95,21 @@ describe('offline maps copy', () => {
     expect(regionActions({ ...installed, updateAvailable: false }, true)).toEqual(['delete']);
   });
 
+  it('never offers an unconfirmed cancel while an installed region is being updated', () => {
+    // Stopping a transfer removes the region with it, so the installed map must not go on one tap.
+    const updating = { ...region, installedBytes: 389_361_801, installedVersion: 'v1' };
+    expect(regionActions({ ...updating, state: 'queued' }, true)).toEqual(['pause', 'delete']);
+    expect(regionActions({ ...updating, state: 'downloading' }, true)).toEqual(['pause', 'delete']);
+    expect(regionActions({ ...updating, state: 'paused' }, true)).toEqual(['resume', 'delete']);
+    expect(regionActions({ ...updating, state: 'paused' }, false)).toEqual(['delete']);
+    expect(regionActions({ ...updating, state: 'failed' }, true)).toEqual(['resume', 'delete']);
+    expect(regionActions({ ...updating, state: 'failed' }, false)).toEqual(['delete']);
+    // A first download has nothing installed to lose: one tap still cancels it.
+    expect(regionActions({ ...region, state: 'queued' }, true)).toEqual(['pause', 'cancel']);
+    expect(regionActions({ ...region, state: 'failed' }, true)).toEqual(['resume', 'cancel']);
+    expect(regionActions({ ...region, state: 'failed' }, false)).toEqual(['cancel']);
+  });
+
   it('explains failures with the numbers the driver needs', () => {
     expect(
       regionFailureMessage({

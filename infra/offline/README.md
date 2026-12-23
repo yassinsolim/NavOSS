@@ -320,7 +320,8 @@ It **stops hosting** as soon as any of these is established, even if other reads
 - Class B operations above **2,000,000**, Class A above **200,000**, or stored bytes above
   **5 GB** (the larger of the listing and the analytics samples; 20% of each free allowance;
   `--stop-class-b`, `--stop-class-a`, `--stop-bytes` override). Stale analytics only lag, so a
-  stale count above a threshold still stops;
+  stale count above a threshold still stops, and so do the storage samples alone when the listing
+  failed (samples under the threshold prove nothing without the listing);
 - the `r2.dev` URL is enabled;
 - the state file cannot be read or written (it could no longer count failures).
 
@@ -345,7 +346,12 @@ custom domain (`PUT …/r2/buckets/navoss-offline/domains/custom/navoss-offline.
 confirm `enabled: false`, which turns off public access to the bucket through that domain; and do the same for the `r2.dev`
 URL. The run prints one line with the reason and what it did, then exits 1. Later runs keep
 hosting stopped and keep exiting 1. The guard **never re-enables** anything. A domain disabled by
-hand is treated the same way. The state file is replaced atomically, so a crash cannot truncate it.
+hand is treated the same way. A stop that could not finish (`STOP INCOMPLETE`: a failed request,
+missing credentials) is recorded as pending in the state file and finished by the following runs,
+even when they find usage within limits: until every step has succeeded or the custom domain has
+been seen disabled, an enabled domain is the stop having failed, not an operator re-enabling
+hosting. A stop on record keeps its time and cause through later runs that cannot establish
+usage. The state file is replaced atomically, so a crash cannot truncate it.
 
 **Stop drill, 2026-11-15.** The stop was exercised once on the production VM with the guard's own
 token and a lowered limit (`--stop-class-b 100` against 155 recorded reads), with the timer paused:

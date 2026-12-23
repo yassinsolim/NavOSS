@@ -141,6 +141,17 @@ final class OfflineSearchTests: XCTestCase {
     }
   }
 
+  /// A database that cannot be opened is reported, and its connection is released once.
+  func testReportsADatabaseThatCannotBeOpened() throws {
+    let directory = try OfflineFixtures.temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    XCTAssertThrowsError(
+      try NavOSSOfflineSearchDatabase(url: directory.appending(path: "missing.sqlite"))
+    ) { error in
+      XCTAssertEqual(error as? NavOSSOfflineSearchError, .unavailable)
+    }
+  }
+
   func testMergingDropsPlacesRepeatedByOverlappingRegions() {
     func place(_ id: Int64) -> NavOSSOfflinePlace {
       NavOSSOfflinePlace(

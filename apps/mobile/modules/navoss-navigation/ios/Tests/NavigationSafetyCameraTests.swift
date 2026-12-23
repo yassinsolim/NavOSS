@@ -218,6 +218,35 @@ final class NavigationSafetyCameraTests: XCTestCase {
     )
   }
 
+  func testAlertsForACameraOnTheOutsideOfABendInTheRoad() throws {
+    // A 5° right bend. The camera is 21 m west of the vertex and 1 m north of it: past the end
+    // of the incoming segment and before the start of the outgoing one.
+    let bend = [(-114.08, 51.04), (-114.08, 51.045), (-114.0793, 51.05)]
+    let result = try upcoming([camera("wedge", 51.04501, -114.0803)], route: bend, progress: 0.3)
+    XCTAssertEqual(result?.camera.id, "calgary-isc:wedge")
+    // Announced for the vertex, 557 m along a 1,116 m route.
+    XCTAssertGreaterThan(result?.distanceAheadMeters ?? 0, 200)
+    XCTAssertLessThan(result?.distanceAheadMeters ?? 1_000, 240)
+    // The same place faces the other way for a southbound camera.
+    XCTAssertNil(
+      try upcoming(
+        [camera("wedge-south", 51.04501, -114.0803, .southbound)], route: bend, progress: 0.3)
+    )
+    // Once the vertex is behind, so is the camera.
+    XCTAssertNil(try upcoming([camera("wedge", 51.04501, -114.0803)], route: bend, progress: 0.6))
+  }
+
+  func testKeepsACameraBeyondTheCornerOfATurnSilent() throws {
+    // 20 m past the corner on the road the route leaves, facing the incoming direction.
+    XCTAssertNil(
+      try upcoming(
+        [camera("beyond-corner", 51.05018, -114.0801)],
+        route: turnRoute,
+        progress: turnRouteProgress
+      )
+    )
+  }
+
   func testRequiresTheNearestPhysicalApproachToMatchDirection() throws {
     let parallelReturn = [
       (-114.09, 51.0), (-114.09, 51.001799), (-114.089714, 51.001799), (-114.089714, 51.0),

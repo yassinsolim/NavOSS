@@ -90,6 +90,18 @@ test('an established stop condition is acted on even when other reads failed', (
   assert.equal(bytes.action, 'stop');
 });
 
+test('storage samples above the limit stop hosting even when the listing failed', () => {
+  const unlisted = { bytes: undefined, errors: ['Cloudflare API 500 for GET /objects'] };
+  const over = decide(serving({ ...unlisted, bytesAtLeast: 6e9 }), FRESH, LIMITS, 4, NOW);
+  assert.equal(over.action, 'stop');
+  assert.match(over.reason, /^stored bytes 6000000000 above 5000000000$/);
+  // Samples under the limit prove nothing: the bucket may hold more than they show.
+  const under = decide(serving({ ...unlisted, bytesAtLeast: 1e9 }), FRESH, LIMITS, 4, NOW);
+  assert.equal(under.action, 'none');
+  assert.equal(under.exitCode, 2);
+  assert.match(under.reason, /storage unknown/);
+});
+
 test('missing or unproven usage is never read as zero', () => {
   const unknowns: Observation[] = [
     { errors: ['Cloudflare API 500'] },
@@ -126,6 +138,53 @@ test('an idle month with a confirmed heartbeat is within limits, not a failure',
   assert.equal(decision.action, 'none');
   assert.equal(decision.exitCode, 0);
   assert.equal(decision.next.failures, 0);
+});
+
+test('a stop that did not take effect is finished by the next run, whatever it reads', () => {
+  const outage: Observation = { errors: ['Cloudflare API 500'] };
+  const begun = decide(outage, { failures: 3 }, LIMITS, 4, NOW);
+  assert.equal(begun.action, 'stop');
+  assert.equal(begun.next.stopPending, true);
+  const later = new Date('2026-11-20T12:05:00Z');
+  // The API answers again, usage is fine and the domain still serves: the stop never happened.
+  const finishing = decide(serving(), begun.next, LIMITS, 4, later);
+  assert.equal(finishing.action, 'stop');
+  assert.equal(finishing.exitCode, 1);
+  assert.match(
+    finishing.reason,
+    /^finishing the stop begun 2026-11-20T12:00:00\.000Z \(usage not established for 4 consecutive/,
+  );
+  assert.equal(finishing.next.stoppedAt, NOW.toISOString());
+  // Still unreadable: stop again, and the record keeps the time the stop began.
+  const blind = decide(outage, begun.next, LIMITS, 4, later);
+  assert.equal(blind.action, 'stop');
+  assert.equal(blind.next.stoppedAt, NOW.toISOString());
+  // Once the domain is seen disabled the stop has taken effect…
+  const effective = decide(serving({ domainEnabled: false }), finishing.next, LIMITS, 4, later);
+  assert.equal(effective.action, 'stop');
+  assert.equal(effective.next.stopPending, undefined);
+  // …and only then is an enabled domain an operator re-enabling hosting.
+  const reenabled = decide(serving(), effective.next, LIMITS, 4, later);
+  assert.equal(reenabled.exitCode, 0);
+  assert.deepEqual(reenabled.next, { failures: 0 });
+});
+
+test('a later outage keeps the time and cause of the stop on record', () => {
+  const cause = 'Class B operations 3000000 above 2000000';
+  let state: GuardState = { failures: 0, stoppedAt: '2026-11-19T00:00:00Z', reason: cause };
+  const outage = serving({ operations: undefined, domainEnabled: false, errors: ['HTTP 500'] });
+  let decision = decide(outage, state, LIMITS, 4, NOW);
+  for (let run = 2; run <= 5; run += 1) {
+    state = decision.next;
+    decision = decide(outage, state, LIMITS, 4, NOW);
+  }
+  assert.equal(decision.action, 'stop');
+  assert.match(
+    decision.reason,
+    /^already stopped since 2026-11-19T00:00:00Z \(Class B operations 3000000 above 2000000\); usage not established for 5 consecutive runs/,
+  );
+  assert.equal(decision.next.stoppedAt, '2026-11-19T00:00:00Z');
+  assert.equal(decision.next.reason, cause);
 });
 
 test('already stopped stays stopped and keeps the original stop time', () => {
@@ -385,6 +444,12 @@ interface FakeCloudflare {
   operations?: { actionType: string; requests: number }[];
   /** The listing's `result_info`. */
   resultInfo?: Record<string, unknown>;
+  /** The listing answers HTTP 500. */
+  listingFails?: boolean;
+  /** The bucket's latest storage sample in the analytics; none by default. */
+  sampledBytes?: number;
+  /** The custom domain; a request to disable it changes `enabled` only when it `obeys`. */
+  domain?: { enabled: boolean; obeys: boolean };
 }
 
 /** A fake Cloudflare API: listing, analytics, domain states. */
@@ -393,9 +458,12 @@ async function withCloudflare<T>(fake: FakeCloudflare, run: () => Promise<T>): P
     { actionType: 'PutObject', requests: 12 },
     ...(fake.heartbeats > 0 ? [{ actionType: 'ListObjects', requests: fake.heartbeats }] : []),
   ];
+  const domain = fake.domain ?? { enabled: true, obeys: false };
   const original = globalThis.fetch;
-  globalThis.fetch = (async (input: string | URL) => {
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
+    const custom = url.pathname.includes('/domains/custom/');
+    if (custom && init?.method === 'PUT' && domain.obeys) domain.enabled = false;
     const body = url.pathname.endsWith('/graphql')
       ? {
           data: {
@@ -407,7 +475,19 @@ async function withCloudflare<T>(fake: FakeCloudflare, run: () => Promise<T>): P
                     dimensions: { actionType },
                   })),
                   heartbeat: fake.heartbeats > 0 ? [{ sum: { requests: fake.heartbeats } }] : [],
-                  storage: [],
+                  storage:
+                    fake.sampledBytes === undefined
+                      ? []
+                      : [
+                          {
+                            max: {
+                              objectCount: 9,
+                              payloadSize: fake.sampledBytes,
+                              metadataSize: 0,
+                            },
+                            dimensions: { bucketName: 'navoss-offline', datetime: 'd' },
+                          },
+                        ],
                 },
               ],
             },
@@ -421,8 +501,11 @@ async function withCloudflare<T>(fake: FakeCloudflare, run: () => Promise<T>): P
             result: [{ key: 'k', size: 1_000 }],
             result_info: fake.resultInfo ?? {},
           }
-        : { success: true, errors: [], result: { enabled: !url.pathname.endsWith('/managed') } };
-    return new Response(JSON.stringify(body), { status: 200 });
+        : custom
+          ? { success: true, errors: [], result: domain }
+          : { success: true, errors: [], result: { enabled: false } };
+    const failed = fake.listingFails === true && url.pathname.endsWith('/objects');
+    return new Response(JSON.stringify(body), { status: failed ? 500 : 200 });
   }) as typeof fetch;
   try {
     return await run();
@@ -518,4 +601,54 @@ test('a truncated listing without a usable cursor is not a complete size', async
   await withCloudflare({ heartbeats: 0, resultInfo: { is_truncated: false } }, async () => {
     assert.deepEqual(await listBucket('t', 'a', 'b'), { objects: 1, bytes: 1_000 });
   });
+});
+
+test('a stop whose requests failed is finished once Cloudflare obeys, not forgotten', async () => {
+  const directory = await scratch();
+  try {
+    await quietly(async (lines) => {
+      const statePath = join(directory, 'state.json');
+      const args = await guardRun(directory);
+      const settled = () => new Date(Date.now() - 5 * 60_000).toISOString();
+      const domain = { enabled: true, obeys: false };
+      // The fourth run without current analytics stops, but the domain stays enabled.
+      await writeFile(statePath, JSON.stringify({ failures: 3, heartbeatAt: settled() }));
+      assert.equal(await withCloudflare({ heartbeats: 0, domain }, () => main(args)), 1);
+      assert.match(lines.at(-1)!, /^STOP INCOMPLETE: usage not established for 4 consecutive/);
+      assert.ok((await readdir(directory)).includes('manifest.json.stopped'));
+      const begun = parseState(await readFile(statePath, 'utf8'));
+      assert.equal(begun.stopPending, true);
+      // Now every read succeeds and usage is within limits, with the manifest still withdrawn.
+      await writeFile(statePath, JSON.stringify({ ...begun, heartbeatAt: settled() }));
+      domain.obeys = true;
+      assert.equal(await withCloudflare({ heartbeats: 1, domain }, () => main(args)), 1);
+      assert.match(lines.at(-1)!, /^STOPPED: finishing the stop begun /);
+      assert.equal(domain.enabled, false);
+      const finished = parseState(await readFile(statePath, 'utf8'));
+      assert.equal(finished.stoppedAt, begun.stoppedAt);
+      assert.equal(finished.stopPending, undefined);
+      // An operator enabling the domain after a finished stop is accepted, as before.
+      domain.enabled = true;
+      await writeFile(statePath, JSON.stringify({ ...finished, heartbeatAt: settled() }));
+      assert.equal(await withCloudflare({ heartbeats: 1, domain }, () => main(args)), 0);
+      assert.equal(parseState(await readFile(statePath, 'utf8')).stoppedAt, undefined);
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('the storage samples are read when the listing fails', async () => {
+  const directory = await scratch();
+  try {
+    await quietly(async (lines) => {
+      const args = await guardRun(directory);
+      const fake = { heartbeats: 1, listingFails: true, domain: { enabled: true, obeys: true } };
+      assert.equal(await withCloudflare({ ...fake, sampledBytes: 6e9 }, () => main(args)), 1);
+      assert.match(lines.at(-1)!, /^STOPPED: stored bytes 6000000000 above 5000000000 /);
+      assert.equal(fake.domain.enabled, false);
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

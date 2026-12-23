@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { SearchCategorySchema, SearchResponseSchema } from '@navoss/contracts';
@@ -6,6 +6,7 @@ import { SearchCategorySchema, SearchResponseSchema } from '@navoss/contracts';
 import {
   buildNominatimSearchUrl,
   buildPhotonSearchUrl,
+  createFixtureSearchProvider,
   createDevelopmentSearchProvider,
   createNominatimSearchProvider,
   createPhotonSearchProvider,
@@ -457,6 +458,33 @@ describe('Nominatim search provider', () => {
     expect(response.degraded).toBe(true);
     expect(response.results[0]?.id).toBe('poi:yyc-airport');
     expect(response.source.id).toBe('calgary-alpha-fixtures');
+  });
+
+  it('finds nothing for text without a letter or digit instead of matching every place', async () => {
+    const search = vi.fn(() => Promise.reject(new Error('must not be asked')));
+    const provider = createProductionSearchProvider(undefined, { search }, { search });
+
+    for (const q of ['??', '.....', '🍕🍕', '— —']) {
+      const response = await provider.search({ limit: 8, q });
+
+      expect(response.results).toEqual([]);
+      expect(response.degraded).toBe(false);
+      expect(SearchResponseSchema.parse(response)).toEqual(response);
+    }
+    expect(search).not.toHaveBeenCalled();
+
+    const fixturesOnly = await createFixtureSearchProvider().search({ limit: 8, q: '??' });
+    expect(fixturesOnly.results).toEqual([]);
+  });
+
+  it('still answers a category search whose text has no letter or digit', async () => {
+    const search = vi.fn(() => Promise.reject(new Error('offline')));
+    const provider = createProductionSearchProvider(undefined, { search });
+
+    const response = await provider.search({ category: 'fuel', limit: 8, q: '??' });
+
+    expect(search).toHaveBeenCalled();
+    expect(response.results).toEqual([]);
   });
 
   it('keeps the original result shape unless details are requested', async () => {
