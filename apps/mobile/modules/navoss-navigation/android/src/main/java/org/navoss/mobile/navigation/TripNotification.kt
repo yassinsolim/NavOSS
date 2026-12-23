@@ -39,6 +39,11 @@ data class TripNotificationContent(val title: String, val text: String) {
         "rerouting" -> return TripNotificationContent("Finding a new route$suffix", "Keep driving safely.")
         "proceed-to-route" -> return TripNotificationContent("Off route$suffix", "Finding a way back to your route.")
       }
+      // Off route with the last reroute request failed: the maneuver in the snapshot belongs to the
+      // route the vehicle left, so the notification says what the phone's guidance banner says.
+      if (snapshot.optString("routeStatus") == "reroute-failed") {
+        return TripNotificationContent("Route paused$suffix", "Route update unavailable. Check your connection.")
+      }
       val guidance = snapshot.optJSONObject("guidance") ?: return fallback
       val instruction = guidance.optString("instruction").ifBlank { return fallback }
       val distance = guidance.optDouble("distanceToManeuverMeters")
