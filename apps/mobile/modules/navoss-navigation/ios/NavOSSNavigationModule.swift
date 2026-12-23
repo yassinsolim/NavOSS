@@ -787,12 +787,13 @@ public final class NavOSSNavigationModule: Module {
       do {
         let places = try await NavOSSOfflineRouter.shared.search(
           query: query, proximity: proximity, limit: max(1, min(20, limit)), category: category)
-        let snapshot = NavOSSOfflineStore.shared.installedSnapshot
+        let searched = navOSSOfflineSearchedRegion(
+          NavOSSOfflineStore.shared.installedSnapshot.regions, proximity: proximity)
         return [
           "ok": true,
           "results": places.map(NavOSSOfflinePayloads.place),
-          "bundleVersion": snapshot.regions.first?.bundleVersion ?? "",
-          "osmTimestamp": snapshot.regions.first?.osmTimestamp ?? "",
+          "bundleVersion": searched?.bundleVersion ?? "",
+          "osmTimestamp": searched?.osmTimestamp ?? "",
         ]
       } catch {
         return ["ok": false, "code": NavOSSOfflinePayloads.errorCode(error)]

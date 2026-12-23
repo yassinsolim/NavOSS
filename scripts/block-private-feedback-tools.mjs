@@ -5,13 +5,13 @@ import { blockedFeedbackToolReason } from './feedback-agent-guard-lib.mjs';
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
 
-let input;
+let reason;
 try {
-  input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  reason = blockedFeedbackToolReason(JSON.parse(Buffer.concat(chunks).toString('utf8')));
 } catch {
-  input = {};
+  // A guard that cannot read the request cannot clear it.
+  reason = 'The feedback privacy guard could not read this tool request.';
 }
-const reason = blockedFeedbackToolReason(input);
 if (reason !== undefined) {
   process.stdout.write(
     `${JSON.stringify({

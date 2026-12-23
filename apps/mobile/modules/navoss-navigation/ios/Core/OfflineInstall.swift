@@ -306,3 +306,13 @@ public func navOSSOfflineCoveringRegion(
     .filter { installed in points.allSatisfy { installed.region.covers($0) } }
     .max { $0.region.bounds.area < $1.region.bounds.area }
 }
+
+/// The installed region whose data date describes a search near `proximity`: the one region that
+/// was searched, or, when every installed region was, the one with the oldest data.
+public func navOSSOfflineSearchedRegion(
+  _ regions: [NavOSSOfflineInstalledRegion],
+  proximity: NavOSSCarPlayCoordinate?
+) -> NavOSSOfflineInstalledRegion? {
+  proximity.flatMap { navOSSOfflineCoveringRegion(regions, points: [$0]) }
+    ?? regions.min { $0.osmTimestamp < $1.osmTimestamp }
+}

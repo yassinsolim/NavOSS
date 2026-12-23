@@ -40,7 +40,10 @@ struct NavigationSpeedingMonitor {
     let speedKph = speedMetersPerSecond * 3.6
     let thresholdKph = Double(speedLimitKph + preferences.speedingToleranceKph)
     if state == .overLimit {
-      if speedKph < thresholdKph - Self.releaseMarginKph {
+      // Hysteresis never holds the state below the posted limit itself: with a small tolerance a
+      // driver who slowed to a legal speed would still be told they are over the limit.
+      let releaseKph = max(thresholdKph - Self.releaseMarginKph, Double(speedLimitKph))
+      if speedKph < releaseKph {
         state = .withinLimit
         overSampleCount = 0
         episodeWarned = false

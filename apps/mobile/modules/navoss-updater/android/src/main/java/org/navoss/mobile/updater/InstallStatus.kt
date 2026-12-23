@@ -1,6 +1,7 @@
 package org.navoss.mobile.updater
 
 import android.content.pm.PackageInstaller
+import java.io.IOException
 
 /**
  * The installer's result as a short code for JavaScript, which turns it into plain copy. Codes
@@ -20,3 +21,11 @@ fun installStatusCode(status: Int): String =
     8 -> "cancelled"
     else -> "failed"
   }
+
+/**
+ * The code for an exception thrown while handing the verified file to the installer, before there
+ * is an installer result. The package installer throws an [IOException] when it cannot reserve or
+ * write the space the APK needs.
+ */
+fun installFailureCode(error: Exception): String =
+  if (error is IOException) "storage" else "failed"

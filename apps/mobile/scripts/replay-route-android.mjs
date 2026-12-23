@@ -13,6 +13,8 @@ import { execFileSync } from 'node:child_process';
 
 import { RouteResponseSchema, SearchResponseSchema } from '@navoss/contracts';
 
+import { detourFixes } from './replay-detour.mjs';
+
 const apiUrl = process.env.NAVOSS_API_URL ?? 'https://navoss-api.yassin.app';
 const serial = process.env.NAVOSS_ADB_SERIAL ?? 'emulator-5554';
 const searchText = process.env.NAVOSS_SIMULATION_SEARCH_TEXT ?? 'Airport';
@@ -106,10 +108,7 @@ for (let index = 1; index < points.length; index += 1) {
 if (headMeters === 0) fixes.push(points.at(-1));
 if (detourMeters > 0 && fixes.length >= 2) {
   const [a, b] = fixes.slice(-2);
-  const step = meters(a, b) || 1;
-  const [dx, dy] = [(b[0] - a[0]) / step, (b[1] - a[1]) / step];
-  // Turn 90° right off the route and keep going.
-  for (let d = speed; d <= detourMeters; d += speed) fixes.push([b[0] + dy * d, b[1] - dx * d]);
+  fixes.push(...detourFixes(a, b, detourMeters, speed));
 }
 console.log(
   `Replaying ${String(fixes.length)} fixes (${String(Math.round(route.distanceMeters / 100) / 10)} km route` +
