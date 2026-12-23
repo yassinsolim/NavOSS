@@ -16,18 +16,26 @@ const row = (segment: string, minutes: string, lastUpdate = '2026-11-26T23:03:43
 });
 
 describe('City of Calgary travel-times feed', () => {
-  it('converts Calgary wall time to UTC across both daylight-saving changes', () => {
-    // Mountain Standard Time (UTC-7), the feed's own example.
+  it('converts Calgary wall time to UTC across the last clock changes and at UTC-6 since 2026-11-01', () => {
+    // The feed's own example. Alberta has stayed at UTC-6 since 2026-11-01.
     expect(new Date(calgaryWallTimeToUtcMs('2026-11-26T23:03:43.000') ?? 0).toISOString()).toBe(
-      '2026-11-27T06:03:43.000Z',
+      '2026-11-27T05:03:43.000Z',
+    );
+    // Mountain Standard Time (UTC-7), before the 2026-03-08 spring-forward.
+    expect(new Date(calgaryWallTimeToUtcMs('2026-02-01T08:00:00') ?? 0).toISOString()).toBe(
+      '2026-02-01T15:00:00.000Z',
     );
     // Mountain Daylight Time (UTC-6).
     expect(new Date(calgaryWallTimeToUtcMs('2026-07-01T08:00:00') ?? 0).toISOString()).toBe(
       '2026-07-01T14:00:00.000Z',
     );
-    // 2026-11-01 01:30 happens twice; the earlier (MDT) instant is taken.
-    expect(new Date(calgaryWallTimeToUtcMs('2026-11-01T01:30:00') ?? 0).toISOString()).toBe(
-      '2026-11-01T07:30:00.000Z',
+    // 2025-11-02 01:30, in the last fall-back, happened twice; the earlier (MDT) instant is taken.
+    expect(new Date(calgaryWallTimeToUtcMs('2025-11-02T01:30:00') ?? 0).toISOString()).toBe(
+      '2025-11-02T07:30:00.000Z',
+    );
+    // Clocks did not fall back on 2026-11-01: 02:30 that night is still UTC-6.
+    expect(new Date(calgaryWallTimeToUtcMs('2026-11-01T02:30:00') ?? 0).toISOString()).toBe(
+      '2026-11-01T08:30:00.000Z',
     );
     // 2026-03-08 02:30 never happens in Calgary.
     expect(calgaryWallTimeToUtcMs('2026-03-08T02:30:00')).toBeUndefined();
@@ -43,7 +51,7 @@ describe('City of Calgary travel-times feed', () => {
     const parsed = parseTravelTimes(rows, NOW);
     expect(parsed.malformed).toBe(1);
     expect(parsed.rows.get('Extra')).toEqual({
-      lastUpdateMs: Date.parse('2026-11-27T06:03:43Z'),
+      lastUpdateMs: Date.parse('2026-11-27T05:03:43Z'),
       minutes: 5,
     });
     expect(parsed.rows.has('Bad')).toBe(false);
@@ -58,7 +66,8 @@ describe('City of Calgary travel-times feed', () => {
       'too many malformed rows',
     );
     expect(() => parseTravelTimes([], NOW)).toThrow();
-    expect(() => parseTravelTimes([row('Future', '4', '2026-11-27T00:00:00')], NOW)).toThrow();
+    // 01:00 in Calgary on the 27th is 07:00Z, half an hour after NOW.
+    expect(() => parseTravelTimes([row('Future', '4', '2026-11-27T01:00:00')], NOW)).toThrow();
   });
 
   it('polls politely: conditional, never faster than the minimum interval, keeping the last answer on failure', async () => {

@@ -143,24 +143,62 @@ describe('recurring official closure windows in the source time zone', () => {
     expect((await selectAlberta('2023-10-20T07:15:00Z', row)).events).toEqual([]);
   });
 
-  it('uses the next local date for an overnight end crossing Edmonton fall-back', async () => {
+  it('uses the next local date for an overnight end crossing the 2025 Edmonton fall-back', async () => {
+    // 2025-11-01 is a Saturday; clocks fell back at 02:00 MDT on Sunday 2025-11-02 (08:00Z).
     const row = {
       ...sample,
       IsFullClosure: true,
-      StartDate: Date.parse('2026-10-31T18:00:00Z') / 1_000,
-      PlannedEndDate: Date.parse('2026-11-02T09:00:00Z') / 1_000,
+      StartDate: Date.parse('2025-11-01T18:00:00Z') / 1_000,
+      PlannedEndDate: Date.parse('2025-11-03T09:00:00Z') / 1_000,
       RecurrenceSchedules: [
         {
-          StartDate: '10/31/2026 12:00:00 PM-06:00:00',
-          EndDate: '11/02/2026 2:00:00 AM-07:00:00',
+          StartDate: '11/01/2025 12:00:00 PM-06:00:00',
+          EndDate: '11/03/2025 2:00:00 AM-07:00:00',
           DaysOfWeek: ['Saturday'],
           Times: [{ StartTime: '23:00:00-06:00:00', EndTime: '02:00:00-07:00:00' }],
         },
       ],
     };
+    expect((await selectAlberta('2025-11-02T05:30:00Z', row)).events).toHaveLength(1);
+    expect((await selectAlberta('2025-11-02T07:30:00Z', row)).events).toHaveLength(1);
+    expect((await selectAlberta('2025-11-02T08:30:00Z', row)).events).toHaveLength(1);
+    expect((await selectAlberta('2025-11-02T09:01:00Z', row)).events).toEqual([]);
+  });
+
+  it('keeps an overnight Edmonton window at UTC-6 on 2026-11-01, when clocks no longer fall back', async () => {
+    // 2026-10-31 is a Saturday. Alberta has stayed at UTC-6 since 2026-11-01, so the window ends at
+    // 02:00 UTC-6 (08:00Z) on Sunday.
+    const schedule = {
+      StartDate: '10/31/2026 12:00:00 PM-06:00:00',
+      EndDate: '11/02/2026 2:00:00 AM-06:00:00',
+      DaysOfWeek: ['Saturday'],
+      Times: [{ StartTime: '23:00:00-06:00:00', EndTime: '02:00:00-06:00:00' }],
+    };
+    const row = {
+      ...sample,
+      IsFullClosure: true,
+      StartDate: Date.parse('2026-10-31T18:00:00Z') / 1_000,
+      PlannedEndDate: Date.parse('2026-11-02T08:00:00Z') / 1_000,
+      RecurrenceSchedules: [schedule],
+    };
     expect((await selectAlberta('2026-11-01T05:30:00Z', row)).events).toHaveLength(1);
     expect((await selectAlberta('2026-11-01T07:30:00Z', row)).events).toHaveLength(1);
-    expect((await selectAlberta('2026-11-01T08:30:00Z', row)).events).toHaveLength(1);
-    expect((await selectAlberta('2026-11-01T09:01:00Z', row)).events).toEqual([]);
+    expect((await selectAlberta('2026-11-01T07:59:00Z', row)).events).toHaveLength(1);
+    expect((await selectAlberta('2026-11-01T08:01:00Z', row)).rejected['outside-window']).toBe(1);
+    // A schedule that still gives -07:00 for that night contradicts the time-zone rules: it is
+    // rejected as uncertain, not trusted.
+    const oldRules = {
+      ...row,
+      RecurrenceSchedules: [
+        {
+          ...schedule,
+          EndDate: '11/02/2026 2:00:00 AM-07:00:00',
+          Times: [{ StartTime: '23:00:00-06:00:00', EndTime: '02:00:00-07:00:00' }],
+        },
+      ],
+    };
+    expect(
+      (await selectAlberta('2026-11-01T07:30:00Z', oldRules)).rejected['schedule-uncertain'],
+    ).toBe(1);
   });
 });
