@@ -43,7 +43,15 @@ public final class NavOSSNavigationService: NSObject, CLLocationManagerDelegate,
   /// These methods run on the main actor alongside the guidance audio lifecycle.
   private var carPlayVoiceInputLeases: Set<UUID> = []
   private var navigationClockTimer: DispatchSourceTimer?
-  private var deferredSpeech: (text: String, expectedGeneration: UInt64?)?
+  /// The latest prompt planned while voice capture held the session. `maneuverStep` is the step
+  /// being driven when a maneuver prompt was planned; `nil` for alerts.
+  private struct DeferredSpeech {
+    let text: String
+    let expectedGeneration: UInt64?
+    let maneuverStep: Int?
+    let heldSince: TimeInterval
+  }
+  private var deferredSpeech: DeferredSpeech?
   private var isCarPlayVoiceInputActive: Bool { !carPlayVoiceInputLeases.isEmpty }
   private var locationManager: CLLocationManager?
   private var latestLocation: CLLocation?
@@ -405,6 +413,13 @@ public final class NavOSSNavigationService: NSObject, CLLocationManagerDelegate,
       return
     }
     self.deferredSpeech = nil
+    if let maneuverStep = deferredSpeech.maneuverStep,
+      !NavOSSGuidanceAudioLifecycle.speaksHeldManeuver(
+        deferredSpeech.text, heldStep: maneuverStep, currentStep: currentGuidanceStep(),
+        heldSeconds: Self.guidanceAudioNow() - deferredSpeech.heldSince)
+    {
+      return
+    }
     speak(deferredSpeech.text, expectedGeneration: deferredSpeech.expectedGeneration)
   }
 
@@ -690,7 +705,15 @@ public final class NavOSSNavigationService: NSObject, CLLocationManagerDelegate,
     engine.clockTick()
   }
 
-  private func speak(_ text: String, expectedGeneration: UInt64? = nil) {
+  private func currentGuidanceStep() -> Int? {
+    lock.lock()
+    defer { lock.unlock() }
+    return engine.currentUpdateLocked().guidance?.stepIndex
+  }
+
+  private func speak(
+    _ text: String, expectedGeneration: UInt64? = nil, maneuverStep: Int? = nil
+  ) {
     DispatchQueue.main.async { [weak self] in
       guard let self, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
         return
@@ -704,7 +727,9 @@ public final class NavOSSNavigationService: NSObject, CLLocationManagerDelegate,
         }
       }
       if self.isCarPlayVoiceInputActive {
-        self.deferredSpeech = (text: text, expectedGeneration: expectedGeneration)
+        self.deferredSpeech = DeferredSpeech(
+          text: text, expectedGeneration: expectedGeneration, maneuverStep: maneuverStep,
+          heldSince: Self.guidanceAudioNow())
         return
       }
       #if DEBUG
@@ -986,7 +1011,9 @@ extension NavOSSNavigationService: NavigationEngineHost {
   }
 
   func navigationEngineSpeak(_ speech: NavigationEngineSpeech, generation: UInt64) {
-    speak(speech.text, expectedGeneration: generation)
+    speak(
+      speech.text, expectedGeneration: generation,
+      maneuverStep: speech.kind == .maneuver ? currentGuidanceStep() : nil)
   }
 
   func navigationEngineCancelSpeech(generation: UInt64) {

@@ -43,8 +43,20 @@ public struct NavOSSGuidanceAudioLifecycle: Equatable {
   public static let directTailSeconds = 1.5
   /// Delay before the confirming deactivation.
   public static let confirmationDelaySeconds = 1.0
+  /// A maneuver distance spoken later than this after it was measured is wrong by then.
+  public static let heldDistanceValiditySeconds = 3.0
   private static let retryInitialDelay = 0.2
   private static let retryMaximumDelay = 3.0
+
+  /// Whether a maneuver prompt held back by voice capture is still true. A passed maneuver never
+  /// is. The next prompt for the same maneuver follows an advance prompt ("In 1 kilometre, …")
+  /// that is dropped here; "Turn right" stays true while the car waits at the turn.
+  public static func speaksHeldManeuver(
+    _ text: String, heldStep: Int, currentStep: Int?, heldSeconds: TimeInterval
+  ) -> Bool {
+    guard heldStep == currentStep else { return false }
+    return !text.hasPrefix("In ") || heldSeconds <= heldDistanceValiditySeconds
+  }
 
   public typealias PromptID = UInt64
 

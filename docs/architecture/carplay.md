@@ -349,7 +349,9 @@ not a locked phone on a head unit.
 
 CarPlay voice search takes the session for recording itself. While it records, the lifecycle holds
 the claim and a prompt is deferred; when capture ends the service deactivates, then speaks the
-deferred prompt with its own activation.
+deferred prompt with its own activation. A deferred maneuver prompt is dropped if its maneuver was
+passed during the capture, or if it starts with a distance ("In 1 kilometre, …") measured more than
+3 s earlier; the next prompt for that maneuver still follows.
 
 To check in a car: connect the iPhone to a Mac, open Console, select the phone, and filter on
 subsystem `org.navoss.mobile`, category `guidance-audio`. A trip start logs
