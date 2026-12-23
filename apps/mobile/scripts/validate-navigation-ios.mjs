@@ -483,7 +483,12 @@ async function runCarPlayFollowups() {
   );
   try {
     for (const scenario of scenarios) {
-      await clearCarPlayProofLocation();
+      // Each seed starts on its route. Cleared alone, the simulator could still give the relaunched
+      // app the previous scenario's last (off-route) fix, and Automatic rerouted the seed trip on it.
+      await run('xcrun', ['simctl', 'location', simulatorId, 'set', configuration.seedTrace[0]], {
+        logPath: join(logsDirectory, 'carplay-proof-location.log'),
+        timeoutMs: 30_000,
+      });
       const launchEnvironment = {
         SIMCTL_CHILD_NAVOSS_CARPLAY_PROOF_MODE: scenario.mode,
         SIMCTL_CHILD_NAVOSS_CARPLAY_PROOF_PHASE: 'seed',
@@ -496,7 +501,8 @@ async function runCarPlayFollowups() {
       );
       await waitForCarPlayProofState(outputPath, (state) => state.trip, `${scenario.id} seeded`);
       await driveCarPlayProofTrace(configuration, 'seedTrace');
-      const seeded = (state) => state.guidance && state.position && state.checkpointReady;
+      const seeded = (state) =>
+        state.guidance && state.position && state.checkpointReady && !state.routeChanged;
       await waitForCarPlayProofState(outputPath, seeded, `${scenario.id} early progress`);
       await clearCarPlayProofLocation();
       await captureCarPlayProof(`carplay-proof-${scenario.id}-seed`, outputPath, seeded);
@@ -1147,14 +1153,18 @@ try {
     const previewMetric = metricsByName.get('carplay-preview-light.png');
     const shortPreviewMetric = metricsByName.get('carplay-preview-short.png');
     const clearMetric = metricsByName.get('carplay-clear.png');
+    // Only the static CarPlay capture list takes the short preview; --phone-only and
+    // --carplay-followups do not run it.
     if (
-      shortPreviewMetric === undefined ||
-      // The 600 m route fills the sheet-free third (about 0.0008 of the frame): present, and not
-      // blown up past its breathing room.
-      shortPreviewMetric.routeBlueRatio < 0.0004 ||
-      shortPreviewMetric.routeBlueRatio > 0.002 ||
-      shortPreviewMetric.originGreenRatio < 0.00002 ||
-      shortPreviewMetric.destinationRedRatio < 0.00002
+      !phoneOnly &&
+      !carPlayFollowups &&
+      (shortPreviewMetric === undefined ||
+        // The 600 m route fills the sheet-free third (about 0.0008 of the frame): present, and not
+        // blown up past its breathing room.
+        shortPreviewMetric.routeBlueRatio < 0.0004 ||
+        shortPreviewMetric.routeBlueRatio > 0.002 ||
+        shortPreviewMetric.originGreenRatio < 0.00002 ||
+        shortPreviewMetric.destinationRedRatio < 0.00002)
     ) {
       throw new Error('Short CarPlay preview is missing or framed too tightly.');
     }
