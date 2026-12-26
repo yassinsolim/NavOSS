@@ -681,6 +681,23 @@ The regional smoke cases live in `apps/api/scripts/route-quality-cases.json`. Th
 benchmark is `apps/api/scripts/route-quality-calgary-50.json`; the shared gate is
 `apps/api/scripts/route-quality.mjs`.
 
+### North America matrix (not run against production)
+
+```sh
+NAVOSS_API_URL=http://127.0.0.1:18300 \
+	corepack pnpm --filter @navoss/api test:routes:north-america
+```
+
+`apps/api/scripts/route-quality-north-america.json` holds 101 corridors, each in both directions (202
+cases), across Canada, the United States and Mexico, including border crossings. Production declares
+Canada, so most of these cases are refused there; the matrix is for a staged North America graph.
+
+Each corridor's accepted range is 12% either side of what the public FOSSGIS Valhalla returned on
+2026-12-26. That shows a new graph agrees with another OpenStreetMap graph. It does not show the routes
+are good, and it is not a comparison with Google or Apple. New York to Los Angeles was not measured,
+because the public server refuses paths over 1,500 km; its range is wide and its `notes` field says so.
+No North America graph has been built or run through this matrix yet.
+
 ## Production API image, 2026-11-27
 
 The API image from `941db62` (City travel times #196, official-closure routing #199, their
