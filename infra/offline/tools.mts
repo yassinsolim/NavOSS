@@ -21,6 +21,8 @@ export interface RegionFeature {
     bounds: [number, number, number, number];
     overlapMeters: number;
     bulk: boolean;
+    /** Geofabrik paths a North America pack is cut from (packs.json). */
+    extracts?: string[];
   };
 }
 

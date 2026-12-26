@@ -2,10 +2,15 @@ import { mkdtemp, rename, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { OfflineBundleManifestSchema, ProblemDetailsSchema } from '@navoss/contracts';
+import {
+  OfflineBundleManifestSchema,
+  ProblemDetailsSchema,
+  type Coordinate,
+} from '@navoss/contracts';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { readCatalog } from '../../../infra/offline/build.mjs';
 import fixture from '../../../infra/offline/test/manifest-fixture.json' with { type: 'json' };
 import { buildApp } from '../src/app.js';
 
@@ -44,6 +49,41 @@ describe('GET /v1/offline/manifest', () => {
     expect(head.body).toBe('');
     const post = await app.inject({ method: 'POST', url: '/v1/offline/manifest' });
     expect(post.statusCode).toBe(404);
+  });
+
+  it('serves regions of several countries from one manifest, each with its own footprint', async () => {
+    const [template] = fixture.regions;
+    const { app } = await createApp({
+      ...fixture,
+      regions: (await readCatalog()).map(({ geometry, properties }) => ({
+        ...template,
+        bounds: properties.bounds,
+        id: properties.id,
+        name: properties.name,
+        overlapMeters: properties.overlapMeters,
+        polygon: geometry,
+      })),
+    });
+    const response = await app.inject({ method: 'GET', url: '/v1/offline/manifest' });
+    expect(response.statusCode).toBe(200);
+    const manifest = OfflineBundleManifestSchema.parse(response.json());
+    const covering = ({ latitude, longitude }: Coordinate) =>
+      manifest.regions
+        .filter(
+          ({ bounds: [west, south, east, north] }) =>
+            latitude <= north && latitude >= south && longitude <= east && longitude >= west,
+        )
+        .map(({ id }) => id);
+    expect(covering({ latitude: 30.2672, longitude: -97.7431 })).toEqual([
+      'texas',
+      'austin-san-antonio',
+    ]);
+    expect(covering({ latitude: 43.6532, longitude: -79.3832 })).toEqual(
+      expect.arrayContaining(['ontario', 'greater-toronto']),
+    );
+    expect(covering({ latitude: 40.7128, longitude: -74.006 })).not.toContain('calgary');
+    // Mexico City: no pack, and none is implied.
+    expect(covering({ latitude: 19.4326, longitude: -99.1332 })).toEqual([]);
   });
 
   it('handles weak, strong and list conditional requests', async () => {
