@@ -1,8 +1,14 @@
-import { normalizeSearchText, STREET_DIRECTION_TOKENS } from './search-text.js';
+import {
+  ENGLISH_STREET_TYPES,
+  normalizeSearchText,
+  STREET_DIRECTION_TOKENS,
+} from './search-text.js';
 
 export interface SearchLocation {
   city?: string;
   houseNumber?: string;
+  /** The state or province as the provider names it. */
+  region?: string;
   street?: string;
   streetAddress?: string;
   subtitle: string;
@@ -10,8 +16,9 @@ export interface SearchLocation {
 }
 
 const POSTAL_CODE = /^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/iu;
+const ZIP_PLUS_FOUR = /^\d{5}-\d{4}$/u;
 const STREET_WORD =
-  /\b(?:street|st|avenue|ave?|drive|dr|trail|tr|road|rd|boulevard|blvd|bv|gate|ga|common|circle|cir|way|highway|hwy|crescent|cres|place|pl|lane|ln|court|ct|terrace|ter|link|li)\b/iu;
+  /\b(?:street|st|avenue|ave?|drive|dr|trail|tr|road|rd|boulevard|blvd|bv|gate|ga|common|circle|cir|way|highway|hwy|crescent|cres|place|pl|lane|ln|court|ct|terrace|ter|link|li|parkway|pkwy|expressway|turnpike|freeway|rue|chemin|calle|avenida|calzada|carretera|callej[oó]n)\b/iu;
 const ADMINISTRATIVE_BREADCRUMB =
   /^(?:regional district of|town of|city of|westbank first nation|improvement district|area [a-z]\b)|\belectoral area$/iu;
 const OMITTED_LOCALITY: Record<string, true> = {
@@ -26,6 +33,16 @@ const OMITTED_LOCALITY: Record<string, true> = {
 function text(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed === '' ? undefined : trimmed;
+}
+
+/** Mexican addresses put the number after the street: "Paseo de la Reforma 222". */
+export function civicAddress(
+  houseNumber: string | undefined,
+  road: string,
+  countryCode: string | undefined,
+): string {
+  if (houseNumber === undefined) return road;
+  return countryCode?.toLowerCase() === 'mx' ? `${road} ${houseNumber}` : `${houseNumber} ${road}`;
 }
 
 /** "Avenue SW" or "Street": no name of its own, so the number before it names the street. */
@@ -50,10 +67,17 @@ export function searchLocation(
     .map((part) => part.trim())
     .filter(Boolean);
   if (normalizeSearchText(parts[0] ?? '') === normalizedName) parts.shift();
+  // The structured address names the state, country and postal code its own breadcrumb repeats.
+  const region = text(address.state);
+  const omitted = [region, address.country, address.postcode]
+    .filter((part) => part !== undefined)
+    .map(normalizeSearchText);
   const localParts = parts.filter(
     (part) =>
       OMITTED_LOCALITY[part.toLocaleLowerCase('en-CA')] !== true &&
+      !omitted.includes(normalizeSearchText(part)) &&
       !POSTAL_CODE.test(part) &&
+      !ZIP_PLUS_FOUR.test(part) &&
       !ADMINISTRATIVE_BREADCRUMB.test(part),
   );
   const first = localParts[0];
@@ -76,7 +100,7 @@ export function searchLocation(
       ? breadcrumbAddress
       : roadIncludesNumber
         ? road
-        : [houseNumber, road].filter(Boolean).join(' ');
+        : civicAddress(houseNumber, road, address.country_code);
   // Address results often repeat the entire civic address as their name.
   const namedAddress =
     /^\s*(?:#[\p{L}\d/-]+\s+)?\d/u.test(name) && STREET_WORD.test(name) ? name : undefined;
@@ -110,6 +134,7 @@ export function searchLocation(
   return {
     ...(city === undefined ? {} : { city }),
     ...(houseNumber === undefined ? {} : { houseNumber }),
+    ...(region === undefined ? {} : { region }),
     ...(street === undefined ? {} : { street }),
     ...(streetAddress === undefined ? {} : { streetAddress }),
     subtitle,
@@ -141,6 +166,17 @@ export function searchNameConfidence(
     ? normalizedName.slice(wanted.length + 1)
     : undefined;
   if (direction !== undefined && STREET_DIRECTION_TOKENS[direction] === true) return 0.98;
+  // Elsewhere it leads: "Michigan Ave" is Chicago's "North Michigan Avenue". Only for a street, so
+  // "Vancouver" is never North Vancouver.
+  const leading = normalizedName.endsWith(` ${wanted}`)
+    ? normalizedName.slice(0, -wanted.length - 1)
+    : undefined;
+  if (
+    leading !== undefined &&
+    STREET_DIRECTION_TOKENS[leading] === true &&
+    ENGLISH_STREET_TYPES[wanted.split(' ').at(-1) ?? ''] === true
+  )
+    return 0.98;
   const normalizedLabel = normalizeSearchText(label);
   const labelWords = normalizedLabel.split(' ');
   // A name qualified by a locality/address ("Costco Kelowna") is an explicit place request.

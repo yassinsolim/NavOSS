@@ -1,6 +1,7 @@
 import {
   CALGARY_REGION_BOUNDS,
   isCoordinateInBounds,
+  type CountryCode,
   type SearchCategory,
   type SearchQuery,
   type SearchResponse,
@@ -20,10 +21,12 @@ import {
 } from './search-text.js';
 import {
   canonicalSearchName,
+  civicAddress,
   searchLocation,
   searchNameConfidence,
   type SearchLocation,
 } from './search-presentation.js';
+import { postalCodeQuery, searchQualifiers, type SearchQualifiers } from './search-region.js';
 
 const DEFAULT_PHOTON_URL = 'https://photon.komoot.io/api/';
 const PHOTON_TIMEOUT_MS = 3_000;
@@ -35,11 +38,15 @@ const CAMPUS_DUPLICATE_RADIUS_METERS = 1_000;
 const NOMINATIM_TEXT_VIEWBOX_RADIUS = { latitude: 0.35, longitude: 0.5 };
 
 interface SearchResultMetadata {
+  /** Normalised alternative and local-language names: "ciudad de mexico" for "Mexico City". */
+  alternativeNames?: ReadonlySet<string>;
   exactAlias?: string;
   isEntrance?: boolean;
   location: SearchLocation;
   members?: readonly SearchResult[];
   osmType?: string;
+  /** Without spaces, as a query's qualifier holds it. */
+  postalCode?: string;
   providerConfidence: number;
   rawCategory?: string;
   /** Set on an unnamed result presented as its civic address: true for the address point. */
@@ -362,8 +369,11 @@ const NominatimResultSchema = z.looseObject({
   lat: z.coerce.number().min(-90).max(90),
   lon: z.coerce.number().min(-180).max(180),
   name: z.string().optional(),
-  osm_id: z.union([z.number(), z.string()]),
-  osm_type: z.string().min(1),
+  namedetails: z.record(z.string(), z.string()).nullish(),
+  // A postal code computed from its addresses is no OpenStreetMap object and has neither. That is
+  // how Nominatim holds most American and Canadian codes.
+  osm_id: z.union([z.number(), z.string()]).optional(),
+  osm_type: z.string().min(1).optional(),
   type: z.string().optional(),
 });
 
@@ -472,8 +482,11 @@ function normalizePhotonResults(
       metadataByResult.set(normalized, {
         location: searchLocation(normalized.name, normalized.label, {
           city: feature.properties.city,
+          country: feature.properties.country,
           house_number: feature.properties.housenumber,
+          postcode: feature.properties.postcode,
           road: feature.properties.street,
+          state: feature.properties.state,
           suburb: feature.properties.suburb ?? feature.properties.district,
         }),
         ...(feature.properties.osm_type === undefined
@@ -502,7 +515,9 @@ function nominatimCategory(
     return 'street';
   }
   if (
-    ['city', 'borough', 'suburb', 'quarter', 'neighbourhood'].includes(result.addresstype ?? '')
+    ['city', 'borough', 'suburb', 'quarter', 'neighbourhood', 'postcode'].includes(
+      result.addresstype ?? '',
+    )
   ) {
     return 'neighborhood';
   }
@@ -528,7 +543,51 @@ function nominatimCivicAddress(result: z.infer<typeof NominatimResultSchema>): s
   if (houseNumber === undefined || road === undefined) return undefined;
   return normalizeSearchText(road).startsWith(`${normalizeSearchText(houseNumber)} `)
     ? road
-    : `${houseNumber} ${road}`;
+    : civicAddress(houseNumber, road, result.address?.country_code);
+}
+
+const ALTERNATIVE_NAME_KEY = /^(?:name|alt_name|official_name|short_name)(?::(?:en|es|fr))?$/u;
+
+function alternativeNames(result: z.infer<typeof NominatimResultSchema>): ReadonlySet<string> {
+  return new Set(
+    Object.entries(result.namedetails ?? {})
+      .filter(([key]) => ALTERNATIVE_NAME_KEY.test(key))
+      .flatMap(([, names]) => names.split(';').map(normalizeSearchText))
+      .filter(Boolean),
+  );
+}
+
+const SETTLEMENT_TYPES = new Set(['city', 'town', 'village', 'hamlet', 'municipality', 'postcode']);
+
+/**
+ * Same-named streets, addresses and towns recur across a country, and any place can share its
+ * city's name with one in another country; the state or province tells them apart. Named places in
+ * a Canadian city keep the shorter label they have always had.
+ */
+function locationWithRegion(
+  location: SearchLocation,
+  result: z.infer<typeof NominatimResultSchema>,
+  category: SearchResult['category'],
+): SearchLocation {
+  const { region } = location;
+  if (region === undefined) return location;
+  if (SETTLEMENT_TYPES.has(result.addresstype ?? '')) {
+    const isPostalCode = result.addresstype === 'postcode';
+    const parts = [isPostalCode ? location.city : undefined, region].filter(
+      (part, index, all) =>
+        part !== undefined && part !== result.name && all.indexOf(part) === index,
+    );
+    return { ...location, subtitle: parts.join(', ') };
+  }
+  const isAmbiguous =
+    category === 'address' ||
+    category === 'street' ||
+    result.address?.country_code?.toLowerCase() !== 'ca';
+  return isAmbiguous &&
+    location.subtitle !== '' &&
+    !normalizeSearchText(location.subtitle).endsWith(normalizeSearchText(region))
+    ? { ...location, subtitle: `${location.subtitle}, ${region}` }
+    : location;
 }
 
 /** An unnamed result's breadcrumb starts with its house number: "100, Queen Street West, …". */
@@ -565,6 +624,7 @@ function normalizeNominatimResults(
       const civicAddress = nominatimCivicAddress(result);
       const addressOnly =
         sourceName === undefined &&
+        result.addresstype !== 'postcode' &&
         (civicAddress !== undefined || /^\s*\d/u.test(result.display_name));
       const name =
         sourceName ?? civicAddress ?? breadcrumbName(result.display_name) ?? 'Unnamed place';
@@ -614,12 +674,15 @@ function normalizeNominatimResults(
               },
             }
           : {}),
-        id: `nominatim:${result.osm_type}:${String(result.osm_id)}`,
+        id:
+          result.osm_type === undefined || result.osm_id === undefined
+            ? `nominatim:${result.addresstype ?? 'place'}:${result.address?.country_code ?? ''}:${name}`
+            : `nominatim:${result.osm_type}:${String(result.osm_id)}`,
         label: result.display_name,
         name,
       };
       const location = searchLocation(name, result.display_name, result.address);
-      const province = nonEmptyText(result.address?.state);
+      const postalCode = nonEmptyText(result.address?.postcode);
       metadataByResult.set(normalized, {
         isEntrance:
           (result.extratags?.entrance === 'main' ||
@@ -628,15 +691,12 @@ function normalizeNominatimResults(
           !['no', 'private'].includes(
             result.extratags?.motor_vehicle ?? result.extratags?.vehicle ?? '',
           ),
-        location:
-          // Same-named streets and addresses recur across Canada; the province tells them apart.
-          (category === 'address' || category === 'street') &&
-          province !== undefined &&
-          location.subtitle !== '' &&
-          !normalizeSearchText(location.subtitle).endsWith(normalizeSearchText(province))
-            ? { ...location, subtitle: `${location.subtitle}, ${province}` }
-            : location,
-        osmType: result.osm_type,
+        alternativeNames: alternativeNames(result),
+        location: locationWithRegion(location, result, category),
+        ...(result.osm_type === undefined ? {} : { osmType: result.osm_type }),
+        ...(postalCode === undefined
+          ? {}
+          : { postalCode: normalizeSearchText(postalCode).replaceAll(' ', '') }),
         providerConfidence: confidence,
         ...(presentedAsAddress
           ? { addressPoint: ['house', 'building'].includes(result.type ?? '') }
@@ -684,6 +744,8 @@ export function buildNominatimSearchUrl(
   endpoint: string,
   categoryRadius?: { latitude: number; longitude: number },
   coverage: ServiceCoverage = DEFAULT_SERVICE_COVERAGE,
+  /** Look the postal code up as one, instead of also matching house numbers and road refs. */
+  postal?: { countries: readonly CountryCode[]; postalCode: string },
 ): string {
   const url = new URL('search', endpoint.endsWith('/') ? endpoint : `${endpoint}/`);
   url.searchParams.set('accept-language', 'en-CA,en');
@@ -692,10 +754,16 @@ export function buildNominatimSearchUrl(
   url.searchParams.set('extratags', '1');
   url.searchParams.set('format', 'jsonv2');
   url.searchParams.set('limit', String(query.limit));
-  url.searchParams.set(
-    'q',
-    query.category === undefined ? query.q : NOMINATIM_CATEGORY_QUERIES[query.category],
-  );
+  url.searchParams.set('namedetails', '1');
+  if (postal === undefined) {
+    url.searchParams.set(
+      'q',
+      query.category === undefined ? query.q : NOMINATIM_CATEGORY_QUERIES[query.category],
+    );
+  } else {
+    url.searchParams.set('countrycodes', postal.countries.join(',').toLowerCase());
+    url.searchParams.set('postalcode', postal.postalCode);
+  }
   url.searchParams.set('viewbox', nominatimViewbox(query, coverage, categoryRadius));
   return url.toString();
 }
@@ -777,6 +845,7 @@ export function createNominatimSearchProvider(
   const coverage = options.coverage ?? DEFAULT_SERVICE_COVERAGE;
   const fetchImplementation = options.fetchImplementation ?? fetch;
   const now = options.now ?? (() => new Date());
+  const countries = new Set(coverage.areas.map(({ countryCode }) => countryCode));
 
   return {
     async isReady() {
@@ -809,22 +878,31 @@ export function createNominatimSearchProvider(
       ];
       // Local and provincial pools start together and share one timeout budget.
       const signal = AbortSignal.timeout(NOMINATIM_TIMEOUT_MS);
-      const settled = await Promise.allSettled(
-        urls.map(async (url) => {
-          const response = await fetchImplementation(url, {
-            headers: { accept: 'application/json', 'user-agent': 'NavOSS/0.1' },
-            signal,
-          });
-          if (!response.ok) {
-            throw new Error(`Nominatim returned status ${String(response.status)}.`);
-          }
-          return normalizeNominatimResults(
-            NominatimResponseSchema.parse(await response.json()),
-            query,
-            coverage,
-          );
-        }),
-      );
+      const request = async (url: string) => {
+        const response = await fetchImplementation(url, {
+          headers: { accept: 'application/json', 'user-agent': 'NavOSS/0.1' },
+          signal,
+        });
+        if (!response.ok) {
+          throw new Error(`Nominatim returned status ${String(response.status)}.`);
+        }
+        return normalizeNominatimResults(
+          NominatimResponseSchema.parse(await response.json()),
+          query,
+          coverage,
+        );
+      };
+      const postal = query.category === undefined ? postalCodeQuery(query.q, countries) : undefined;
+      let settled: PromiseSettledResult<SearchResult[]>[] =
+        postal === undefined
+          ? []
+          : await Promise.allSettled([
+              request(buildNominatimSearchUrl(query, endpoint, undefined, coverage, postal)),
+            ]);
+      // OpenStreetMap does not hold every postal code; the text search finds addresses with it.
+      if (!settled.some((result) => result.status === 'fulfilled' && result.value.length > 0)) {
+        settled = await Promise.allSettled(urls.map(request));
+      }
       const resultGroups = settled
         .filter(
           (result): result is PromiseFulfilledResult<SearchResult[]> =>
@@ -878,10 +956,26 @@ function resultMetadata(result: SearchResult): SearchResultMetadata {
   return metadata;
 }
 
-function presentSearchResult(result: SearchResult, query: SearchQuery): SearchResult {
+function presentSearchResult(
+  result: SearchResult,
+  query: SearchQuery,
+  qualifiers: SearchQualifiers | undefined,
+  coverage: ServiceCoverage,
+): SearchResult {
   const metadata = resultMetadata(result);
   const name = result.name.replace(/\s+#\d{2,}\s*$/u, '').trim();
   const label = metadata.location.subtitle === '' ? name : `${name}, ${metadata.location.subtitle}`;
+  // "Vancouver, WA" names Vancouver exactly for the result that is in Washington, and for no other.
+  const isQualified =
+    qualifiers !== undefined &&
+    (qualifiers.postalCode === undefined || qualifiers.postalCode === metadata.postalCode) &&
+    (qualifiers.areaIds.size === 0 ||
+      qualifiers.areaIds.has(coverage.areaForCoordinate(result.center)?.id ?? ''));
+  const queries = isQualified ? [query.q, qualifiers.base] : [query.q];
+  const relevance = (q: string) =>
+    metadata.alternativeNames?.has(normalizeSearchText(q)) === true
+      ? 0.98
+      : searchNameConfidence(name, label, q, metadata.providerConfidence);
   const presented: SearchResult = {
     ...result,
     confidence:
@@ -889,7 +983,7 @@ function presentSearchResult(result: SearchResult, query: SearchQuery): SearchRe
         ? result.confidence
         : metadata.exactAlias === normalizeSearchText(query.q)
           ? 1
-          : searchNameConfidence(name, label, query.q, metadata.providerConfidence),
+          : Math.max(...queries.map((q) => relevance(q))),
     ...(query.latitude === undefined || query.longitude === undefined
       ? {}
       : {
@@ -969,7 +1063,11 @@ function samePlace(left: SearchResult, right: SearchResult): boolean {
     canonicalSearchName(left.name) === canonicalSearchName(right.name) &&
     leftLocation.city !== undefined &&
     rightLocation.city !== undefined &&
-    normalizeSearchText(leftLocation.city) === normalizeSearchText(rightLocation.city)
+    normalizeSearchText(leftLocation.city) === normalizeSearchText(rightLocation.city) &&
+    // Kansas City, Missouri and Kansas City, Kansas share a border and street names.
+    (leftLocation.region === undefined ||
+      rightLocation.region === undefined ||
+      leftLocation.region === rightLocation.region)
   )
     return true;
   const leftKind = placeKind(left);
@@ -1161,9 +1259,11 @@ function mergeResults(
     metadata.members = cluster.members;
     cluster.result = merged;
   }
+  const qualifiers =
+    query.category === undefined ? searchQualifiers(query.q, coverage.areas) : undefined;
   const ranked = clusters.map(({ members, result }) => {
     resultMetadata(result).members = members;
-    return presentSearchResult(result, query);
+    return presentSearchResult(result, query, qualifiers, coverage);
   });
   const counts = new Map<string, number>();
   for (const result of ranked) {
@@ -1231,6 +1331,17 @@ function combinedSource(responses: SearchResponse[]): SearchResponse['source'] {
   };
 }
 
+/**
+ * Calgary's own sources answer around Calgary. Without an origin they also answer for a server
+ * that covers Canada alone, as they do for every client released so far; a server that covers
+ * more than Canada has no default city.
+ */
+function searchesCalgarySources(query: SearchQuery, coverage: ServiceCoverage): boolean {
+  return query.latitude === undefined || query.longitude === undefined
+    ? coverage.areas.every(({ countryCode }) => countryCode === 'CA')
+    : isCalgarySearchCoordinate({ latitude: query.latitude, longitude: query.longitude });
+}
+
 export function createDevelopmentSearchProvider(
   fixtures: readonly SearchFixture[] = CALGARY_SEARCH_FIXTURES,
   photonProvider?: SearchProvider,
@@ -1240,10 +1351,7 @@ export function createDevelopmentSearchProvider(
   const regionalProvider = photonProvider ?? createPhotonSearchProvider({ coverage });
   return {
     async search(query) {
-      const useCalgarySources =
-        query.latitude === undefined ||
-        query.longitude === undefined ||
-        isCalgarySearchCoordinate({ latitude: query.latitude, longitude: query.longitude });
+      const useCalgarySources = searchesCalgarySources(query, coverage);
       const fixtureResponse = useCalgarySources
         ? await fixtureProvider.search(query)
         : {
@@ -1303,10 +1411,7 @@ export function createProductionSearchProvider(
       return readiness.every(Boolean);
     },
     async search(query) {
-      const useCalgarySources =
-        query.latitude === undefined ||
-        query.longitude === undefined ||
-        isCalgarySearchCoordinate({ latitude: query.latitude, longitude: query.longitude });
+      const useCalgarySources = searchesCalgarySources(query, coverage);
       const fixtureResponse = useCalgarySources
         ? await fixtureProvider.search(query)
         : {
@@ -1345,7 +1450,11 @@ export function createProductionSearchProvider(
         query.latitude !== undefined &&
         query.longitude !== undefined &&
         coverage.contains({ latitude: query.latitude, longitude: query.longitude })
-          ? streetDirectionVariants(query.q)
+          ? streetDirectionVariants(
+              query.q,
+              coverage.areaForCoordinate({ latitude: query.latitude, longitude: query.longitude })
+                ?.countryCode,
+            )
           : [];
       const settled = await Promise.allSettled([
         ...productionQueries.map((productionQuery) => regionalProvider.search(productionQuery)),
