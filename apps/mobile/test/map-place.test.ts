@@ -385,12 +385,15 @@ describe('place opening-hours status', () => {
         evening,
       ),
     ).toBeUndefined();
-    // Detroit is not in any registered province.
+    // Detroit keeps Eastern time; Saint-Pierre is in no registered province or state.
     expect(
       placeOpenStatus(
         place('Mo-Su 09:00-17:00', { latitude: 42.3314, longitude: -83.0458 }),
         evening,
       ),
+    ).toBe('closed');
+    expect(
+      placeOpenStatus(place('Mo-Su 09:00-17:00', { latitude: 46.78, longitude: -56.18 }), evening),
     ).toBeUndefined();
   });
 

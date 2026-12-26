@@ -1,0 +1,137 @@
+{
+  "description": "Public city-centre coordinates (OpenStreetMap place nodes, rounded) used by the coverage, search, routing and offline tests across Canada, the United States and Mexico. No route results.",
+  "cities": [
+    {
+      "id": "new-york",
+      "displayName": "New York",
+      "coordinate": {
+        "latitude": 40.7127,
+        "longitude": -74.006
+      },
+      "countryCode": "US",
+      "serviceAreaId": "new-york",
+      "provinceCode": "NY",
+      "timeZone": "America/New_York"
+    },
+    {
+      "id": "los-angeles",
+      "displayName": "Los Angeles",
+      "coordinate": {
+        "latitude": 34.0537,
+        "longitude": -118.2428
+      },
+      "countryCode": "US",
+      "serviceAreaId": "california",
+      "provinceCode": "CA",
+      "timeZone": "America/Los_Angeles"
+    },
+    {
+      "id": "chicago",
+      "displayName": "Chicago",
+      "coordinate": {
+        "latitude": 41.8756,
+        "longitude": -87.6244
+      },
+      "countryCode": "US",
+      "serviceAreaId": "illinois",
+      "provinceCode": "IL",
+      "timeZone": "America/Chicago"
+    },
+    {
+      "id": "austin",
+      "displayName": "Austin",
+      "coordinate": {
+        "latitude": 30.2711,
+        "longitude": -97.7437
+      },
+      "countryCode": "US",
+      "serviceAreaId": "texas",
+      "provinceCode": "TX",
+      "timeZone": "America/Chicago"
+    },
+    {
+      "id": "seattle",
+      "displayName": "Seattle",
+      "coordinate": {
+        "latitude": 47.6038,
+        "longitude": -122.3301
+      },
+      "countryCode": "US",
+      "serviceAreaId": "washington",
+      "provinceCode": "WA",
+      "timeZone": "America/Los_Angeles"
+    },
+    {
+      "id": "miami",
+      "displayName": "Miami",
+      "coordinate": {
+        "latitude": 25.7742,
+        "longitude": -80.1936
+      },
+      "countryCode": "US",
+      "serviceAreaId": "florida",
+      "provinceCode": "FL",
+      "timeZone": "America/New_York"
+    },
+    {
+      "id": "toronto",
+      "displayName": "Toronto",
+      "coordinate": {
+        "latitude": 43.6535,
+        "longitude": -79.3839
+      },
+      "countryCode": "CA",
+      "serviceAreaId": "ontario",
+      "provinceCode": "ON",
+      "timeZone": "America/Toronto"
+    },
+    {
+      "id": "vancouver",
+      "displayName": "Vancouver",
+      "coordinate": {
+        "latitude": 49.2609,
+        "longitude": -123.114
+      },
+      "countryCode": "CA",
+      "serviceAreaId": "british-columbia",
+      "provinceCode": "BC",
+      "timeZone": null
+    },
+    {
+      "id": "montreal",
+      "displayName": "Montréal",
+      "coordinate": {
+        "latitude": 45.5032,
+        "longitude": -73.5698
+      },
+      "countryCode": "CA",
+      "serviceAreaId": "quebec",
+      "provinceCode": "QC",
+      "timeZone": "America/Toronto"
+    },
+    {
+      "id": "calgary",
+      "displayName": "Calgary",
+      "coordinate": {
+        "latitude": 51.0456,
+        "longitude": -114.0575
+      },
+      "countryCode": "CA",
+      "serviceAreaId": "alberta",
+      "provinceCode": "AB",
+      "timeZone": "America/Edmonton"
+    },
+    {
+      "id": "mexico-city",
+      "displayName": "Ciudad de México",
+      "coordinate": {
+        "latitude": 19.4326,
+        "longitude": -99.1332
+      },
+      "countryCode": "MX",
+      "serviceAreaId": "mexico-city",
+      "provinceCode": "CMX",
+      "timeZone": "America/Mexico_City"
+    }
+  ]
+}
