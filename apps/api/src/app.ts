@@ -112,6 +112,7 @@ import { registerOfflineBundleManifest } from './offline-bundle-manifest.js';
 import {
   createConfiguredRouteProvider,
   RouteNotFoundError,
+  RouteTooLongError,
   RouteProviderError,
   type RouteProvider,
 } from './route-provider.js';
@@ -1091,6 +1092,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
               'invalid_request',
               'No road route',
               'No road connects these places. Some are reached only by air, by water or by a winter road.',
+            );
+          }
+          if (error instanceof RouteTooLongError) {
+            reply.status(422).type('application/problem+json');
+            return createProblem(
+              request,
+              422,
+              'invalid_request',
+              'Trip too long',
+              'These places are too far apart for one trip. Choose a closer destination.',
             );
           }
           if (error instanceof RouteProviderError) {

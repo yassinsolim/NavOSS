@@ -494,7 +494,7 @@ describe('no road route', () => {
   });
 
   it('keeps other upstream failures as outages', async () => {
-    const otherError = JSON.stringify({ ...noPath.json.body, error_code: 154 });
+    const otherError = JSON.stringify({ ...noPath.json.body, error_code: 199 });
     const provider = createValhallaRouteProvider({
       endpoint: 'http://valhalla.test/route',
       fetchImplementation: recorded(400, otherError),
@@ -510,6 +510,39 @@ describe('no road route', () => {
       .getEnrichedRoutes?.(islandTrip)
       .catch((error: unknown) => error);
     expect(outage).not.toBeInstanceOf(RouteNotFoundError);
+  });
+
+  it('tells the driver a trip is too long instead of calling it an outage', async () => {
+    // Recorded from a Valhalla 3.8 server on 2026-12-26 (its own limit was 1,500 km).
+    const tooLong = JSON.stringify({
+      error_code: 154,
+      error: 'Path distance exceeds the max distance limit: 1500000 meters',
+      status_code: 400,
+      status: 'Bad Request',
+    });
+    const app = await buildApp({
+      coverage: createServiceCoverage(['ontario']),
+      coverageReadiness: null,
+      routeProvider: createValhallaRouteProvider({
+        endpoint: 'http://valhalla.test/route',
+        fetchImplementation: recorded(400, tooLong),
+      }),
+      searchProvider: { search: () => Promise.reject(new Error('unused')) },
+    });
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        payload: islandTrip,
+        url: '/v1/routes',
+      });
+      expect(response.statusCode).toBe(422);
+      expect(ProblemDetailsSchema.parse(response.json())).toMatchObject({
+        detail: 'These places are too far apart for one trip. Choose a closer destination.',
+        title: 'Trip too long',
+      });
+    } finally {
+      await app.close();
+    }
   });
 
   it('tells the driver there is no road route, in a problem shipped builds parse', async () => {
