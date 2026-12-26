@@ -198,11 +198,11 @@ turns downloads off above 5 GB, and a replacement keeps two releases for seven d
 should stay under 2.5 GB. The current one is 1.45 GB. That leaves room for roughly a gigabyte: a few
 city packs, not a state the size of California. The whole catalogue is far above the free tier.
 
-| Phase | Contents                                        | Needs                                                                                    |
-| ----- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| A     | Today's two regions plus two to four city packs | Nothing: stay under 2.5 GB per release                                                   |
-| B     | All Canadian and US city packs                  | Owner: paid R2 storage, new guard and usage-check limits                                 |
-| C     | Provinces, states and regions                   | As B; most maps files exceed the 512 MiB cache limit, so every download is a billed read |
+| Phase | Contents                                                 | Needs                                                                                    |
+| ----- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A     | Today's two regions plus two to four city packs          | Nothing: stay under 2.5 GB per release                                                   |
+| B     | All Canadian and US city packs, about 17 GB with phase A | Owner: paid R2 storage, new guard and usage-check limits                                 |
+| C     | Provinces, states and regions, about 66 GB with A and B  | As B; most maps files exceed the 512 MiB cache limit, so every download is a billed read |
 
 Raising a limit is an owner decision with a cost: change `--stop-bytes` for the guard, the limits in
 `r2-usage.mts` and the cost model in [`offline.md`](../architecture/offline.md#cost-model) together.
