@@ -63,6 +63,11 @@ for the production VM (4 cores, 8 GB); raise them on a workstation. For scale, C
 data) took 35 minutes on 4 cores and left a 3.9 GB directory; the continent is three times the input,
 so expect roughly 12 GB and several hours (_estimate_).
 
+One part has been run on the real continent (2026-12-26, Valhalla 3.8.2, the 261225 extract before road
+filtering, no container): `valhalla_build_admins` took 24 minutes and 752 MB of memory. It produced all
+96 provinces and states but no country record for the United States. The admin repair added that record
+and linked every state in 8 seconds, using at most 292 MB of the 1 GB it is allowed.
+
 `check` starts Valhalla as production does, without capabilities and within `GRAPH_CHECK_MEMORY`
 (8 GB), and routes every matrix corridor inside the graph. It prints the memory in use afterwards.
 Use that figure for `GRAPH_MEM_LIMIT` below, with room for load, and record it here. The VM has 24 GB
