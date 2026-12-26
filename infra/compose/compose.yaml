@@ -37,7 +37,9 @@ services:
       NAVOSS_OFFLINE_MANIFEST_PATH: ${NAVOSS_OFFLINE_MANIFEST_DIR:+/run/navoss/offline/manifest.json}
       NODE_ENV: production
       NOMINATIM_DATASET_VERSION: ${NOMINATIM_DATASET_VERSION:?Set NOMINATIM_DATASET_VERSION to the staged regional release}
-      NOMINATIM_URL: http://nominatim:8080/
+      # Another search host for an index too large for this machine (docs/operations/
+      # north-america-rollout.md); the local index keeps running as the rollback.
+      NOMINATIM_URL: ${NOMINATIM_URL:-http://nominatim:8080/}
       # Developer key for Ontario 511 events; blank leaves that source "not connected".
       ONTARIO_511_API_KEY: ${ONTARIO_511_API_KEY:-}
       PGDATABASE: navoss

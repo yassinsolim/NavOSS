@@ -7,7 +7,10 @@ All geospatial and database services remain private. Caddy binds only to
 This VM is not sized for a North America Nominatim import or blue/green continent datasets. The
 capacity and rollout decision is documented in
 [`docs/architecture/north-america.md`](../../docs/architecture/north-america.md). Build and validate
-continent artifacts on dedicated import infrastructure before changing production extracts.
+continent artifacts on a staging machine, then install them here: the steps are in
+[`docs/operations/north-america-rollout.md`](../../docs/operations/north-america-rollout.md).
+`graph-release.sh` installs and switches a finished routing graph, and `NOMINATIM_URL` points the API
+at a search index on another private host.
 
 Production status: the Canada cutover was performed on 2026-11-15 at 15:44 UTC. The API image is
 from `4708d34`, with rollback tag `navoss-api:pre-canada-registry`; the data rollback backup is
@@ -265,6 +268,12 @@ explains. Refresh the free-flow baselines from the VM recorder with `travel-time
 the architecture document) and redeploy.
 
 ## Regional extract preparation
+
+`prepare-regional-pbf.sh` takes area ids and group names from `coverage-areas.tsv` (provinces, US
+states, `canada`, `united-states`, `mexico`, `north-america`); without arguments it prepares Alberta and
+British Columbia as described here. It refuses to merge extracts with different OSM timestamps. An
+area outside Canada also needs the time-zone database that `prepare-valhalla-timezones.sh` builds from
+a pinned release; `stage-coverage.sh valhalla` does that itself.
 
 Nominatim requires one merged extract because Alberta and British Columbia do not share a Geofabrik
 replication feed. Install `osmium-tool`, then prepare and validate the merged input:
