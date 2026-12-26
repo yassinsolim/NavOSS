@@ -109,7 +109,10 @@ test('homepage states what NavOSS is and keeps unreleased features labelled', ()
   const items = [...roadmap.matchAll(/<li class="roadmap__item">[\s\S]*?<\/li>/g)].map(([item]) =>
     text(item),
   );
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 3);
+  // The code can serve these countries before the service does: the site follows the service.
+  assert.match(items[2], /^\s*In development United States and Mexico/);
+  assert.match(items[2], /The service does not cover the United States or Mexico today\./);
   assert.ok(
     items[0].includes(
       'In development Community traffic Collection of opted-in traffic speeds for evaluation has started. Nothing is displayed to drivers, and routes do not use community traffic.',
@@ -205,6 +208,10 @@ test('legal and support pages keep their published commitments', () => {
   assert.match(dataSources, /Production routes are calculated by self-hosted Valhalla/);
   assert.match(dataSources, /Geofabrik Canada 261114/);
   assert.match(dataSources, /declares all thirteen provinces and territories/);
+  assert.match(
+    dataSources,
+    /which the deployed service does not declare\. United States boundaries/,
+  );
   assert.match(support, /service covers Canada for search and routing/);
   assert.match(support, /Build 87 uses it and was distributed to testers on November 26, 2026/);
   assert.match(dataSources, /illustrations on this website are original artwork/);

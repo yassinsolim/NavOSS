@@ -22,6 +22,26 @@ Adapted from Statistics Canada, 2021 Census – Province and territory digital b
 This does not constitute an endorsement by Statistics Canada of this product. Contains information
 licensed under the Open Government Licence – Canada.
 
+### United States and Mexico (in source, not deployed)
+
+`NAVOSS_SERVICE_AREAS` can also declare the United States and Mexico. Production does not. See
+[North America coverage: implementation](architecture/north-america.md#north-america-coverage-implementation).
+
+- **US states and the District of Columbia:** [US Census Bureau, TIGERweb](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0),
+  public domain. Coastal and inland waters are included. The Census Bureau does not endorse this product.
+- **Mexican states:** [INEGI, Marco Geoestadístico](https://gaia.inegi.org.mx/wscatgeo/v2/geo/mgee/09),
+  December 2025, under INEGI's [terms of free use](https://www.inegi.org.mx/inegi/terminos.html). NavOSS
+  extends the coast about 1 km offshore. INEGI does not endorse this product.
+- **Natural Earth 5.1.2**, public domain, only decides where the coast margin and the finer border
+  tolerance apply. None of its lines are published.
+- Adaptation: `packages/contracts/scripts/generate-boundaries.py`, four decimals, simplified to 0.001°
+  near another country and 0.004° (about 440 m) elsewhere, each shared border once. The Aleutians west
+  of 180° are left out. This is a coverage geofence, not a legal border.
+
+Two optional inputs of a US search index come from the Nominatim project: postcode centroids
+(`us_postcodes.csv.gz`) and US Census TIGER house numbers (`tiger-nominatim-preprocessed-latest.csv.tar.gz`).
+Neither has been imported.
+
 The API and pure phone modules share the same polygon predicate. Nominatim/Photon viewboxes are
 retrieval envelopes only: results are polygon-filtered before limits are applied, and every route
 origin, waypoint and destination must lie in a supported province.
@@ -624,6 +644,8 @@ The build pipeline in [`infra/offline`](../infra/offline/README.md) produces dow
 All Alberta and Calgary-area bundles are hosted; BC has no offline region. The pipeline uses public,
 dated Geofabrik Alberta and British Columbia PBFs with matching OSM timestamps, provider MD5
 verification and recorded SHA-256. No tiles are bulk-scraped from OpenFreeMap's public endpoint.
+The builder can also make packs for the rest of Canada and the United States from the matching Geofabrik
+extracts and clipping polygons, under the same licences as below. None is built or hosted.
 
 | Component                                        | Source and licence                                                                                                                                                       | Required notices / limitations                                                                                                                                                                                       |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
