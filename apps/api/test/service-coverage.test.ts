@@ -26,7 +26,7 @@ const MONTREAL = { latitude: 45.5019, longitude: -73.5674 };
 const ST_JOHNS = { latitude: 47.5615, longitude: -52.7126 };
 const IQALUIT = { latitude: 63.7467, longitude: -68.517 };
 const WESTERN_ONTARIO = createServiceCoverage(['alberta', 'british-columbia', 'ontario']);
-const CANADA = createServiceCoverage(registeredServiceAreas().map(({ id }) => id));
+const CANADA = createServiceCoverage(registeredServiceAreas('CA').map(({ id }) => id));
 
 const apps: FastifyInstance[] = [];
 afterEach(async () => {
@@ -112,6 +112,23 @@ describe('NAVOSS_SERVICE_AREAS', () => {
       },
       /does not include british-columbia/,
     ],
+    // An id inside another id is a different place.
+    ...[
+      ['mexico', 'new-mexico'],
+      ['virginia', 'west-virginia'],
+      ['california', 'baja-california'],
+      // One unknown name makes the whole version unknown.
+      ['texas', 'texas-atlantis'],
+      ['texas', 'canada'],
+      ['north-america', 'canada-united-states'],
+    ].map(([areas, dataset]): [Record<string, string>, RegExp] => [
+      {
+        NAVOSS_SERVICE_AREAS: String(areas),
+        NOMINATIM_DATASET_VERSION: `${String(dataset)}-geofabrik-2026-12-20`,
+        NOMINATIM_URL: 'http://nominatim:8080/',
+      },
+      /does not include/,
+    ]),
   ])('refuses to start with %j', (environment, message) => {
     expect(() => serviceCoverageFromEnvironment(environment)).toThrow(message);
   });
@@ -133,13 +150,92 @@ describe('NAVOSS_SERVICE_AREAS', () => {
     ).toBe('alberta-british-columbia');
     expect(
       serviceCoverageFromEnvironment({
-        NAVOSS_SERVICE_AREAS: registeredServiceAreas()
-          .map(({ id }) => id)
-          .join(','),
+        NAVOSS_SERVICE_AREAS: 'canada',
         NOMINATIM_DATASET_VERSION: 'canada-geofabrik-2026-11-14',
         NOMINATIM_URL: 'http://nominatim:8080/',
       }).displayName,
     ).toBe('Canada');
+  });
+});
+
+describe('the North America declaration', () => {
+  it.each([
+    ['north-america', 'north-america', 'north-america'],
+    ['north-america', 'canada-united-states-mexico', 'north-america'],
+    ['canada,united-states', 'canada-united-states', 'canada-united-states'],
+    ['canada,washington,oregon', 'canada-oregon-washington', 'canada-oregon-washington'],
+    ['west-virginia,new-mexico', 'new-mexico-west-virginia', 'new-mexico-west-virginia'],
+  ])('declares %s over a %s index', (areas, dataset, id) => {
+    expect(
+      serviceCoverageFromEnvironment({
+        NAVOSS_SERVICE_AREAS: areas,
+        NOMINATIM_DATASET_VERSION: `${dataset}-geofabrik-2026-12-20`,
+        NOMINATIM_URL: 'http://nominatim:8080/',
+      }).id,
+    ).toBe(id);
+  });
+
+  it('publishes every country and its boundary source while /v1/config stays Calgary', async () => {
+    const coverage = serviceCoverageFromEnvironment({ NAVOSS_SERVICE_AREAS: 'north-america' });
+    const app = await createApp({ coverage });
+    const western = await createApp();
+    const config = AppConfigResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/v2/config' })).json(),
+    );
+    expect(config.coverage).toMatchObject({
+      displayName: 'Canada, the United States and Mexico',
+      id: 'north-america',
+    });
+    expect(config.coverage.serviceAreas).toHaveLength(96);
+    expect(config.coverage.boundarySources).toHaveLength(3);
+    expect(config.coverage.boundarySource).toEqual(config.coverage.boundarySources?.[0]);
+    expect(config.attribution.map(({ label }) => label)).toEqual(
+      expect.arrayContaining([
+        'INEGI (Mexican state coverage boundaries)',
+        'U.S. Census Bureau (state coverage boundaries)',
+      ]),
+    );
+    // Continental coverage adds no regional data: every overlay names its one Canadian province.
+    expect(new Set(config.coverage.overlays.map(({ serviceAreaId }) => serviceAreaId))).toEqual(
+      new Set(['alberta', 'british-columbia', 'ontario']),
+    );
+    const legacy = await Promise.all(
+      [app, western].map(async (server) => (await server.inject({ url: '/v1/config' })).body),
+    );
+    expect(legacy[0]).toBe(legacy[1]);
+  });
+
+  it('declares no overlay and no Canadian boundary source for an American server', async () => {
+    const app = await createApp({ coverage: createServiceCoverage(['new-york', 'new-jersey']) });
+    const { attribution, coverage } = AppConfigResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/v2/config' })).json(),
+    );
+    expect(coverage.overlays).toEqual([]);
+    expect(coverage.boundarySource.attribution).toContain('Census');
+    expect(coverage).not.toHaveProperty('boundarySources');
+    expect(attribution.some(({ label }) => label.includes('Statistics Canada'))).toBe(false);
+  });
+
+  it('asks about a bounded number of areas at once and still asks about all of them', async () => {
+    const coverage = serviceCoverageFromEnvironment({ NAVOSS_SERVICE_AREAS: 'north-america' });
+    let active = 0;
+    let peak = 0;
+    let asked = 0;
+    const readiness = createCoverageReadiness(coverage, {
+      fetchImplementation: async () => {
+        active += 1;
+        asked += 1;
+        const isFortieth = asked === 40;
+        peak = Math.max(peak, active);
+        await Promise.resolve();
+        active -= 1;
+        return Response.json([{ edges: isFortieth ? [] : [{}] }]);
+      },
+      locateUrl: 'http://valhalla:8002/locate',
+    });
+    await expect(readiness.missingAreas()).resolves.toHaveLength(1);
+    expect(asked).toBe(96);
+    expect(peak).toBeLessThanOrEqual(16);
   });
 });
 
@@ -154,7 +250,12 @@ describe('declared coverage in the configuration', () => {
     );
     expect(v2.coverage.id).toBe('alberta-british-columbia');
     expect(v2.coverage.serviceAreas.map(({ id }) => id)).toEqual(['alberta', 'british-columbia']);
-    expect(v2.coverage.overlays.map(({ id }) => id)).toEqual(['calgary-ab', 'kelowna-bc']);
+    expect(v2.coverage.overlays.map(({ id }) => id)).toEqual([
+      'calgary-ab',
+      'kelowna-bc',
+      'alberta-road-events',
+      'british-columbia-road-events',
+    ]);
 
     const v2Ontario = AppConfigResponseSchema.parse(
       (await withOntario.inject({ method: 'GET', url: '/v2/config' })).json(),
@@ -237,7 +338,7 @@ describe('declared coverage in the configuration', () => {
       const response = await app.inject({ method: 'POST', payload, url: '/v2/routes' });
       expect(response.statusCode).toBe(400);
       const problem = ProblemDetailsSchema.parse(response.json());
-      expect(problem.title).toBe('No route between these provinces');
+      expect(problem.title).toBe('No route between these areas');
       expect(problem.detail).toMatch(
         /^NavOSS can't plan a drive between (British Columbia and Ontario|Ontario and Alberta|Alberta and Ontario): no road it covers connects them\.$/u,
       );

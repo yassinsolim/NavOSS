@@ -1,6 +1,7 @@
 import {
   isCoordinateInBounds,
   serverAreaForCoordinate,
+  TORONTO_CAMERA_BOUNDS,
   type Coordinate,
   type ServerCoverage,
 } from '@navoss/contracts';
@@ -32,11 +33,7 @@ import {
   ensureForegroundLocationPermission,
   mapLocationPermissionRequest,
 } from '@/features/map/map-location';
-import {
-  type MapRegion,
-  mapRegionForCoordinate,
-  TORONTO_CAMERA_BOUNDS,
-} from '@/features/map/map-region';
+import { type MapRegion, mapRegionForCoordinate } from '@/features/map/map-region';
 import {
   currentLocationFix,
   deviceLacksGps,

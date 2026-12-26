@@ -1005,7 +1005,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
             `Driving route origins, waypoints and destinations must be within ${coverage.displayName}.`,
           );
         }
-        // No declared road joins these provinces (Alberta+BC and Ontario without the Prairies, or Nunavut).
+        // No declared road joins these areas (Alberta+BC and Ontario without the Prairies, Hawaii, or Nunavut).
         const disconnected = coverage.disconnectedAreas(routeCoordinates);
         if (disconnected !== undefined) {
           reply.status(400).type('application/problem+json');
@@ -1013,7 +1013,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
             request,
             400,
             'invalid_request',
-            'No route between these provinces',
+            'No route between these areas',
             `NavOSS can't plan a drive between ${disconnected.from.displayName} and ${disconnected.to.displayName}: no road it covers connects them.`,
           );
         }

@@ -1,7 +1,12 @@
-import { provinceRegistry, type ServiceArea, type ServiceCoverage } from '@navoss/contracts';
+import { provinceById, type ServiceArea, type ServiceCoverage } from '@navoss/contracts';
 import { z } from 'zod/v4';
 
 const PROBE_TIMEOUT_MS = 3_000;
+/**
+ * Areas asked at once. All of Canada (13) still goes out together; a declaration of 96 areas must
+ * not queue behind itself on a six-core server and time out its own probes.
+ */
+const MAXIMUM_CONCURRENT_AREAS = 16;
 
 const ValhallaLocateSchema = z.array(
   z.object({ edges: z.array(z.unknown()).nullable().optional() }).loose(),
@@ -36,7 +41,7 @@ export function createCoverageReadiness(
 ): CoverageReadiness {
   const fetchImplementation = options.fetchImplementation ?? fetch;
   const probes = coverage.areas.map((area) => {
-    const registration = provinceRegistry().find((entry) => entry.area.id === area.id);
+    const registration = provinceById(area.id);
     if (registration === undefined) throw new Error(`Service area ${area.id} is not registered.`);
     return { area, probe: registration.readinessProbe };
   });
@@ -85,17 +90,21 @@ export function createCoverageReadiness(
 
   return {
     async missingAreas() {
-      const answered = await Promise.all(
-        probes.map(async ({ area, probe }) => {
+      const missing = new Set<ServiceArea>();
+      const queue = probes.values();
+      // Each worker takes the next area from the shared iterator until none is left.
+      const worker = async () => {
+        for (const { area, probe } of queue) {
           try {
             const [road, place] = await Promise.all([hasRoad(probe), hasPlace(area, probe)]);
-            return road && place;
+            if (!road || !place) missing.add(area);
           } catch {
-            return false;
+            missing.add(area);
           }
-        }),
-      );
-      return probes.filter((_, index) => !answered[index]).map(({ area }) => area);
+        }
+      };
+      await Promise.all(Array.from({ length: MAXIMUM_CONCURRENT_AREAS }, worker));
+      return probes.map(({ area }) => area).filter((area) => missing.has(area));
     },
   };
 }
