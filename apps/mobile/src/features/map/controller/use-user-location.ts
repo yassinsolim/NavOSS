@@ -1,6 +1,7 @@
 import {
   isCoordinateInBounds,
   serverAreaForCoordinate,
+  TORONTO_CAMERA_BOUNDS,
   type Coordinate,
   type ServerCoverage,
 } from '@navoss/contracts';

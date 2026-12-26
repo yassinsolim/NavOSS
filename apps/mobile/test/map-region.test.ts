@@ -14,11 +14,15 @@ describe('map region', () => {
     expect(mapRegionForCoordinate({ latitude: 45.4295, longitude: -75.7096 })).toBe('quebec');
     expect(mapRegionForCoordinate({ latitude: 45.5019, longitude: -73.5674 })).toBe('quebec');
     expect(mapRegionForCoordinate({ latitude: 51.0447, longitude: -114.0719 })).toBe('calgary-ab');
-    expect(mapRegionForCoordinate({ latitude: 41.8781, longitude: -87.6298 })).toBe('other');
-    expect(mapRegionForCoordinate({ latitude: 46.7867, longitude: -92.1005 })).toBe('other');
-    expect(mapRegionForCoordinate({ latitude: 42.8864, longitude: -78.8784 })).toBe('other');
-    expect(mapRegionForCoordinate({ latitude: 42.3314, longitude: -83.0458 })).toBe('other');
-    expect(mapRegionForCoordinate({ latitude: 46.4953, longitude: -84.3453 })).toBe('other');
+    expect(mapRegionForCoordinate({ latitude: 41.8781, longitude: -87.6298 })).toBe('illinois');
+    expect(mapRegionForCoordinate({ latitude: 46.7867, longitude: -92.1005 })).toBe('minnesota');
+    // Buffalo, Detroit and Sault Ste. Marie, Michigan, each across a river from Ontario.
+    expect(mapRegionForCoordinate({ latitude: 42.8864, longitude: -78.8784 })).toBe('new-york');
+    expect(mapRegionForCoordinate({ latitude: 42.3314, longitude: -83.0458 })).toBe('michigan');
+    expect(mapRegionForCoordinate({ latitude: 46.4953, longitude: -84.3453 })).toBe('michigan');
+    expect(mapRegionForCoordinate({ latitude: 19.4326, longitude: -99.1332 })).toBe('mexico-city');
+    // Saint-Pierre is French, between two Canadian coasts.
+    expect(mapRegionForCoordinate({ latitude: 46.78, longitude: -56.18 })).toBe('other');
     expect(mapRegionForCoordinate(undefined)).toBe('other');
   });
 

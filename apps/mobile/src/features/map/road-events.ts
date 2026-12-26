@@ -1,4 +1,4 @@
-import { ProvincialRoadEventRegionSchema, registeredServiceAreas } from '@navoss/contracts';
+import { provinceById, ProvincialRoadEventRegionSchema } from '@navoss/contracts';
 import type {
   KelownaRoadEvent,
   KelownaRoadEventResponse,
@@ -28,7 +28,7 @@ export type LegacyRoadEventRegion = 'calgary' | 'kelowna-bc';
 
 export interface RoadEventFeedChoice {
   legacy: LegacyRoadEventRegion | undefined;
-  /** A registered province with no official feed, by name: the map says so instead of nothing. */
+  /** A registered province or state with no official feed, by name: the map says so. */
   noFeedProvince?: string;
   provincial: ProvincialRoadEventRegion | undefined;
 }
@@ -55,7 +55,7 @@ export function roadEventFeedForMapRegion(mapRegion: MapRegion | undefined): Roa
       // Province ids are the registry's (`coverage-data.ts`); the feed regions use the same ids.
       const provincial = ProvincialRoadEventRegionSchema.safeParse(mapRegion);
       if (provincial.success) return { legacy: undefined, provincial: provincial.data };
-      const province = registeredServiceAreas().find(({ id }) => id === mapRegion);
+      const province = mapRegion === undefined ? undefined : provinceById(mapRegion)?.area;
       return province === undefined
         ? { legacy: undefined, provincial: undefined }
         : { legacy: undefined, noFeedProvince: province.displayName, provincial: undefined };
