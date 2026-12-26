@@ -4,12 +4,20 @@
 #   ./prepare-regional-pbf.sh                          # alberta british-columbia (deployed)
 #   ./prepare-regional-pbf.sh canada                   # the whole-country extract, no merge
 #   ./prepare-regional-pbf.sh alberta british-columbia ontario   # staged regional search
+#   ./prepare-regional-pbf.sh washington oregon british-columbia   # areas of several countries
+#   GEOFABRIK_VERSION=261225 ./prepare-regional-pbf.sh north-america   # the continental extract
 #   GEOFABRIK_VERSION=261114 ./prepare-regional-pbf.sh canada     # pin a dated release
 #
+# Names are area ids from coverage-areas.tsv, or `canada`, `united-states`, `mexico` and
+# `north-america` for Geofabrik's whole extracts. Geofabrik publishes no extract per Mexican state,
+# and it serves the newest continental file from an undated mirror, so `north-america` needs
+# GEOFABRIK_VERSION.
 # Resumable: partial downloads continue (`curl -C -`), verified files are kept and re-verified,
 # and the merged file is written once. Prints the release version (YYMMDD) on success.
 set -eu
 
+script_dir=$(cd "$(dirname "$0")" && pwd)
+. "${script_dir}/coverage-areas.sh"
 artifact_root=${NAVOSS_ARTIFACT_ROOT:-/srv/navoss/artifacts}
 import_dir=${artifact_root}/imports
 geofabrik=${GEOFABRIK_URL:-https://download.geofabrik.de}
@@ -25,25 +33,30 @@ for command in curl md5sum osmium sha256sum; do
   fi
 done
 
-region_url() {
+region_path() {
+  # Geofabrik's path without the version, e.g. north-america/us/texas.
   case "$1" in
-    canada) printf '%s/north-america/canada-latest.osm.pbf\n' "${geofabrik}" ;;
-    alberta | british-columbia | manitoba | new-brunswick | newfoundland-and-labrador | \
-      northwest-territories | nova-scotia | nunavut | ontario | prince-edward-island | quebec | \
-      saskatchewan | yukon)
-      printf '%s/north-america/canada/%s-latest.osm.pbf\n' "${geofabrik}" "$1"
-      ;;
-    *)
-      echo "Unknown Geofabrik region: $1" >&2
-      exit 64
-      ;;
+    canada) path=north-america/canada ;;
+    united-states) path=north-america/us ;;
+    mexico) path=north-america/mexico ;;
+    north-america) path=north-america/north-america ;;
+    *) path=$(coverage_field "$1" geofabrik) || path= ;;
   esac
+  if [ "${path}" = - ]; then
+    echo "Geofabrik has no extract for $1 alone; use the whole country." >&2
+    exit 64
+  elif [ -z "${path}" ]; then
+    echo "Unknown Geofabrik region: $1" >&2
+    exit 64
+  fi
+  printf '%s\n' "${path}"
 }
 
 install -d -m 0750 "${import_dir}"
 name=
 version=
 for region in "$@"; do
+  path=$(region_path "${region}")
   case " ${name} " in
     *" ${region} "*)
       echo "Region listed twice: ${region}" >&2
@@ -55,8 +68,8 @@ for region in "$@"; do
     region_version=${GEOFABRIK_VERSION}
   else
     source=$(curl --fail --location --silent --show-error --output /dev/null \
-      --write-out '%{url_effective}' "$(region_url "${region}")")
-    region_version=$(basename "${source}" | sed -n "s/^${region}-\([0-9][0-9]*\)\.osm\.pbf$/\1/p")
+      --write-out '%{url_effective}' "${geofabrik}/${path}-latest.osm.pbf")
+    region_version=$(basename "${source}" | sed -n "s/^$(basename "${path}")-\([0-9][0-9]*\)\.osm\.pbf$/\1/p")
   fi
   if [ -z "${region_version}" ] || { [ -n "${version}" ] && [ "${region_version}" != "${version}" ]; }; then
     echo 'The requested regions do not have one matching dated release; retry after Geofabrik publishes them all.' >&2
@@ -70,7 +83,7 @@ label=$(printf '%s' "${name}" | tr ' ' '-')
 download() {
   region=$1
   destination=${import_dir}/${region}-${version}.osm.pbf
-  source_url=$(dirname "$(region_url "${region}")")/${region}-${version}.osm.pbf
+  source_url=${geofabrik}/$(region_path "${region}")-${version}.osm.pbf
   checksum=${destination}.md5
   if [ ! -f "${checksum}" ]; then
     if [ -n "${GEOFABRIK_MD5:-}" ]; then
@@ -78,7 +91,10 @@ download() {
       printf '%s  %s\n' "${GEOFABRIK_MD5}" "$(basename "${destination}")" >"${checksum}"
     else
       curl --fail --location --retry 5 --output "${checksum}.partial" "${source_url}.md5"
-      mv "${checksum}.partial" "${checksum}"
+      # Geofabrik's own file name (us-YYMMDD) may differ from this one (united-states-YYMMDD).
+      sed "s/ .*/  $(basename "${destination}")/" "${checksum}.partial" >"${checksum}.next"
+      mv "${checksum}.next" "${checksum}"
+      rm -f "${checksum}.partial"
     fi
   fi
   if [ ! -f "${destination}" ]; then

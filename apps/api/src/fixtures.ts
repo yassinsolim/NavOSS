@@ -6,6 +6,7 @@ import type {
   ServiceCoverage,
 } from '@navoss/contracts';
 import {
+  boundarySourcesFor,
   CALGARY_REGION_BOUNDS,
   COVERAGE_BOUNDARY_SOURCE,
   LOCAL_OVERLAY_AREAS,
@@ -185,6 +186,12 @@ function createConfigBase(
   };
 }
 
+const BOUNDARY_SOURCE_LABELS: Readonly<Record<string, string>> = {
+  CA: 'Statistics Canada (provincial coverage boundaries)',
+  MX: 'INEGI (Mexican state coverage boundaries)',
+  US: 'U.S. Census Bureau (state coverage boundaries)',
+};
+
 export function createAppConfig(
   coverage: ServiceCoverage,
   generatedAt: string,
@@ -193,22 +200,25 @@ export function createAppConfig(
   communityReports = false,
 ): AppConfigResponse {
   const base = createConfigBase(generatedAt, productionSearch, liveTraffic, communityReports);
+  const boundarySources = boundarySourcesFor(coverage.areas);
+  const countryCodes = [...new Set(coverage.areas.map(({ countryCode }) => countryCode))];
   return {
     ...base,
     apiVersion: 'v2',
     attribution: [
       ...base.attribution,
-      {
-        label: 'Statistics Canada (provincial coverage boundaries)',
-        url: COVERAGE_BOUNDARY_SOURCE.url,
-      },
+      ...boundarySources.map(({ url }, index) => ({
+        label: BOUNDARY_SOURCE_LABELS[countryCodes[index] ?? ''] ?? 'Coverage boundaries',
+        url,
+      })),
     ],
     coverage: {
-      boundarySource: COVERAGE_BOUNDARY_SOURCE,
+      boundarySource: boundarySources[0] ?? COVERAGE_BOUNDARY_SOURCE,
+      ...(boundarySources.length > 1 ? { boundarySources } : {}),
       displayName: coverage.displayName,
       id: coverage.id,
       modes: ['driving'],
-      // A municipal overlay is declared only with the province it sits in.
+      // A regional overlay is declared only with the province it sits in.
       overlays: LOCAL_OVERLAY_AREAS.filter(({ serviceAreaId }) =>
         coverage.areas.some(({ id }) => id === serviceAreaId),
       ),

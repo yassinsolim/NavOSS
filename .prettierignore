@@ -6,6 +6,8 @@ dist
 node_modules
 pnpm-lock.yaml
 apps/api/test/fixtures
+# Written by infra/offline/generate-packs.py.
+infra/offline/regions/north-america.geojson
 apps/api/src/valhalla-proto-3.8.2.json
 apps/mobile/test/fixtures/routes-v2
 apps/mobile/test/fixtures/server-config

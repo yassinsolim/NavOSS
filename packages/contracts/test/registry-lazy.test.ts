@@ -24,6 +24,6 @@ it('evaluates the boundary registry on the first eligibility check, once, not on
   const calgary = { latitude: 51.04427, longitude: -114.06309 };
   expect(contracts.provinceForCoordinate(calgary)?.area.id).toBe('alberta');
   expect(contracts.createServiceCoverage(['ontario']).contains(calgary)).toBe(false);
-  expect(contracts.registeredServiceAreas()).toHaveLength(13);
+  expect(contracts.registeredServiceAreas('CA')).toHaveLength(13);
   expect(loads.count).toBe(1);
 });

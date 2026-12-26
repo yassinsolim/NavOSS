@@ -29,11 +29,11 @@ describe('province registry', () => {
 
   it('registers all ten provinces and three territories once, from one source', () => {
     expect(
-      provinceRegistry()
+      provinceRegistry('CA')
         .map(({ area }) => area.provinceCode)
         .sort(),
     ).toEqual(['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']);
-    expect(new Set(registeredServiceAreas().map(({ id }) => id)).size).toBe(13);
+    expect(new Set(registeredServiceAreas('CA').map(({ id }) => id)).size).toBe(13);
   });
 
   it('declares only symmetric, registered road connections', () => {
@@ -72,7 +72,7 @@ describe('province registry', () => {
     ['yellowknife', 'America/Edmonton'],
     ['iqaluit', undefined],
     ['vancouver', undefined],
-    ['detroit', undefined],
+    ['saint-pierre-france', undefined],
   ])('gives %s the time zone that is certain there (%s)', (id, timeZone) => {
     expect(provinceTimeZone(coordinateOf(id))).toBe(timeZone);
   });
@@ -112,7 +112,7 @@ describe('declared service coverage', () => {
   });
 
   it('calls every registered province Canada', () => {
-    const canada = createServiceCoverage(registeredServiceAreas().map(({ id }) => id));
+    const canada = createServiceCoverage(registeredServiceAreas('CA').map(({ id }) => id));
     expect(canada.id).toBe('canada');
     expect(canada.displayName).toBe('Canada');
     expect(canada.contains(coordinateOf('iqaluit'))).toBe(true);
@@ -144,7 +144,7 @@ describe('declared service coverage', () => {
     expect(
       prairies.disconnectedAreas([coordinateOf('calgary'), coordinateOf('toronto')]),
     ).toBeUndefined();
-    const canada = createServiceCoverage(registeredServiceAreas().map(({ id }) => id));
+    const canada = createServiceCoverage(registeredServiceAreas('CA').map(({ id }) => id));
     expect(
       canada.disconnectedAreas([coordinateOf('vancouver'), coordinateOf('st-johns')]),
     ).toBeUndefined();

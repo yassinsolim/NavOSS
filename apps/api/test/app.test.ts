@@ -225,6 +225,8 @@ describe('client configuration', () => {
     expect(body.coverage.overlays.map(({ id, scope }) => ({ id, scope }))).toEqual([
       { id: 'calgary-ab', scope: 'local-overlay' },
       { id: 'kelowna-bc', scope: 'local-overlay' },
+      { id: 'alberta-road-events', scope: 'provincial-overlay' },
+      { id: 'british-columbia-road-events', scope: 'provincial-overlay' },
     ]);
     expect(body.endpoints.routes).toBe('/v2/routes');
     expect(body.features).toEqual({

@@ -61,6 +61,29 @@ under ODbL 1.0, requiring OSM attribution.
 | `northern-bc`                 | Northern BC                                                    |
 | `alberta`, `british-columbia` | Optional bulk province bundles                                 |
 
+### Regional packs beyond Alberta and British Columbia
+
+**In source since 2026-12-26; none is built or hosted.** `regions/packs.json` defines 45 more regions
+and `generate-packs.py` writes their coverage to `regions/north-america.geojson`: 17 provinces, states
+or groups of them, and 28 city packs. With the 13 above that is 58, and a manifest holds at most 64.
+[Pack sizes](../../infra/offline/README.md#north-america-packs) are in the builder's README.
+
+- **Region packs end at their province or state line**, using the extract's own clipping polygon, and
+  have no overlap. A drive across the line needs both packs.
+- **City packs are a box plus 20 km.** They cross state and national borders where an extract exists on
+  the other side: Detroit includes Windsor. San Diego stops at Mexico.
+- **One release is one graph.** Every region in a manifest is cut from the same merged data, so a release
+  that adds Texas is built from Texas and everything already published. The builder merges only extracts
+  with the same OSM timestamp.
+- **Northern Canada is cut from the whole Canada extract**, because Geofabrik's Yukon extract stopped
+  updating on 2026-12-01 and could not be merged with the others.
+- **Alaska leaves out the Aleutians west of 180°**, because region bounds cannot cross the antimeridian.
+- **Mexico has no pack.** Geofabrik publishes only the whole country, and its boundaries for smaller
+  areas would be NavOSS's own invention.
+- The manifest schema is unchanged. Builds since 75 read it, and show each region the manifest names.
+
+### Bounds and graph identity
+
 Calgary's buffered download bounds are
 `[-114.94061159290979, 50.46917701586312, -113.10938840709025, 51.68142625124934]`.
 The map/search extraction retains complete ways and multipolygon members, then filters the actual
@@ -457,6 +480,13 @@ cache-key headers were added after each was shown to bypass the cache): a publis
 `provenance.json`, a HEAD and a POST answer 403; a plain ranged GET is a 206 cache hit; the seven manifest URLs answer 206; `navoss.yassin.app`
 and `navoss-api.yassin.app` are unaffected. **A new release must be added to this rule before the
 manifest points at it**; until then its downloads are refused, which fails closed.
+
+Cloudflare allows [4,096 characters](https://developers.cloudflare.com/ruleset-engine/rules-language/expressions/)
+in one rule. The form above holds about 19 regions of one release, or nine while two releases overlap;
+`waf-rule` refuses to write a longer one. `hosting.mts waf-rules MANIFEST…` then splits it into five:
+one for the request checks and unknown file names, and one per published file name. Together they
+block the same requests, and they use all five custom rules of the free plan, so nothing else in the zone
+may have one. The split form is unit-tested and has not been tried on a live zone.
 
 No rate-limiting rule exists (see Abuse), and usage-based billing notifications are not offered on
 this plan; the guard is the alert and the stop.

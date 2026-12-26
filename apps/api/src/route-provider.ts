@@ -18,6 +18,7 @@ import {
   buildValhallaPbfRequest,
   parseValhallaPbf,
   VALHALLA_NO_PATH,
+  VALHALLA_PATH_TOO_LONG,
   ValhallaDecodeError,
   ValhallaRoutingError,
   type ValhallaExclusions,
@@ -114,12 +115,31 @@ export class RouteNotFoundError extends RouteProviderError {
   }
 }
 
+/** The trip is longer than the routing engine plans in one route. */
+export class RouteTooLongError extends RouteProviderError {
+  public constructor(options?: ErrorOptions) {
+    super('The trip is longer than one route can be.', options);
+    this.name = 'RouteTooLongError';
+  }
+}
+
+/** The error for a trip Valhalla refuses as asked; `undefined` for a failure of its own. */
+function refusedTrip(
+  codes: readonly number[],
+  options?: ErrorOptions,
+): RouteProviderError | undefined {
+  if (codes.includes(VALHALLA_NO_PATH)) return new RouteNotFoundError(options);
+  if (codes.includes(VALHALLA_PATH_TOO_LONG)) return new RouteTooLongError(options);
+  return undefined;
+}
+
 function routingFailure(error: ValhallaRoutingError): RouteProviderError {
-  return error.codes.includes(VALHALLA_NO_PATH)
-    ? new RouteNotFoundError({ cause: error })
-    : new RouteProviderError('The routing provider could not calculate a route.', {
-        cause: error,
-      });
+  return (
+    refusedTrip(error.codes, { cause: error }) ??
+    new RouteProviderError('The routing provider could not calculate a route.', {
+      cause: error,
+    })
+  );
 }
 
 const ValhallaJsonErrorSchema = z.object({ error_code: z.number() });
@@ -587,9 +607,8 @@ export function createValhallaRouteProvider(
 
       if (response.status === 400) {
         const failure = ValhallaJsonErrorSchema.safeParse(await response.json().catch(() => null));
-        if (failure.success && failure.data.error_code === VALHALLA_NO_PATH) {
-          throw new RouteNotFoundError();
-        }
+        const refused = failure.success ? refusedTrip([failure.data.error_code]) : undefined;
+        if (refused !== undefined) throw refused;
       }
       if (!response.ok) {
         throw new RouteProviderError(

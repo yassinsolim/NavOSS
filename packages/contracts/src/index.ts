@@ -24,6 +24,7 @@ export type {
 
 export {
   CALGARY_REGION_BOUNDS,
+  boundarySourcesFor,
   COVERAGE_BOUNDARY_SOURCE,
   CoverageBoundarySchema,
   CoverageBoundarySourceSchema,
@@ -35,15 +36,23 @@ export {
   KELOWNA_REGION_BOUNDS,
   listDisplayNames,
   LOCAL_OVERLAY_AREAS,
+  NORTH_AMERICA_COVERAGE_ID,
+  overlaysForCoordinate,
   parseServiceAreaIds,
+  provinceById,
   provinceRegistry,
   provinceForCoordinate,
   provinceTimeZone,
   registeredServiceAreas,
+  serviceAreaGroup,
   ServiceAreaSchema,
+  TORONTO_CAMERA_BOUNDS,
 } from './coverage.js';
 export type {
+  CountryCode,
   CoverageBoundary,
+  CoverageBoundarySource,
+  CoverageOverlay,
   DisconnectedAreas,
   ProvinceProfile,
   ProvinceRegistration,
@@ -51,6 +60,14 @@ export type {
   ServiceArea,
   ServiceCoverage,
 } from './coverage.js';
+
+export {
+  matchesOfflineRegion,
+  OFFLINE_CATALOG,
+  offlineCatalogCountries,
+  offlineCatalogEntry,
+} from './offline-catalog.js';
+export type { OfflineCatalogArea, OfflineCatalogEntry, OfflineCountry } from './offline-catalog.js';
 
 export {
   ContributionSubmissionRequestSchema,

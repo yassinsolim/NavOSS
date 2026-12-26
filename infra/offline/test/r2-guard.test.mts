@@ -14,11 +14,16 @@ import {
   type GuardState,
   type Observation,
 } from '../r2-guard.mts';
+import { GUARD_STOP_BYTES } from '../packs.mts';
 import { listBucket } from '../r2-analytics.mts';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 const LIMITS = { ...DEFAULT_STOP };
 const FRESH: GuardState = { failures: 0 };
+
+test('storage estimates use the size at which the guard stops hosting', () => {
+  assert.equal(GUARD_STOP_BYTES, DEFAULT_STOP.bytes);
+});
 
 function serving(overrides: Partial<Observation> = {}): Observation {
   return {

@@ -12,6 +12,10 @@ import test from 'node:test';
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const checkScript = join(repositoryRoot, 'infra/compose/check-coverage.sh');
 const canadaMatrix = join(repositoryRoot, 'apps/api/scripts/route-quality-canada.json');
+const northAmericaMatrix = join(
+  repositoryRoot,
+  'apps/api/scripts/route-quality-north-america.json',
+);
 const hasJq = spawnSync('jq', ['--version']).status === 0;
 
 const fakeCurl = `#!/bin/sh
@@ -51,7 +55,7 @@ async function fixture(context) {
   return directory;
 }
 
-async function check(directory, declared, matrix = canadaMatrix) {
+async function check(directory, declared, matrix = canadaMatrix, areas = declared) {
   const routes = join(directory, 'routes.jsonl');
   await writeFile(routes, '');
   const result = spawnSync('sh', [checkScript], {
@@ -62,7 +66,7 @@ async function check(directory, declared, matrix = canadaMatrix) {
       FAKE_MATRIX: matrix,
       FAKE_ROUTES: routes,
       NAVOSS_BASE_URL: 'http://api.invalid',
-      NAVOSS_SERVICE_AREAS: declared,
+      NAVOSS_SERVICE_AREAS: areas,
       PATH: `${directory}:${String(process.env.PATH)}`,
       ROUTE_QUALITY_CANADA: matrix,
     },
@@ -112,5 +116,45 @@ test(
     assert.equal(result.status, 1);
     assert.match(result.stderr, /nova-scotia: no route case in matrix\.json applies/u);
     assert.deepEqual(requested, []);
+  },
+);
+
+test(
+  'routes one corridor in every state and province a country group declares',
+  options,
+  async (context) => {
+    const directory = await fixture(context);
+    const [canada, northAmerica] = await Promise.all(
+      [canadaMatrix, northAmericaMatrix].map(async (file) =>
+        JSON.parse(await readFile(file, 'utf8')),
+      ),
+    );
+    const both = join(directory, 'both.json');
+    await writeFile(
+      both,
+      JSON.stringify({
+        anchors: { ...canada.anchors, ...northAmerica.anchors },
+        corridors: [...canada.corridors, ...northAmerica.corridors],
+      }),
+    );
+    const list = await readFile(join(repositoryRoot, 'infra/compose/coverage-areas.tsv'), 'utf8');
+    const ids = list
+      .split('\n')
+      .filter((line) => line !== '' && !line.startsWith('#'))
+      .map((line) => line.split('\t')[0]);
+
+    const all = await check(directory, ids.join(','), both, 'north-america');
+    assert.equal(all.result.status, 0, all.result.stderr);
+    // Every area but Nunavut.
+    assert.equal(all.requested.length, 95);
+
+    const missing = await check(
+      directory,
+      ids.filter((id) => id !== 'texas').join(','),
+      both,
+      'north-america',
+    );
+    assert.equal(missing.result.status, 1);
+    assert.match(missing.result.stderr, /does not declare exactly north-america/u);
   },
 );

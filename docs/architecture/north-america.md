@@ -5,9 +5,11 @@ Decision date: 2026-07-24
 ## Decision
 
 North America coverage is possible, but it is not a bounds-only change. NavOSS must expand routing,
-search, map operations, regional quality evidence, and support capacity together. The selected source
-coverage is now Canada, not the whole continent. The legacy `/v1/config`
+search, map operations, regional quality evidence, and support capacity together. The deployed
+coverage is Canada, not the whole continent. The legacy `/v1/config`
 continues to identify Calgary for strict shipped clients; `/v2/config` declares all 13 provinces and territories.
+The source can now declare the United States and Mexico as well; see
+[North America coverage: implementation](#north-america-coverage-implementation).
 
 The preferred architecture keeps the current MapLibre and native NavOSS navigation experience:
 
@@ -147,7 +149,7 @@ Decision date: 2026-11-15 (owner: Canada-wide, VM may grow). This replaces the O
 The registry records which neighbours a road or scheduled vehicle ferry joins. When the
 declared provinces do not connect, for example Alberta+BC and Ontario without Saskatchewan and
 Manitoba, or Nunavut (no road to any neighbour), the API refuses before calling Valhalla:
-`400`, title "No route between these provinces", detail "NavOSS can't plan a drive between
+`400`, title "No route between these areas", detail "NavOSS can't plan a drive between
 British Columbia and Ontario: no road it covers connects them." It names both places, blames
 nothing and does not suggest a detour NavOSS cannot plan. With all of Canada declared, only Nunavut
 is unreachable. The phone in builds 75 and 80 shows that detail as the route error. CarPlay in those
@@ -281,6 +283,117 @@ A throttled public run at 15:53 UTC after adjusting the gap and duration checks 
 (652 ms p95; definition SHA-256 `0e4d88ff7baa41e8bac455811e9dbdb61d0fbd2934803d1e602242b6f600dc24`).
 The gap rule retains 2 km for urban routes and scales with route length up to 10 km; Winnipeg–Brandon's
 150-minute bound is supported by [Road Trip Manitoba](https://roadtripmanitoba.com/manitoba-route-guides/winnipeg-to-brandon/).
+
+## North America coverage: implementation
+
+**State on 2026-12-26: implemented and tested in source, not deployed.** Production declares Canada.
+No continental graph or search index has been built. The commands, in order, are in the
+[North America rollout runbook](../operations/north-america-rollout.md).
+
+### What the server declares
+
+- The registry holds three countries in separate, lazily loaded files: 13 Canadian provinces and
+  territories (`coverage-data.ts`, unchanged), 50 states and the District of Columbia
+  (`coverage-data-us.ts`) and 32 Mexican states (`coverage-data-mx.ts`). US territories are not in it.
+- `NAVOSS_SERVICE_AREAS` takes area ids and the groups `canada`, `united-states`, `mexico` and
+  `north-america`, in any mix. The default stays `alberta,british-columbia`. Production moves from
+  `canada` to `north-america` by changing this value once the data is there. `NOMINATIM_DATASET_VERSION`
+  must name the same areas or groups, and readiness still probes the graph and the index for every area.
+- All three countries together are published as `north-america`, "Canada, the United States and
+  Mexico". `/v1/config` stays the strict Calgary answer, byte for byte.
+- `coverage.boundarySource` keeps its one-source shape for shipped clients. A declaration with more
+  than one country adds the optional `boundarySources`, one per provider.
+- The full declaration adds about 875 KB to `/v2/config` (277 KB compressed). The phone's bundle grows
+  by the same boundary data.
+
+Boundaries come from the US Census Bureau (TIGERweb) and INEGI and are written by
+`packages/contracts/scripts/generate-boundaries.py`. Shared borders are simplified once, so neighbours
+meet without gaps or overlaps: to 0.001° near another country and 0.004° elsewhere. US areas include
+their coastal waters. Mexican coasts get a 0.01° seaward margin, because INEGI's end at the shore.
+**The Aleutians west of 180° are left out:** a box cannot cross the antimeridian in these contracts.
+
+### Overlays do not grow with coverage
+
+Each overlay names its box and the one province it belongs to, and applies only inside both. The
+server publishes an overlay only when that province is declared. No other place has cameras or
+official road events, and nothing in the contracts implies that it does.
+
+| Overlay                        | Covers                                   | Services                                          |
+| ------------------------------ | ---------------------------------------- | ------------------------------------------------- |
+| `calgary-ab`                   | 50.842 to 51.212 N, 114.316 to 113.859 W | City address search, safety cameras, road events  |
+| `toronto-on`                   | 43.58 to 43.86 N, 79.64 to 79.10 W       | Red-light cameras (markers only, no spoken alert) |
+| `kelowna-bc`                   | 49.70 to 50.15 N, 119.65 to 119.20 W     | Road events, traffic cameras, safety facilities   |
+| `alberta-road-events`          | Alberta                                  | 511 Alberta                                       |
+| `british-columbia-road-events` | British Columbia                         | DriveBC                                           |
+| `ontario-road-events`          | Ontario                                  | Ontario 511                                       |
+
+Tests check eleven cities: New York has no camera, Toronto's cameras exist only inside its box, and
+Calgary's only in Calgary. There is no live traffic anywhere in this set. Community traffic stays
+limited to Alberta and British Columbia.
+
+### Search
+
+- **Postal codes:** a query that is only a ZIP, ZIP+4, Canadian or Mexican postal code is looked up as
+  one, in the declared countries that use its format, and then as text. Five digits can be American or
+  Mexican, so both can answer. A code the index does not hold returns nothing. OpenStreetMap
+  holds few full Canadian codes; ZIP codes without an object need the Nominatim postcode file at import.
+- **State and province names and abbreviations**, including everyday Mexican ones (`CDMX`, `NL`), raise
+  results that really lie there. They never remove a result, because `NE`, `CT` and `AL` are also street
+  words.
+- **Accents** are optional in both directions (`Montreal`, `Hôtel de ville`, `Ángel`).
+- **Calgary's sources** (civic addresses, businesses) are asked near Calgary, or without an origin only
+  when Canada alone is covered. They no longer shape results elsewhere.
+- The provider stays the self-hosted Nominatim. Google's component is still limited to
+  the phone's place panel and is not a search source.
+
+The tests replay real Nominatim answers recorded on 2026-12-26 for New York, Los Angeles, Chicago,
+Austin, Seattle, Miami, Toronto, Vancouver, Montreal, Calgary and Mexico City. They came from the
+public instance, which has the whole planet and US TIGER data, so they prove the parsing and ranking
+and not the quality of a NavOSS index.
+
+### Routing
+
+- `infra/compose/stage-coverage.sh` takes the same areas and groups. With
+  `NAVOSS_STAGE_HOST=workstation` it builds away from production, and refuses to run beside a deployed
+  `.env`. `coverage-areas.tsv` is the shell copy of the registry; a test keeps the two equal.
+- `graph-release.sh` packs a finished graph with checksums, checks it as production would run it,
+  installs it into a new directory on the VM and switches to it, restoring the old one if a check fails.
+  It never edits a graph in place. The graph can go live while the API still declares Canada.
+- The search index needs its own host. `NOMINATIM_URL` points the API at it, and the Canada index on the
+  VM stays as the way back.
+- Speed profile: the Alberta and Ontario exceptions stay in those provinces. Other areas use Valhalla's
+  profile for their country or state, or its global one. US and Mexican speeds have not been compared
+  with real drives.
+- `route-quality-north-america.json` holds 202 directed routes over 101 corridors, with every state and
+  border region named in it. Its distances were measured on a public Valhalla server on 2026-12-26. Run
+  the Canada matrix as well: see [`route-quality.md`](../testing/route-quality.md).
+
+Limits a driver can meet:
+
+- **Very long trips are refused.** Valhalla's `auto` limit is 5,000 km of straight line between the stops
+  (Vancouver to St. John's, or Alaska to Florida). The API answers `422`, "Trip too long", instead of
+  calling it an outage. Another stop does not help, because the limit counts the whole trip.
+- **Seasonal roads are removed**, as in Canada. In the United States that includes mountain passes
+  tagged closed in winter, all year round. The route is longer than it needs to be in summer, never
+  impossible in winter.
+- **No road** joins Hawaii, Nunavut and the rest. The registry knows, and the API says so before it asks
+  Valhalla.
+
+### Offline packs
+
+The catalogue has 58 regions: the 13 Alberta and British Columbia ones, 17 for the rest of Canada and
+the United States, and 28 city packs. The manifest stays version 1, so builds that already exist can
+read it. Two regions are published today, and the phone lists only what the manifest offers. From nine
+regions on, its list gets a search field and a Canada / United States filter. Mexico has no pack, because
+its only extract is the whole country. See
+[Regional packs beyond Alberta and British Columbia](offline.md#regional-packs-beyond-alberta-and-british-columbia).
+
+### What has not been done
+
+Containers were not run for this change, so no graph, index or offline pack has been built with it. Nothing
+was seen on a phone, in CarPlay or on a simulator. The memory a continental graph needs while serving,
+the size and duration of a continental index, and search quality on it are unknown until the runbook's
+steps are run.
 
 ## Current stack and regional overlays
 
@@ -444,9 +557,12 @@ licensed flow pipeline described above.
    80-route matrix and per-province search before `NAVOSS_SERVICE_AREAS` declares it; Toronto
    cameras and Ontario 511 stay source-labelled overlays.
 3. **United States internal coverage:** add TIGER/postcode search enrichment, interstate/toll/express
-   lane cases, unit-address cases, and multi-time-zone route checks.
+   lane cases, unit-address cases, and multi-time-zone route checks. Coverage, state and ZIP search,
+   the import inputs and the route matrix exist in source; the import, its search quality and any drive
+   do not.
 4. **Mexico internal coverage:** add Spanish search/instructions, toll-road, address-format, border,
-   and regional route-quality cases.
+   and regional route-quality cases. Coverage, Spanish names, postal codes and border routes exist in
+   source; Spanish instructions do not.
 5. **Licensed traffic beta:** enable the provider only in a separate production environment; verify
    traffic attribution, total ETA, typical ETA, delay, incidents, closures, rerouting, privacy, cost,
    and failover on phone and CarPlay.
@@ -481,6 +597,8 @@ North America is not ready to claim until all of the following are true:
 - [Geofabrik North America extracts](https://download.geofabrik.de/north-america.html)
 - [Nominatim installation](https://nominatim.org/release-docs/latest/admin/Installation/)
 - [Statistics Canada 2021 province/territory digital boundaries](https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Digital_boundary_files/MapServer/0)
+- [US Census Bureau TIGERweb states](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0)
+- [INEGI geostatistical service](https://gaia.inegi.org.mx/wscatgeo/v2/geo/mgee/09) and its [terms](https://www.inegi.org.mx/inegi/terminos.html)
 - [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada)
 - [Nominatim import](https://nominatim.org/release-docs/latest/admin/Import/)
 - [Nominatim updates](https://nominatim.org/release-docs/latest/admin/Update/)

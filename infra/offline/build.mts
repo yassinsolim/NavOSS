@@ -25,6 +25,7 @@ import {
 } from './manifest.mjs';
 import { CACHE_LIMIT_BYTES, oversizedArtifacts } from './hosting.mjs';
 import { routingEnginePin } from './engine.mjs';
+import { buildInputs, buildLimits, estimateReport, readPackCatalog } from './packs.mjs';
 import { buildResources, searchNormalization } from './resources.mjs';
 import {
   inspectArtifact,
@@ -32,6 +33,7 @@ import {
   readRegionCatalog,
   sha256File,
   writeRegion,
+  type RegionFeature,
 } from './tools.mjs';
 
 const exec = promisify(execFile);
@@ -65,9 +67,10 @@ export function parseBuildOptions(args: string[]) {
       output: { type: 'string', default: 'artifacts/offline' },
       help: { type: 'boolean', default: false },
       'list-regions': { type: 'boolean', default: false },
+      estimate: { type: 'boolean', default: false },
     },
   });
-  if (values.help || values['list-regions']) return { ...values, dataDate: '' };
+  if (values.help || values['list-regions'] || values.estimate) return { ...values, dataDate: '' };
   routingEnginePin(values['routing-engine-version']);
   if (!values.date || !/^\d{6}$/.test(values.date))
     throw new Error('--date must be a dated Geofabrik YYMMDD release');
@@ -116,12 +119,36 @@ async function readCache(directory: string, key: string): Promise<CacheRecord | 
   return record;
 }
 
+/** Every downloadable region: the Alberta and British Columbia partition, then the packs. */
+export async function readCatalog(): Promise<RegionFeature[]> {
+  const catalog = [
+    ...(await readRegionCatalog(join(scripts, 'regions/regions.geojson'))),
+    ...(await readRegionCatalog(join(scripts, 'regions/north-america.geojson'))),
+  ];
+  if (new Set(catalog.map((region) => region.properties.id)).size !== catalog.length)
+    throw new Error('A region and a pack share an ID');
+  return catalog;
+}
+
+export function selectRegions(catalog: RegionFeature[], regions: string): RegionFeature[] {
+  const selected =
+    regions === 'all'
+      ? catalog.filter((region) => !region.properties.bulk)
+      : regions.split(',').map((id) => {
+          const region = catalog.find((candidate) => candidate.properties.id === id);
+          if (!region) throw new Error(`Unknown download region: ${id}`);
+          return region;
+        });
+  if (new Set(selected).size !== selected.length) throw new Error('Duplicate region selection');
+  return selected;
+}
+
 export async function build(args: string[]): Promise<void> {
   const options = parseBuildOptions(args);
-  const catalog = await readRegionCatalog(join(scripts, 'regions/regions.geojson'));
+  const catalog = await readCatalog();
   if (options.help) {
     console.log(
-      'Usage: ./infra/offline/build.sh --date YYMMDD --regions calgary[,alberta,...]|all --base-url HTTPS_URL [--output DIRECTORY]\nRequires Docker, Node 24 and pnpm install --frozen-lockfile. See infra/offline/README.md.',
+      'Usage: ./infra/offline/build.sh --date YYMMDD --regions calgary[,alberta,...]|all --base-url HTTPS_URL [--output DIRECTORY]\n       ./infra/offline/build.sh --list-regions\n       ./infra/offline/build.sh --estimate --regions new-york-city[,chicago,...]\n`all` is the eleven Alberta and British Columbia parts.\nRequires Docker, Node 24 and pnpm install --frozen-lockfile. See infra/offline/README.md.',
     );
     return;
   }
@@ -131,18 +158,24 @@ export async function build(args: string[]): Promise<void> {
     );
     return;
   }
+  const selected = selectRegions(catalog, options.regions);
+  if (options.estimate) {
+    const packs = await readPackCatalog(join(scripts, 'regions/packs.json'));
+    console.log(
+      estimateReport(
+        selected.map((region) => region.properties.id),
+        packs,
+      ),
+    );
+    return;
+  }
   if (process.versions.node.split('.')[0] !== '24')
     throw new Error('Use the repository-pinned Node 24 toolchain');
-  const selected =
-    options.regions === 'all'
-      ? catalog.filter((region) => !region.properties.bulk)
-      : options.regions.split(',').map((id) => {
-          const region = catalog.find((candidate) => candidate.properties.id === id);
-          if (!region) throw new Error(`Unknown download region: ${id}`);
-          return region;
-        });
-  if (new Set(selected.map((region) => region.properties.id)).size !== selected.length)
-    throw new Error('Duplicate region selection');
+  const limits = buildLimits(process.env);
+  const { label, extracts, adminCodes, hybridCodes } = buildInputs(
+    selected,
+    await readFile(join(repo, 'infra/compose/coverage-areas.tsv'), 'utf8'),
+  );
   const output = resolve(repo, options.output);
   await mkdir(output, { recursive: true });
   const lock = join(output, '.build-lock');
@@ -254,9 +287,9 @@ export async function build(args: string[]): Promise<void> {
           '--name',
           `offline-bundles-${label}-${process.pid}`,
           '--cpus',
-          String(settings.cpus ?? 2),
+          String(settings.cpus ?? limits.graph.cpus),
           '--memory',
-          settings.memory ?? '3g',
+          settings.memory ?? `${limits.graph.memoryGb}g`,
           '--network',
           settings.network ? 'bridge' : 'none',
           ...volumes,
@@ -283,10 +316,21 @@ export async function build(args: string[]): Promise<void> {
       [...sourceArgs, '/scripts/prepare-sources.sh', '/scripts/sources.lock.json', '/work/sources'],
       { network: true },
     );
-    const inputs = join(output, 'inputs', options.date!);
+    const inputs = join(
+      output,
+      'inputs',
+      label === 'alberta-british-columbia' ? options.date! : `${options.date}-${label}`,
+    );
     await docker(
       'inputs',
-      ['bash', '/scripts/prepare-inputs.sh', options.date!, containerPath(inputs)],
+      [
+        'bash',
+        '/scripts/prepare-inputs.sh',
+        options.date!,
+        containerPath(inputs),
+        label,
+        ...extracts,
+      ],
       { network: true },
     );
     const data = JSON.parse(await readFile(join(inputs, 'data.json'), 'utf8')) as {
@@ -296,11 +340,13 @@ export async function build(args: string[]): Promise<void> {
     if (data.dataDate !== options.dataDate)
       throw new Error('Input date disagrees with requested release');
     const epoch = Math.floor(Date.parse(data.osmTimestamp) / 1000);
-    const pbf = containerPath(join(inputs, `alberta-british-columbia-${options.date}.osm.pbf`));
+    const pbf = containerPath(join(inputs, `${label}-${options.date}.osm.pbf`));
     const inputSums = await readFile(join(inputs, 'SHA256SUMS'), 'utf8');
     const sourceLock = await sha256File(join(scripts, 'sources.lock.json'));
     const graphKey = digest({
       inputs: inputSums,
+      adminCodes,
+      hybridCodes,
       dockerfileHash,
       engine,
       sourceLock,
@@ -320,18 +366,32 @@ export async function build(args: string[]): Promise<void> {
         join(repo, 'infra/compose/prepare-valhalla-speeds.sh'),
         [stage],
         'static-speeds',
+        { ...process.env, VALHALLA_HYBRID_PROVINCES: hybridCodes.join(' ') },
       );
       const graphMount = [`${stage}:/graph`];
       await docker(
         'graph-admins-timezones',
-        ['bash', '/scripts/build-graph.sh', 'prepare', '/graph', pbf, '/work/sources'],
+        [
+          'env',
+          `VALHALLA_CONCURRENCY=${limits.graph.cpus}`,
+          'bash',
+          '/scripts/build-graph.sh',
+          'prepare',
+          '/graph',
+          pbf,
+          '/work/sources',
+        ],
         { volumes: graphMount },
       );
       await command(
         join(repo, 'infra/compose/repair-valhalla-admins.sh'),
         [stage],
         'graph-country-parent',
-        { ...process.env, VALHALLA_IMAGE: engine.image },
+        {
+          ...process.env,
+          VALHALLA_IMAGE: engine.image,
+          VALHALLA_ADMIN_PROVINCES: adminCodes.join(' '),
+        },
       );
       await docker(
         'graph-build',
@@ -480,13 +540,13 @@ export async function build(args: string[]): Promise<void> {
             `${regionPath}/region.osm.pbf`,
             pbf,
           ],
-          { memory: '2g' },
+          { memory: `${limits.extract.memoryGb}g` },
         );
         await docker(
           `${id}-maps`,
           [
             'java',
-            '-Xmx4g',
+            `-Xmx${limits.maps.heapGb}g`,
             '-jar',
             '/opt/planetiler.jar',
             `--osm-path=${regionPath}/region.osm.pbf`,
@@ -494,12 +554,12 @@ export async function build(args: string[]): Promise<void> {
             '--download-dir=/work/sources',
             `--tmpdir=${regionPath}/tmp`,
             `--polygon=${regionPath}/region.poly`,
-            '--threads=6',
+            `--threads=${limits.maps.cpus}`,
             '--maxzoom=14',
             '--tile-weights=/dev/null',
             '--use-wikidata=false',
           ],
-          { cpus: 6, memory: '6g' },
+          { cpus: limits.maps.cpus, memory: `${limits.maps.memoryGb}g` },
         );
         const { schemaVersion, minZoom, maxZoom } = await readMapMetadata(
           join(stage, 'maps.pmtiles'),
@@ -638,8 +698,16 @@ export async function build(args: string[]): Promise<void> {
               architecture: dockerInfo.Architecture,
             },
             buildLimits: {
-              maps: { cpus: 6, memoryBytes: 6 * 1024 ** 3, javaHeapBytes: 4 * 1024 ** 3 },
-              routing: { cpus: 2, memoryBytes: 3 * 1024 ** 3 },
+              maps: {
+                cpus: limits.maps.cpus,
+                memoryBytes: limits.maps.memoryGb * 1024 ** 3,
+                javaHeapBytes: limits.maps.heapGb * 1024 ** 3,
+              },
+              routing: {
+                cpus: limits.graph.cpus,
+                memoryBytes: limits.graph.memoryGb * 1024 ** 3,
+              },
+              extract: { memoryBytes: limits.extract.memoryGb * 1024 ** 3 },
             },
             caches: {
               graph: relative(output, graphDirectory),

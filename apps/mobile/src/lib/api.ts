@@ -57,13 +57,13 @@ export class NavOssApiError extends Error {
  * The API's answer to a body that does not match its contract (`app.ts` error handler), which is
  * how an API that predates an optional field (`trafficSources`, or origin heading and accuracy)
  * rejects it. A 400 with any other title is the server refusing the route itself ("No route
- * between these provinces"): sending it again without the optional fields gets the same answer.
+ * between these areas"): sending it again without the optional fields gets the same answer.
  */
 const CONTRACT_REJECTION_TITLE = 'Invalid request';
 
 /**
  * The server's title when it refused to plan a route for a reason sending it again cannot change
- * (422 "No road route", 400 "No route between these provinces"); `undefined` for an outage, a
+ * (422 "No road route", 400 "No route between these areas"); `undefined` for an outage, a
  * connection failure or a request the API could not read.
  */
 export function routeRefusalTitle(error: unknown): string | undefined {

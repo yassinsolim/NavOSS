@@ -1,8 +1,15 @@
-import { useEffect } from 'react';
-import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fullSheetHeight, type ScreenMetrics } from '@/features/map/overlay-layout';
+import {
+  offlineBrowseControls,
+  type OfflineCountryFilter,
+  offlineRegionSections,
+  offlineRegionsSummary,
+  updatableRegions,
+} from '@/features/offline/offline-catalog';
 import {
   formatBytes,
   offlineCatalogNotice,
@@ -31,6 +38,8 @@ import { SectionTitle, SheetHeader } from '@/ui/sheet/sheet-header';
 import { StateView } from '@/ui/state-view';
 import { DEVICE_NOUN } from '@/lib/device-copy';
 import { FocusRingPressable } from '@/ui/pressable-scale';
+import { SegmentedControl } from '@/ui/segmented-control';
+import { useKeyboardCrowded } from '@/ui/sheet/use-keyboard-crowded';
 
 const ACTION_LABELS: Readonly<Record<RegionAction, string>> = {
   cancel: 'Cancel',
@@ -40,6 +49,8 @@ const ACTION_LABELS: Readonly<Record<RegionAction, string>> = {
   resume: 'Resume',
   update: 'Update',
 };
+
+const COUNTRY_LABELS = { CA: 'Canada', US: 'United States' } as const;
 
 function RegionRow({ canDownload, region }: { canDownload: boolean; region: NativeOfflineRegion }) {
   const styles = useStyles();
@@ -155,6 +166,16 @@ export function OfflineMapsSheet({
   const state = useOfflineState();
   const notice = offlineCatalogNotice(state);
   const canDownload = state.catalog === 'available' && !state.stale;
+  const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [country, setCountry] = useState<OfflineCountryFilter>('all');
+  // With a landscape keyboard up only the field and its results fit above the keyboard.
+  const crowded = useKeyboardCrowded();
+  const browse = offlineBrowseControls(state.regions);
+  const shownCountry = browse.countries.length === 0 ? 'all' : country;
+  const sections = offlineRegionSections(state.regions, { country: shownCountry, query });
+  const summary = browse.search ? offlineRegionsSummary(state.regions) : undefined;
+  const updatable = updatableRegions(state.regions, canDownload);
   const attributions = [
     ...new Map(
       state.regions.flatMap((region) => region.attribution).map((item) => [item.text, item]),
@@ -165,6 +186,17 @@ export function OfflineMapsSheet({
     if (visible) void refreshOfflineManifest().catch(() => undefined);
   }, [visible]);
 
+  const close = () => {
+    setQuery('');
+    setCountry('all');
+    onClose();
+  };
+
+  const updateAll = () => {
+    haptics.selection();
+    for (const region of updatable) downloadOfflineRegion(region.id);
+  };
+
   const togglePreferOffline = () => {
     haptics.selection();
     setPreferOfflineMaps(!state.preferOffline);
@@ -174,17 +206,21 @@ export function OfflineMapsSheet({
     <ModalSheet
       accessibilityLabel="Offline maps"
       detents={[fullSheetHeight(metrics)]}
-      onClose={onClose}
+      keyboardAware
+      onClose={close}
       visible={visible}
     >
-      <SheetHeader
-        closeLabel="Close offline maps"
-        onClose={onClose}
-        subtitle="Maps, place search and driving routes without a connection."
-        title="Offline maps"
-      />
+      {!crowded && (
+        <SheetHeader
+          closeLabel="Close offline maps"
+          onClose={close}
+          subtitle="Maps, place search and driving routes without a connection."
+          title="Offline maps"
+        />
+      )}
       <BottomSheetScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}
+        keyboardDismissMode="on-drag"
       >
         {notice !== undefined && (
           <Banner announce message={notice.message} title={notice.title} tone={notice.tone} />
@@ -198,26 +234,103 @@ export function OfflineMapsSheet({
           />
         )}
 
-        <View style={styles.section}>
-          <SectionTitle>Regions</SectionTitle>
-          <View style={styles.card}>
-            {state.catalog === 'loading' && state.regions.length === 0 ? (
-              <StateView title="Checking for offline maps" visual="loading" />
-            ) : state.regions.length === 0 ? (
-              <StateView
-                message="Regions you can download will appear here."
-                title="No regions to show"
-                visual={{ android: 'map', ios: 'map' }}
+        {(browse.search || updatable.length > 1) && (
+          <View style={styles.section}>
+            {browse.search && (
+              <TextInput
+                accessibilityLabel="Search regions"
+                autoCapitalize="words"
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+                disableFullscreenUI
+                enterKeyHint="search"
+                // The field is one line of fixed height: the largest text sizes cut the placeholder.
+                maxFontSizeMultiplier={1.4}
+                onBlur={() => {
+                  setSearchFocused(false);
+                }}
+                onChangeText={setQuery}
+                onFocus={() => {
+                  setSearchFocused(true);
+                }}
+                placeholder="City, province or state"
+                placeholderTextColor={colors.textTertiary}
+                style={[styles.searchInput, searchFocused && styles.searchInputFocused]}
+                value={query}
               />
-            ) : (
-              state.regions.map((region, index) => (
+            )}
+            {browse.countries.length > 0 && !crowded && (
+              <SegmentedControl
+                accessibilityLabel="Country"
+                onChange={setCountry}
+                options={[
+                  { label: 'All', value: 'all' },
+                  ...browse.countries.map((value) => ({ label: COUNTRY_LABELS[value], value })),
+                ]}
+                value={shownCountry}
+              />
+            )}
+            {summary !== undefined && (
+              <Text maxFontSizeMultiplier={1.5} style={styles.hint}>
+                {summary}
+              </Text>
+            )}
+            {updatable.length > 1 && (
+              <Button
+                label={`Update all ${String(updatable.length)} regions`}
+                onPress={updateAll}
+                size="sm"
+                variant="secondary"
+              />
+            )}
+          </View>
+        )}
+
+        {sections.map((section) => (
+          <View key={section.id} style={styles.section}>
+            <SectionTitle>{section.title}</SectionTitle>
+            <View style={styles.card}>
+              {section.regions.map((region, index) => (
                 <View key={region.id}>
                   {index > 0 && <View style={styles.divider} />}
                   <RegionRow canDownload={canDownload} region={region} />
                 </View>
-              ))
-            )}
+              ))}
+            </View>
           </View>
+        ))}
+
+        <View style={styles.section}>
+          {sections.length === 0 && (
+            <View style={styles.card}>
+              {state.regions.length > 0 ? (
+                <StateView
+                  action={
+                    <Button
+                      label="Show all"
+                      onPress={() => {
+                        setQuery('');
+                        setCountry('all');
+                      }}
+                      size="sm"
+                      variant="secondary"
+                    />
+                  }
+                  message="Offline maps may not be published there yet."
+                  title={`No regions match “${query.trim()}”`}
+                  visual={{ android: 'map', ios: 'map' }}
+                />
+              ) : state.catalog === 'loading' ? (
+                <StateView title="Checking for offline maps" visual="loading" />
+              ) : (
+                <StateView
+                  message="Regions you can download will appear here."
+                  title="No regions to show"
+                  visual={{ android: 'map', ios: 'map' }}
+                />
+              )}
+            </View>
+          )}
           <Text maxFontSizeMultiplier={1.5} style={styles.hint}>
             {`Offline maps use ${formatBytes(state.storageBytes)}${
               state.availableBytes === undefined
@@ -308,6 +421,20 @@ const useStyles = createThemedStyles(({ colors }) =>
     regionName: { ...typography.bodyStrong, color: colors.text },
     regionStatus: { ...typography.footnote, color: colors.textSecondary },
     regionUpdate: { color: colors.primaryText },
+    searchInput: {
+      ...typography.body,
+      backgroundColor: colors.surfaceSunken,
+      borderColor: 'transparent',
+      borderCurve: 'continuous',
+      borderRadius: radius.md,
+      borderWidth: 1.5,
+      color: colors.text,
+      height: 50,
+      lineHeight: undefined,
+      paddingHorizontal: space.md,
+      paddingVertical: 0,
+    },
+    searchInputFocused: { borderColor: colors.primary },
     section: { gap: space.sm },
     switchCopy: { flex: 1, gap: 2, paddingRight: space.md },
     switchDetail: { ...typography.footnote, color: colors.textSecondary },

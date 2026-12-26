@@ -124,7 +124,7 @@ docs                               Architecture, data provenance, privacy, tests
 - **Native contract v10.** The Swift module owns location, matching, guidance, rerouting with consent modes, speech, camera eligibility and phone/CarPlay state. The phone and CarPlay are consumers. The routes client discovers `/v2/routes` through `/v2/config` and falls back to `/v1/routes`.
 - **Community and traffic services.** Reports are structured, expiring and account-free, authenticated with Apple App Attest (`/v2/community/*`); verified reports are shown unconfirmed until corroborated. Opt-in traffic batches (`/v2/traffic/*`) are collected and counted in memory for evaluation, not published or used in routes. Both switches are off by default in the app; builds before 80 cannot share. Design: [community reports](docs/architecture/community-reports.md), [community traffic](docs/architecture/community-traffic.md).
 - **Offline pipeline.** `infra/offline` builds checksummed regional PMTiles, Valhalla 3.9.1 graphs and SQLite search, described by a manifest. The app side (#83) is in build 75 onward; Alberta and Calgary-area bundles are hosted on Cloudflare R2 as of 2026-11-15.
-- **Coverage follows the server.** The app names the coverage the server declares and never invents it.
+- **Coverage follows the server.** The app names the coverage the server declares and never invents it. The source can also declare the United States and Mexico; the service that is running covers Canada only. Plan: [North America rollout](docs/operations/north-america-rollout.md).
 
 The mobile client does not depend on provider-specific route models. Public Photon and FOSSGIS services are development dependencies only; release builds require a stable HTTPS API.
 

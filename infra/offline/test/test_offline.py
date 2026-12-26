@@ -25,6 +25,7 @@ search = module("offline_search", "build-search.py")
 query_tool = module("offline_query", "query-search.py")
 routing = module("offline_routing", "assemble-routing.py")
 regions = module("offline_regions", "generate-regions.py")
+packs = module("offline_packs", "generate-packs.py")
 
 
 class SearchTests(unittest.TestCase):
@@ -207,6 +208,50 @@ class RegionTests(unittest.TestCase):
             footprint = regions.read_poly(path)
             self.assertFalse(footprint.covers(Point(1, 1)))
             self.assertTrue(footprint.covers(Point(0.1, 0.1)))
+
+
+class PackTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        catalog = json.loads((SCRIPTS / "regions/packs.json").read_text(encoding="utf-8"))
+        cls.generated = packs.generate(SCRIPTS / "regions/sources", catalog)
+        cls.shapes = {feature["properties"]["id"]: shape(feature["geometry"])
+                      for feature in cls.generated["features"]}
+
+    def test_checked_in_footprints_are_the_generator_output(self):
+        checked_in = json.loads((SCRIPTS / "regions/north-america.geojson").read_text(encoding="utf-8"))
+        self.assertEqual(checked_in, json.loads(json.dumps(self.generated)))
+
+    def test_footprints_hold_their_cities_and_nothing_across_the_continent(self):
+        inside = {
+            "new-york-city": (-74.006, 40.713), "northeast-corridor": (-74.006, 40.713),
+            "los-angeles": (-118.244, 34.052), "california": (-118.244, 34.052),
+            "chicago": (-87.63, 41.878), "midwest": (-87.63, 41.878),
+            "austin-san-antonio": (-97.743, 30.267), "texas": (-97.743, 30.267),
+            "seattle-tacoma": (-122.332, 47.606), "pacific-northwest": (-122.332, 47.606),
+            "south-florida": (-80.192, 25.762), "southeast": (-80.192, 25.762),
+            "greater-toronto": (-79.383, 43.653), "ontario": (-79.383, 43.653),
+            "montreal": (-73.567, 45.502), "quebec": (-73.567, 45.502),
+            "mountain-west": (-104.99, 39.739), "denver": (-104.99, 39.739),
+        }
+        for name, coordinate in inside.items():
+            self.assertTrue(self.shapes[name].covers(Point(coordinate)), name)
+        for name, footprint in self.shapes.items():
+            self.assertTrue(footprint.is_valid, name)
+            # Mexico has no offline pack.
+            self.assertFalse(footprint.covers(Point(-99.133, 19.433)), name)
+        self.assertFalse(self.shapes["texas"].covers(Point(-118.244, 34.052)))
+
+    def test_a_metro_pack_crosses_a_border_only_where_an_extract_holds_the_land(self):
+        self.assertTrue(self.shapes["detroit"].covers(Point(-83.03, 42.31)))  # Windsor, Ontario
+        self.assertTrue(self.shapes["san-diego"].covers(Point(-117.05, 32.55)))
+        self.assertFalse(self.shapes["san-diego"].covers(Point(-117.02, 32.50)))  # Tijuana
+
+    def test_a_changed_boundary_file_stops_the_generator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "texas.poly").write_text("texas\n1\n0 0\n1 0\n1 1\n0 0\nEND\nEND\n")
+            with self.assertRaisesRegex(ValueError, "texas.poly"):
+                packs.read_sources(Path(directory), {"north-america/us/texas": {"polySha256": "0" * 64}})
 
 
 if __name__ == "__main__":

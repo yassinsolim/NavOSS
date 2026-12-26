@@ -11,8 +11,11 @@
 #   sudo -n env GEOFABRIK_VERSION=261114 ./stage-coverage.sh stop canada
 #   ./stage-coverage.sh status    canada
 #
-# `canada` may be replaced by Geofabrik province names for a regional release, for example
-# `alberta british-columbia ontario` (staged search). Run under tmux: every step is resumable and
+# `canada` may be replaced by `united-states`, `mexico`, `north-america` or area ids from
+# coverage-areas.tsv, for example `washington oregon british-columbia`. NAVOSS_STAGE_HOST=workstation
+# runs the same steps on a machine that serves nothing live and has no .env (docs/operations/
+# north-america-rollout.md); graph-release.sh then carries the graph to the server.
+# Run under tmux: every step is resumable and
 # re-running a finished step only re-verifies it. One step runs at a time on the host: `inputs`,
 # `valhalla`, `nominatim`, `serve` and `stop` hold <artifact root>/.stage.lock for their whole run,
 # and a second one is refused. See docs/architecture/north-america.md.
@@ -30,23 +33,43 @@ speeds_url=https://raw.githubusercontent.com/OpenStreetMapSpeeds/schema/c9c6872d
 network=navoss-stage
 
 if [ "$#" -lt 2 ]; then
-  sed -n '2,18p' "$0" >&2
+  sed -n '2,20p' "$0" >&2
   exit 64
 fi
+. "${script_dir}/coverage-areas.sh"
 step=$1
 shift
 label=$(printf '%s' "$*" | tr ' ' '-')
 
 # The live artifact paths come from the deployed `.env` beside this script; without it no step can
-# tell staged from live data, so none runs.
+# tell staged from live data, so none runs. A workstation has no live data and must say so; the mode
+# is refused beside an .env, so it cannot switch the live checks off on the server.
 env_file=${script_dir}/.env
-if [ ! -r "${env_file}" ]; then
-  echo "${env_file} is missing or unreadable. Run from the deployed infra/compose, whose .env names" >&2
-  echo "the live VALHALLA_DATA_DIR and NOMINATIM_DATA_DIR." >&2
-  exit 1
-fi
-live_valhalla=$(sed -n 's/^VALHALLA_DATA_DIR=//p' "${env_file}" | tail -n 1)
-live_nominatim=$(sed -n 's/^NOMINATIM_DATA_DIR=//p' "${env_file}" | tail -n 1)
+stage_host=${NAVOSS_STAGE_HOST:-server}
+live_valhalla=
+live_nominatim=
+case "${stage_host}" in
+  server)
+    if [ ! -r "${env_file}" ]; then
+      echo "${env_file} is missing or unreadable. Run from the deployed infra/compose, whose .env names" >&2
+      echo "the live VALHALLA_DATA_DIR and NOMINATIM_DATA_DIR, or set NAVOSS_STAGE_HOST=workstation on" >&2
+      echo "a machine that serves nothing live." >&2
+      exit 1
+    fi
+    live_valhalla=$(sed -n 's/^VALHALLA_DATA_DIR=//p' "${env_file}" | tail -n 1)
+    live_nominatim=$(sed -n 's/^NOMINATIM_DATA_DIR=//p' "${env_file}" | tail -n 1)
+    ;;
+  workstation)
+    if [ -e "${env_file}" ] || [ -L "${env_file}" ]; then
+      echo "NAVOSS_STAGE_HOST=workstation is refused beside ${env_file}: that marks a deployed server." >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "NAVOSS_STAGE_HOST must be server or workstation, not ${stage_host}." >&2
+    exit 64
+    ;;
+esac
 # Relative values are relative to the .env's directory, as Compose reads them.
 case "${live_valhalla}" in '' | /*) ;; *) live_valhalla=${script_dir}/${live_valhalla} ;; esac
 case "${live_nominatim}" in '' | /*) ;; *) live_nominatim=${script_dir}/${live_nominatim} ;; esac
@@ -103,24 +126,22 @@ hold_stage_lock() {
   mv -f "${holder_next}" "${holder_file}"
 }
 
-# Registry ids and ISO codes of the provinces a release holds.
-case "${label}" in
-  canada)
-    areas=alberta,british-columbia,ontario,quebec,manitoba,saskatchewan,new-brunswick,nova-scotia,prince-edward-island,newfoundland-and-labrador,yukon,northwest-territories,nunavut
-    ;;
-  *) areas=$(printf '%s' "$*" | tr ' ' ',') ;;
-esac
+# Registry ids and ISO codes of the provinces and states a release holds, and how many of the time
+# zones checked below it needs. Disk floors are in GB: measured for a Canadian release, planning
+# estimates (docs/architecture/north-america.md) once the United States or Mexico is included.
+areas=$(coverage_areas "$@")
 codes=
-for area in $(printf '%s' "${areas}" | tr ',' ' '); do
-  case "${area}" in
-    alberta) code=AB ;; british-columbia) code=BC ;; ontario) code=ON ;; quebec) code=QC ;;
-    manitoba) code=MB ;; saskatchewan) code=SK ;; new-brunswick) code=NB ;; nova-scotia) code=NS ;;
-    prince-edward-island) code=PE ;; newfoundland-and-labrador) code=NL ;; yukon) code=YT ;;
-    northwest-territories) code=NT ;; nunavut) code=NU ;;
-    *) echo "Unknown province: ${area}" >&2; exit 64 ;;
-  esac
-  codes="${codes:+${codes} }${code}"
+countries=
+for area in ${areas}; do
+  codes="${codes:+${codes} }$(coverage_field "${area}" code)"
+  country=$(coverage_field "${area}" country)
+  case " ${countries} " in *" ${country} "*) ;; *) countries="${countries:+${countries} }${country}" ;; esac
 done
+areas=$(printf '%s\n' "${areas}" | paste -sd , -)
+inputs_gb=20 graph_gb=30 search_gb=130
+case " $* " in
+  *' united-states '* | *' north-america '*) inputs_gb=60 graph_gb=150 search_gb=600 ;;
+esac
 # The urban hybrid was reviewed for Alberta (Calgary) and is applied to Ontario, whose source urban
 # trunk speed (20 km/h) is implausible; other provinces keep their upstream observations.
 hybrid=
@@ -221,6 +242,18 @@ nominatim_container() {
   fi
   container_stage=$1
   shift
+  # Optional United States address data for the import (docs/operations/north-america-rollout.md):
+  # ZIP centroids and TIGER house numbers, downloaded and checked by the operator beforehand.
+  if [ -n "${NOMINATIM_US_POSTCODES:-}" ]; then
+    [ -s "${NOMINATIM_US_POSTCODES}" ] || { echo "No such file: ${NOMINATIM_US_POSTCODES}" >&2; exit 1; }
+    set -- "$@" -e IMPORT_US_POSTCODES=/regional-data/us_postcodes.csv.gz \
+      -v "${NOMINATIM_US_POSTCODES}:/regional-data/us_postcodes.csv.gz:ro"
+  fi
+  if [ -n "${NOMINATIM_TIGER_ADDRESSES:-}" ]; then
+    [ -s "${NOMINATIM_TIGER_ADDRESSES}" ] || { echo "No such file: ${NOMINATIM_TIGER_ADDRESSES}" >&2; exit 1; }
+    set -- "$@" -e IMPORT_TIGER_ADDRESSES=/regional-data/tiger.csv.tar.gz -e NOMINATIM_USE_US_TIGER_DATA=yes \
+      -v "${NOMINATIM_TIGER_ADDRESSES}:/regional-data/tiger.csv.tar.gz:ro"
+  fi
   docker rm -f navoss-nominatim-stage >/dev/null 2>&1 || true
   docker create --name navoss-nominatim-stage --label "navoss.stage.step=${step}" --env-file "${password_file}" --shm-size 2g \
     -p 127.0.0.1:18080:8080 \
@@ -289,6 +322,8 @@ refuse_live() {
   # refuse_live NAME LIVE_PATH PATH...: stops the step before it changes or mounts anything when a
   # PATH is the live NAME directory (same device and inode, however either is written), or when
   # either cannot be inspected.
+  # A workstation has none.
+  [ "${stage_host}" = server ] || return 0
   live_name=$1
   live_path=$2
   shift 2
@@ -387,7 +422,7 @@ case "${step}" in
       echo "'${label}' is staged from $(cat "${version_file}"); remove ${version_file} to start ${pinned}." >&2
       exit 1
     fi
-    require_free_space 20
+    require_free_space "${inputs_gb}"
     v=$(input_helper "${script_dir}/prepare-regional-pbf.sh" "$@")
     [ "${v}" = "${pinned}" ] || { echo "Prepared ${v}, not ${pinned}." >&2; exit 1; }
     input_helper "${script_dir}/filter-routing-pbf.sh" "${imports}/${label}-${v}.osm.pbf"
@@ -418,20 +453,32 @@ case "${step}" in
       echo "Valhalla stage ${stage} is complete and verified."
       exit 0
     fi
-    require_free_space 30
+    require_free_space "${graph_gb}"
     install -d -m 0750 "${stage}"
     handoff "${stage}"
     if [ ! -f "${staged_pbf}" ]; then
       ln "${routing}" "${staged_pbf}" 2>/dev/null || { cp "${routing}" "${staged_pbf}"; handoff "${staged_pbf}"; }
     fi
     if [ ! -f "${stage}/timezones.sqlite" ]; then
-      cp "${live_valhalla}/timezones.sqlite" "${stage}/timezones.sqlite"
+      if [ "${stage_host}" = server ]; then
+        cp "${live_valhalla}/timezones.sqlite" "${stage}/timezones.sqlite"
+      else
+        "${script_dir}/prepare-valhalla-timezones.sh" "${stage}"
+      fi
       handoff "${stage}/timezones.sqlite"
     fi
-    tz=$(docker run --rm --network none --memory 1g --memory-swap 1g --entrypoint spatialite -v "${stage}:/d:ro" "${valhalla_image}" \
-      -batch -noheader -list /d/timezones.sqlite \
-      "SELECT COUNT(DISTINCT TZID) FROM tz_world WHERE TZID IN ('America/St_Johns','America/Halifax','America/Moncton','America/Toronto','America/Winnipeg','America/Regina','America/Edmonton','America/Vancouver','America/Whitehorse');")
-    [ "${tz}" = 9 ] || { echo "timezones.sqlite lacks Canadian zones (${tz}/9)." >&2; exit 1; }
+    for country in ${countries}; do
+      case "${country}" in
+        CA) zones="America/St_Johns America/Halifax America/Moncton America/Toronto America/Winnipeg America/Regina America/Edmonton America/Vancouver America/Whitehorse" ;;
+        US) zones="America/New_York America/Chicago America/Denver America/Phoenix America/Los_Angeles America/Anchorage Pacific/Honolulu" ;;
+        MX) zones="America/Mexico_City America/Tijuana America/Hermosillo America/Mazatlan America/Cancun" ;;
+      esac
+      expected=$(printf '%s\n' ${zones} | wc -l | tr -d ' ')
+      tz=$(docker run --rm --network none --memory 1g --memory-swap 1g --entrypoint spatialite -v "${stage}:/d:ro" "${valhalla_image}" \
+        -batch -noheader -list /d/timezones.sqlite \
+        "SELECT COUNT(DISTINCT TZID) FROM tz_world WHERE TZID IN ('$(printf '%s' "${zones}" | sed "s/ /','/g")');")
+      [ "${tz}" = "${expected}" ] || { echo "timezones.sqlite lacks ${country} zones (${tz}/${expected})." >&2; exit 1; }
+    done
     if [ ! -f "${stage}/.pass1-complete" ]; then
       # An interrupted first pass leaves partial tiles, written as root by the container; start clean.
       remove_in_stage valhalla "${stage}" valhalla_tiles valhalla_tiles.tar admins.sqlite \
@@ -479,7 +526,7 @@ case "${step}" in
       remove_in_stage nominatim "${stage}" postgres
     fi
     install -d -m 0700 "${stage}/postgres"
-    require_free_space 130
+    require_free_space "${search_gb}"
     nominatim_container "${stage}" --cpus "${NOMINATIM_IMPORT_CPUS:-4}" \
       --memory "${NOMINATIM_IMPORT_MEMORY:-10g}" --memory-swap "${NOMINATIM_IMPORT_MEMORY:-10g}" \
       -e OSM2PGSQL_CACHE="${NOMINATIM_OSM2PGSQL_CACHE:-3000}" \
@@ -541,10 +588,16 @@ case "${step}" in
 
   verify)
     NAVOSS_BASE_URL=http://127.0.0.1:18300 NAVOSS_SERVICE_AREAS="${areas}" "${script_dir}/check-coverage.sh"
-    echo 'Now run the route matrix from a checkout on your machine through an SSH tunnel:'
-    echo '  ssh -N -L 18300:127.0.0.1:18300 navoss-prod &'
-    echo '  NAVOSS_API_URL=http://127.0.0.1:18300 ROUTE_QUALITY_OUTPUT=artifacts/route-quality-canada.json \'
-    echo '    corepack pnpm --filter @navoss/api test:routes:canada'
+    matrix=canada
+    case " ${countries} " in *' US '* | *' MX '*) matrix=north-america ;; esac
+    if [ "${stage_host}" = server ]; then
+      echo 'Now run the route matrix from a checkout on your machine through an SSH tunnel:'
+      echo '  ssh -N -L 18300:127.0.0.1:18300 navoss-prod &'
+    else
+      echo 'Now run the route matrix from this checkout:'
+    fi
+    echo "  NAVOSS_API_URL=http://127.0.0.1:18300 ROUTE_QUALITY_OUTPUT=artifacts/route-quality-${matrix}.json \\"
+    echo "    corepack pnpm --filter @navoss/api test:routes:${matrix}"
     ;;
 
   stop)
