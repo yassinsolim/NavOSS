@@ -2,12 +2,28 @@
 set -euo pipefail
 trap 'echo "Offline OSM preparation failed at line $LINENO." >&2' ERR
 
-if [[ $# -ne 2 || ! $1 =~ ^[0-9]{6}$ ]]; then
-  echo "usage: $0 YYMMDD INPUT_DIRECTORY" >&2
+# One merged PBF from Geofabrik extracts of one day. Without a label: Alberta and British Columbia.
+if [[ $# -lt 2 || $# -eq 3 || ! $1 =~ ^[0-9]{6}$ ]]; then
+  echo "usage: $0 YYMMDD INPUT_DIRECTORY [LABEL GEOFABRIK_PATH...]" >&2
   exit 64
 fi
 version=$1
 input_dir=$2
+label=${3:-alberta-british-columbia}
+extracts=(north-america/canada/alberta north-america/canada/british-columbia)
+if [[ $# -gt 3 ]]; then
+  extracts=("${@:4}")
+fi
+if [[ ! $label =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+  echo "Invalid input label: $label" >&2
+  exit 64
+fi
+for path in "${extracts[@]}"; do
+  if [[ ! $path =~ ^[a-z]+(-[a-z]+)*(/[a-z]+(-[a-z]+)*)+$ ]]; then
+    echo "Invalid Geofabrik path: $path" >&2
+    exit 64
+  fi
+done
 mkdir -p "$input_dir"
 cd "$input_dir"
 data_date="20${version:0:2}-${version:2:2}-${version:4:2}"
@@ -16,9 +32,11 @@ data_date="20${version:0:2}-${version:2:2}-${version:4:2}"
 if [[ -f SHA256SUMS ]]; then
   sha256sum --check SHA256SUMS
 fi
-for region in alberta british-columbia; do
-  name="$region-$version.osm.pbf"
-  url="https://download.geofabrik.de/north-america/canada/$name"
+osm_timestamp=
+names=()
+for path in "${extracts[@]}"; do
+  name="${path##*/}-$version.osm.pbf"
+  url="https://download.geofabrik.de/${path%/*}/$name"
   if [[ ! -f "$name.md5" ]]; then
     curl --fail --location --retry 3 --silent --show-error \
       --user-agent 'NavOSS offline builder (https://github.com/yassinsolim/NavOSS)' \
@@ -38,29 +56,29 @@ for region in alberta british-columbia; do
     md5sum --check "$name.md5"
     osmium fileinfo --extended "$name" >/dev/null
   fi
+  # Extracts of different moments must never be merged: Geofabrik can leave one behind for weeks.
   timestamp=$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$name")
-  [[ ${timestamp:0:10} == "$data_date" ]]
-  if [[ $region == alberta ]]; then
-    osm_timestamp=$timestamp
-  else
-    [[ $timestamp == "$osm_timestamp" ]]
+  if [[ ${timestamp:0:10} != "$data_date" || $timestamp != "${osm_timestamp:-$timestamp}" ]]; then
+    echo "$name holds data of $timestamp; expected ${osm_timestamp:-$data_date}." >&2
+    exit 1
   fi
+  osm_timestamp=$timestamp
+  names+=("$name")
 done
 
-merged="alberta-british-columbia-$version.osm.pbf"
+merged="$label-$version.osm.pbf"
 if [[ -f "$merged" ]]; then
   if [[ ! -f SHA256SUMS ]] || ! grep -F "  $merged" SHA256SUMS >/dev/null; then
     echo 'Existing merged PBF has no immutable checksum record.' >&2
     exit 1
   fi
 else
-  osmium merge --output "$merged.partial.osm.pbf" \
-    "alberta-$version.osm.pbf" "british-columbia-$version.osm.pbf"
+  osmium merge --output "$merged.partial.osm.pbf" "${names[@]}"
   osmium fileinfo --extended "$merged.partial.osm.pbf" >/dev/null
   mv "$merged.partial.osm.pbf" "$merged"
 fi
 if ! grep -F "  $merged" SHA256SUMS >/dev/null 2>&1; then
-  sha256sum "alberta-$version.osm.pbf" "british-columbia-$version.osm.pbf" "$merged" > SHA256SUMS.next
+  sha256sum "${names[@]}" "$merged" > SHA256SUMS.next
   mv SHA256SUMS.next SHA256SUMS
 fi
 if [[ -f data.json ]]; then

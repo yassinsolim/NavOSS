@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CACHE_LIMIT_BYTES, oversizedArtifacts, wafExpression, wafRule } from '../hosting.mts';
+import {
+  CACHE_LIMIT_BYTES,
+  oversizedArtifacts,
+  WAF_EXPRESSION_LIMIT,
+  wafExpression,
+  wafRule,
+  wafRules,
+} from '../hosting.mts';
 
 const HOST = 'https://navoss-offline.yassin.app';
 
@@ -54,6 +61,100 @@ test('old and new manifests together allow both releases, each path once', () =>
   for (const version of [V1, '2026-12-01-v1-aaaaaaaaaaaa'])
     assert.ok(expression.includes(`"/${version}/regions/calgary/maps.pmtiles"`));
   assert.equal(expression.split('resources.tar.gz').length - 1, 2);
+});
+
+interface HostedRequest {
+  path: string;
+  host?: string;
+  method?: string;
+  query?: string;
+  headers?: string[];
+}
+
+/** Evaluates the subset of Cloudflare's rule language these rules use, as Cloudflare would. */
+function blocks(expression: string, request: HostedRequest): boolean {
+  const javascript = expression
+    .replace(/http\.host eq ("[^"]*")/g, 'host === $1')
+    .replace(/http\.request\.method ne ("[^"]*")/g, 'method !== $1')
+    .replace(/http\.request\.uri\.query ne ("[^"]*")/g, 'query !== $1')
+    .replace(
+      /any\(http\.request\.headers\.names\[\*\] in \{([^}]*)\}\)/g,
+      (_, names: string) => `headers.some((h) => [${names.replaceAll('" "', '","')}].includes(h))`,
+    )
+    .replace(
+      /http\.request\.uri\.path in \{([^}]*)\}/g,
+      (_, paths: string) => `[${paths.replaceAll('" "', '","')}].includes(path)`,
+    )
+    .replace(/ends_with\(http\.request\.uri\.path, ("[^"]*")\)/g, 'path.endsWith($1)')
+    .replace(/\bnot /g, '!')
+    .replace(/ and /g, ' && ')
+    .replace(/ or /g, ' || ');
+  assert.doesNotMatch(javascript, /http\.|ends_with/);
+  const evaluate = new Function(
+    'host',
+    'path',
+    'method',
+    'query',
+    'headers',
+    `return ${javascript}`,
+  );
+  return evaluate(
+    request.host ?? 'navoss-offline.yassin.app',
+    request.path,
+    request.method ?? 'GET',
+    request.query ?? '',
+    request.headers ?? [],
+  ) as boolean;
+}
+
+test('a list that fits stays one rule; a longer one is split without allowing anything else', () => {
+  const small = [manifest(V1, ['alberta', 'calgary'])];
+  assert.deepEqual(wafRules(small), [wafRule(small)]);
+
+  const ids = Array.from({ length: 40 }, (_, index) => `san-francisco-bay-area-${index}`);
+  const large = [manifest(V1, ids)];
+  assert.throws(() => wafExpression(large), /Cloudflare allows 4096: use waf-rules/);
+  const rules = wafRules(large);
+  // The free plan has five custom rules for the whole zone.
+  assert.equal(rules.length, 5);
+  assert.equal(new Set(rules.map(({ description }) => description)).size, rules.length);
+  for (const { action, expression } of rules) {
+    assert.equal(action, 'block');
+    assert.ok(expression.length <= WAF_EXPRESSION_LIMIT);
+  }
+
+  for (const [name, expressions] of [
+    ['one rule', wafRules(small).map(({ expression }) => expression)],
+    ['split rules', rules.map(({ expression }) => expression)],
+  ] as const) {
+    const region = name === 'one rule' ? 'calgary' : ids[39]!;
+    const blocked = (request: HostedRequest) =>
+      expressions.some((expression) => blocks(expression, request));
+    const root = `/${V1}/regions/${region}`;
+    for (const file of ['maps.pmtiles', 'routing.tar', 'search.sqlite'])
+      assert.equal(blocked({ path: `${root}/${file}` }), false, `${name} ${file}`);
+    assert.equal(blocked({ path: `/${V1}/resources.tar.gz` }), false, name);
+    for (const request of [
+      { path: `/${V1}/regions/unpublished/maps.pmtiles` },
+      { path: `/${V1}/regions/${region}/resources.tar.gz` },
+      { path: `${root}/maps.pmtiles.bak` },
+      { path: '/' },
+      { path: `${root}/routing.tar`, method: 'HEAD' },
+      { path: `${root}/routing.tar`, query: 'x=1' },
+      { path: `${root}/routing.tar`, headers: ['accept', 'origin'] },
+    ])
+      assert.equal(blocked(request), true, `${name} ${JSON.stringify(request)}`);
+    // Other hosts of the zone are untouched.
+    assert.equal(blocked({ host: 'navoss-api.yassin.app', path: '/', method: 'POST' }), false);
+  }
+});
+
+test('a list too long even when split is refused', () => {
+  const ids = Array.from({ length: 64 }, (_, index) => `region-with-a-long-name-${index}`);
+  assert.throws(
+    () => wafRules([manifest(V1, ids), manifest('2026-12-01-v1-aaaaaaaaaaaa', ids)]),
+    /publish fewer packs at once/,
+  );
 });
 
 test('unsafe or inconsistent URLs are refused rather than written into a rule', () => {

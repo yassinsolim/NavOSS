@@ -20,7 +20,7 @@ if [[ $action == prepare ]]; then
     --mjolnir-tile-extract "$graph_dir/valhalla_tiles.tar" \
     --mjolnir-admin "$graph_dir/admins.sqlite" \
     --mjolnir-timezone "$graph_dir/timezones.sqlite" \
-    --mjolnir-concurrency 2 \
+    --mjolnir-concurrency "${VALHALLA_CONCURRENCY:-2}" \
     --mjolnir-default-speeds-config "$graph_dir/default_speeds.json" \
     --mjolnir-traffic-extract '' \
     --additional-data-elevation "$graph_dir/elevation" > "$config.next"

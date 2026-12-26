@@ -62,6 +62,14 @@ export type {
 } from './coverage.js';
 
 export {
+  matchesOfflineRegion,
+  OFFLINE_CATALOG,
+  offlineCatalogCountries,
+  offlineCatalogEntry,
+} from './offline-catalog.js';
+export type { OfflineCatalogArea, OfflineCatalogEntry, OfflineCountry } from './offline-catalog.js';
+
+export {
   ContributionSubmissionRequestSchema,
   ContributionSubmissionResponseSchema,
   ContributionTypeSchema,
