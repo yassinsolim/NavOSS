@@ -41,6 +41,7 @@ set -euo pipefail
 case "$1 $2" in
   'fileinfo -g') cut -d' ' -f2 "$4" ;;
   'fileinfo --extended') [[ -s $3 ]] ;;
+  'merge --overwrite') output=$4; shift 4; cat "$@" > "$output" ;;
   'merge --output') output=$3; shift 3; cat "$@" > "$output" ;;
   *) exit 2 ;;
 esac
