@@ -77,6 +77,11 @@ function run(script: string, argument: string, env: Record<string, string> = {})
     'utf8',
   ).replaceAll('\r\n', '\n');
   writeFileSync(join(state, script), source);
+  // repair-valhalla-admins.sh reads its province table relative to its own path.
+  writeFileSync(
+    join(state, 'coverage-areas.tsv'),
+    readFileSync(new URL('../../../infra/compose/coverage-areas.tsv', import.meta.url), 'utf8'),
+  );
   return spawnSync(
     'sh',
     [
