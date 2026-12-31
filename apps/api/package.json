@@ -27,7 +27,7 @@
   "dependencies": {
     "@fastify/swagger": "catalog:",
     "@navoss/contracts": "workspace:*",
-    "csv-parse": "6.2.1",
+    "csv-parse": "7.0.2",
     "fastify": "catalog:",
     "fastify-type-provider-zod": "catalog:",
     "openapi-types": "catalog:",
