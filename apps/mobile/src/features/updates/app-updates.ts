@@ -163,6 +163,7 @@ export function createAppUpdates(dependencies: AppUpdatesDependencies): AppUpdat
     const installed = store.get().installed;
     if (checking || busy() || installed === undefined) return;
     checking = true;
+    const phaseBefore = store.get().phase;
     if (manual) update({ lastCheckMessage: undefined, phase: { kind: 'checking' } });
     await savePreferences({ lastCheckAt: dependencies.now() });
     let code: CheckCode;
@@ -190,25 +191,31 @@ export function createAppUpdates(dependencies: AppUpdatesDependencies): AppUpdat
     }
     checking = false;
     dependencies.log(code);
-    if (found !== undefined) {
-      if (found.versionCode !== store.get().preferences.offeredVersionCode) {
-        native.cleanDownloads(found.versionCode);
-        await savePreferences({ offeredVersionCode: found.versionCode });
-      }
-      const { phase } = store.get();
-      const sameVersion = 'update' in phase && phase.update.versionCode === found.versionCode;
-      // A running download or install keeps the release it started with. A failure or a
-      // permission request for the same version stays, but retries the release as published now.
-      if (!busy()) {
+    if (found !== undefined && found.versionCode !== store.get().preferences.offeredVersionCode) {
+      native.cleanDownloads(found.versionCode);
+      await savePreferences({ offeredVersionCode: found.versionCode });
+    }
+    // "Checking" only covers what was offered before it; the outcome applies to that offer.
+    const shown = store.get().phase;
+    const phase = shown.kind === 'checking' ? phaseBefore : shown;
+    // A running download or install keeps the release it started with.
+    if (!busy()) {
+      if (found !== undefined) {
+        // A failure, a permission request or a finished download for the same version stays, but
+        // retries the release as published now.
+        const sameVersion = 'update' in phase && phase.update.versionCode === found.versionCode;
         setPhase(
           sameVersion &&
             (phase.kind === 'failed' || phase.kind === 'needs-permission' || phase.kind === 'ready')
             ? { ...phase, update: found }
             : { kind: 'available', update: found },
         );
+      } else if (phase.kind === 'available' && (code === 'up-to-date' || code === 'no-release')) {
+        // Only an answer from the feed withdraws an offer; a failed check says nothing about it.
+        setPhase({ kind: 'idle' });
+      } else {
+        setPhase(phase);
       }
-    } else if (store.get().phase.kind === 'checking' || store.get().phase.kind === 'available') {
-      setPhase({ kind: 'idle' });
     }
     // An offer shows its own card; the message is for every other outcome.
     if (manual)

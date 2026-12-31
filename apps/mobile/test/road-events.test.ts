@@ -7,10 +7,11 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProvincialRoadEventRegionSchema, registeredServiceAreas } from '@navoss/contracts';
-import { mapRegionForCoordinate } from '../src/features/map/map-region.js';
+import { type MapRegion, mapRegionForCoordinate } from '../src/features/map/map-region.js';
 import { createRoadEventLoader } from '../src/features/map/road-event-refresh.js';
 import {
   currentRoadEvents,
+  type RoadEventSnapshot,
   relativeAge,
   nextRoadEventView,
   roadEventAgeLabel,
@@ -19,6 +20,7 @@ import {
   roadEventFeedForMapRegion,
   roadEventLayer,
   roadEventMessage,
+  roadEventSnapshotApplies,
   roadEventSourceLines,
   roadEventStatusLabel,
 } from '../src/features/map/road-events.js';
@@ -76,6 +78,26 @@ describe('road-event feed per map region', () => {
       legacy: undefined,
       provincial: undefined,
     });
+  });
+
+  it('keeps a province’s events across a city boundary, and a city feed’s only in that city', () => {
+    const applies = (region: MapRegion, snapshot: RoadEventSnapshot) =>
+      roadEventSnapshotApplies(roadEventFeedForMapRegion(region), snapshot);
+    expect(applies('calgary-ab', alberta)).toBe(true);
+    expect(applies('alberta', alberta)).toBe(true);
+    expect(applies('kelowna-bc', alberta)).toBe(false);
+    expect(applies('ontario', alberta)).toBe(false);
+    expect(applies('other', alberta)).toBe(false);
+
+    // Only the shape matters here: a city feed has no `sources`, and Calgary's names no region.
+    const calgary = { events: [] } as unknown as RoadEventSnapshot;
+    expect(applies('calgary-ab', calgary)).toBe(true);
+    expect(applies('alberta', calgary)).toBe(false);
+    expect(applies('other', calgary)).toBe(false);
+    const kelowna = { events: [], regionId: 'kelowna-bc' } as unknown as RoadEventSnapshot;
+    expect(applies('kelowna-bc', kelowna)).toBe(true);
+    expect(applies('british-columbia', kelowna)).toBe(false);
+    expect(applies('calgary-ab', kelowna)).toBe(false);
   });
 
   it('asks for events by registry province id and names provinces without a feed', () => {

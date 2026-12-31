@@ -18,8 +18,8 @@ import {
   type ContributionType,
   createContributionDraft,
   loadContributionDrafts,
-  normalizeContributionDrafts,
-  saveContributionDrafts,
+  subscribeContributionDrafts,
+  updateContributionDrafts,
 } from '@/features/map/contribution-drafts';
 import { TAB_BAR_HEIGHT } from '@/features/map/overlay-layout';
 import { submitContribution } from '@/lib/api';
@@ -62,7 +62,6 @@ export function ContributeScreen({ bottomInset, safeAreaTop }: ContributeScreenP
   const { colors } = useTheme();
   const styles = useStyles();
   const [drafts, setDrafts] = useState<ContributionDraft[]>([]);
-  const draftsRef = useRef<ContributionDraft[]>([]);
   const [description, setDescription] = useState('');
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -102,15 +101,16 @@ export function ContributeScreen({ bottomInset, safeAreaTop }: ContributeScreenP
 
   useEffect(() => {
     let active = true;
+    const unsubscribe = subscribeContributionDrafts(setDrafts);
     void loadContributionDrafts().then((storedDrafts) => {
       if (active) {
-        draftsRef.current = storedDrafts;
         setDrafts(storedDrafts);
         setIsHydrated(true);
       }
     });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
@@ -118,19 +118,11 @@ export function ContributeScreen({ bottomInset, safeAreaTop }: ContributeScreenP
     update: (current: ContributionDraft[]) => ContributionDraft[],
   ): Promise<boolean> => {
     if (!isHydrated || isSaving) return false;
-    const previousDrafts = draftsRef.current;
-    const nextDrafts = normalizeContributionDrafts(update(previousDrafts));
-    draftsRef.current = nextDrafts;
-    setDrafts(nextDrafts);
     setIsSaving(true);
     try {
-      await saveContributionDrafts(nextDrafts);
+      await updateContributionDrafts(update);
       return true;
     } catch {
-      if (draftsRef.current === nextDrafts) {
-        draftsRef.current = previousDrafts;
-        setDrafts(previousDrafts);
-      }
       haptics.error();
       setOutcome({
         message: 'This draft could not be stored on your device.',

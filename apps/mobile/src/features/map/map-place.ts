@@ -8,13 +8,12 @@ const MAX_DETAILS_DISTANCE_METERS = 150;
 const AMBIGUOUS_MATCH_DISTANCE_METERS = 30;
 const EARTH_RADIUS_METERS = 6_371_000;
 
-/** Letters and digits of any script, so names written without Latin letters stay distinct. */
 function normalizedName(value: string): string {
   return value
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('en-CA')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
 
@@ -108,8 +107,7 @@ export function enrichMapPlace(
             /^nominatim:[^:]+:([^:]+)$/.exec(candidate.id)?.[1] === mapOsmId &&
             coordinateDistanceMeters(place.center, candidate.center) <= MAX_DETAILS_DISTANCE_METERS,
         );
-  // A name with no letters or digits identifies nothing; it must not match another such name.
-  const proximityMatches = (normalizedPlaceName === '' ? [] : candidates)
+  const proximityMatches = candidates
     .filter((candidate) => normalizedName(candidate.name) === normalizedPlaceName)
     .map((candidate) => ({
       candidate,

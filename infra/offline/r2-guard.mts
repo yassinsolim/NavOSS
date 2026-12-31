@@ -40,12 +40,6 @@ export interface GuardState {
   /** When and why this guard last stopped hosting. */
   stoppedAt?: string;
   reason?: string;
-  /**
-   * Set by the run that decides a stop, until the stop has finished or the custom domain is seen
-   * disabled. While set, an enabled domain means the stop failed, not that an operator re-enabled
-   * hosting.
-   */
-  stopPending?: true;
   /** When the previous run's bucket listing (the heartbeat) was made. */
   heartbeatAt?: string;
 }
@@ -56,8 +50,6 @@ export interface Observation {
   operations?: { classA: number; classB: number; current: boolean };
   /** Stored bytes: the larger of this bucket's listing and the account's analytics samples. */
   bytes?: number;
-  /** The analytics samples alone when the listing failed: they can prove an overrun, no more. */
-  bytesAtLeast?: number;
   domainEnabled?: boolean;
   devUrlEnabled?: boolean;
   /** Why some part could not be read. */
@@ -83,22 +75,6 @@ export function decide(
   maxFailures: number,
   now: Date,
 ): Decision {
-  const decision = judge(observation, state, limits, maxFailures, now);
-  const { stopPending: _pending, ...next } = decision.next;
-  return decision.action === 'stop' && observation.domainEnabled !== false
-    ? { ...decision, next: { ...next, stopPending: true } }
-    : { ...decision, next };
-}
-
-function judge(
-  observation: Observation,
-  state: GuardState,
-  limits: StopLimits,
-  maxFailures: number,
-  now: Date,
-): Decision {
-  // A stop that has not been seen to take effect is finished whatever this run can read.
-  const pending = state.stopPending === true && observation.domainEnabled !== false;
   const { operations, bytes } = observation;
   const reasons: string[] = [];
   // Analytics only lag; a stale count above a threshold is still above it.
@@ -106,13 +82,12 @@ function judge(
     reasons.push(`Class B operations ${operations.classB} above ${limits.classB}`);
   if (operations && operations.classA > limits.classA)
     reasons.push(`Class A operations ${operations.classA} above ${limits.classA}`);
-  const stored = bytes ?? observation.bytesAtLeast;
-  if (stored !== undefined && stored > limits.bytes)
-    reasons.push(`stored bytes ${stored} above ${limits.bytes}`);
+  if (bytes !== undefined && bytes > limits.bytes)
+    reasons.push(`stored bytes ${bytes} above ${limits.bytes}`);
   if (observation.devUrlEnabled) reasons.push('the public r2.dev URL is enabled');
   if (reasons.length > 0) {
     const reason = reasons.join('; ');
-    if (state.stoppedAt && (pending || observation.domainEnabled === false))
+    if (state.stoppedAt && observation.domainEnabled === false)
       return {
         action: 'stop', // idempotent: keeps the manifest withdrawn
         exitCode: 1,
@@ -121,13 +96,6 @@ function judge(
       };
     return { action: 'stop', exitCode: 1, reason, next: stopped(state, 0, reason, now) };
   }
-  if (pending)
-    return {
-      action: 'stop',
-      exitCode: 1,
-      reason: `finishing the stop begun ${state.stoppedAt ?? 'earlier'} (${state.reason ?? 'no reason recorded'})`,
-      next: state,
-    };
   const unknown = [...observation.errors];
   if (!operations) unknown.push('operations unknown');
   else if (!operations.current)
@@ -146,14 +114,6 @@ function judge(
         next: { ...state, failures },
       };
     const reason = `usage not established for ${failures} consecutive runs: ${why}`;
-    // A stop on record keeps its time and cause: the operator needs them before re-enabling.
-    if (state.stoppedAt && observation.domainEnabled !== true)
-      return {
-        action: 'stop',
-        exitCode: 1,
-        reason: `already stopped since ${state.stoppedAt} (${state.reason}); ${reason}`,
-        next: { ...state, failures },
-      };
     return { action: 'stop', exitCode: 1, reason, next: stopped(state, failures, reason, now) };
   }
   if (!observation.domainEnabled) {
@@ -190,7 +150,6 @@ export function parseState(text: string | undefined): GuardState {
     ...(typeof value.stoppedAt === 'string' ? { stoppedAt: value.stoppedAt } : {}),
     ...(typeof value.reason === 'string' ? { reason: value.reason } : {}),
     ...(typeof value.heartbeatAt === 'string' ? { heartbeatAt: value.heartbeatAt } : {}),
-    ...(value.stopPending === true ? { stopPending: true as const } : {}),
   };
 }
 
@@ -270,7 +229,6 @@ async function observe(
     };
     const sampled = [...analytics.storage.values()].reduce((sum, value) => sum + value.bytes, 0);
     if (listedBytes !== undefined) observation.bytes = Math.max(listedBytes, sampled);
-    else observation.bytesAtLeast = sampled;
   } catch (error) {
     observation.errors.push(message(error, 'analytics failed'));
     if (listedBytes !== undefined) observation.bytes = listedBytes;
@@ -412,7 +370,7 @@ export async function main(args: string[]): Promise<number> {
       action: 'stop',
       exitCode: 1,
       reason: stateProblem,
-      next: { ...stopped({ failures: 0 }, 0, stateProblem, now), stopPending: true },
+      next: stopped({ failures: 0 }, 0, stateProblem, now),
     };
   } else {
     let observation: Observation = { errors: [...problems] };
@@ -433,11 +391,9 @@ export async function main(args: string[]): Promise<number> {
     ? { ...decided, ...(heartbeatAt ? { heartbeatAt: heartbeatAt.toISOString() } : {}) }
     : decision.next;
   // Record the run before acting; if the record cannot be kept, failures could never add up.
-  let recordPath: string | undefined;
   if (values.state && !dryRun) {
     try {
       await writeState(values.state, next);
-      recordPath = values.state;
     } catch (error) {
       const reason = `state file not writable (${message(error, 'failed')}): ${decision.reason}`;
       decision = { ...decision, action: 'stop', exitCode: 1, reason };
@@ -457,11 +413,6 @@ export async function main(args: string[]): Promise<number> {
         dryRun,
       });
       line = `${dryRun ? 'WOULD STOP' : 'STOPPED'}: ${decision.reason} [${done.join('; ')}]`;
-      if (recordPath !== undefined && next.stopPending) {
-        // Every step succeeded: from now on an enabled domain is an operator's doing.
-        const { stopPending: _pending, ...finished } = next;
-        await writeState(recordPath, finished);
-      }
     } catch (error) {
       line = `STOP INCOMPLETE: ${decision.reason} [${message(error, 'failed')}]`;
       exitCode = 1;

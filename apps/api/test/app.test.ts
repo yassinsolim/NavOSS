@@ -933,6 +933,27 @@ describe('search', () => {
     });
   });
 
+  it('refuses a null location instead of searching around latitude 0, longitude 0', async () => {
+    let searchCalls = 0;
+    const app = await createTestApp({
+      searchProvider: {
+        search: (query) => {
+          searchCalls += 1;
+          return createFixtureSearchProvider([]).search(query);
+        },
+      },
+    });
+    const response = await app.inject({
+      method: 'POST',
+      payload: { latitude: null, longitude: null, q: 'tower' },
+      url: '/v1/search',
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(ProblemDetailsSchema.parse(response.json()).code).toBe('invalid_request');
+    expect(searchCalls).toBe(0);
+  });
+
   it('rejects nearby category searches outside corridor coverage', async () => {
     const app = await createTestApp();
     const response = await app.inject({

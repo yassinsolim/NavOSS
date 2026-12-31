@@ -9,24 +9,41 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import {
+  type ContributionDraft,
   contributionSubmission,
   createContributionDraft,
   loadContributionDrafts,
   normalizeContributionDrafts,
-  saveContributionDrafts,
+  subscribeContributionDrafts,
+  updateContributionDrafts,
 } from '../src/features/map/contribution-drafts.js';
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((resolvePromise) => {
-    resolve = resolvePromise;
+const STORAGE_KEY = 'navoss.contribution-drafts.v1';
+const cafe = createContributionDraft(
+  'missing-place',
+  'Add the new cafe',
+  undefined,
+  new Date('2026-04-24T16:00:00.000Z'),
+);
+const hours = createContributionDraft(
+  'place-correction',
+  'Correct the cafe hours',
+  undefined,
+  new Date('2026-04-24T16:01:00.000Z'),
+);
+
+/** Device storage holding `drafts`, answering each call a moment later. */
+function storeDrafts(drafts: ContributionDraft[]) {
+  const stored = new Map([[STORAGE_KEY, JSON.stringify(drafts)]]);
+  vi.mocked(AsyncStorage.getItem).mockImplementation(async (key) => stored.get(key) ?? null);
+  vi.mocked(AsyncStorage.setItem).mockImplementation(async (key, value) => {
+    stored.set(key, value);
   });
-  return { promise, resolve };
 }
 
 describe('local contribution drafts', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it('creates a bounded private draft', () => {
@@ -60,64 +77,52 @@ describe('local contribution drafts', () => {
   });
 
   it('loads and saves drafts only in local app storage', async () => {
-    const draft = createContributionDraft(
-      'road-change',
-      'New turn restriction',
-      undefined,
-      new Date('2026-04-24T16:00:00.000Z'),
-    );
-    vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(JSON.stringify([draft]));
-
-    await expect(loadContributionDrafts()).resolves.toEqual([draft]);
-    await saveContributionDrafts([draft]);
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-      'navoss.contribution-drafts.v1',
-      JSON.stringify([draft]),
-    );
+    storeDrafts([cafe]);
+    await expect(loadContributionDrafts()).resolves.toEqual([cafe]);
+    await updateContributionDrafts((current) => [hours, ...current]);
+    expect(vi.mocked(AsyncStorage.setItem).mock.calls).toEqual([
+      [STORAGE_KEY, JSON.stringify([hours, cafe])],
+    ]);
   });
 
-  it('serializes deferred writes and makes reads wait for the newest write', async () => {
-    const firstDraft = createContributionDraft(
-      'missing-place',
-      'Add the new cafe',
-      undefined,
-      new Date('2026-04-24T16:00:00.000Z'),
+  it('keeps a draft added while another one was being submitted', async () => {
+    storeDrafts([cafe]);
+    // A screen that has closed removes what it submitted; the reopened one adds a draft.
+    const added = updateContributionDrafts((current) => [hours, ...current]);
+    const removed = updateContributionDrafts((current) =>
+      current.filter(({ id }) => id !== cafe.id),
     );
-    const secondDraft = createContributionDraft(
-      'place-correction',
-      'Correct the cafe hours',
-      undefined,
-      new Date('2026-04-24T16:01:00.000Z'),
-    );
-    const firstWrite = deferred();
-    const secondWrite = deferred();
-    vi.mocked(AsyncStorage.setItem)
-      .mockImplementationOnce(() => firstWrite.promise)
-      .mockImplementationOnce(() => secondWrite.promise);
-    vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(JSON.stringify([secondDraft]));
-
-    const firstSave = saveContributionDrafts([firstDraft]);
-    const secondSave = saveContributionDrafts([secondDraft]);
     const load = loadContributionDrafts();
-    await Promise.resolve();
+    await Promise.all([added, removed]);
+    await expect(load).resolves.toEqual([hours]);
+  });
 
-    expect(AsyncStorage.setItem).toHaveBeenCalledTimes(1);
-    expect(AsyncStorage.getItem).not.toHaveBeenCalled();
+  it('tells an open screen what another change stored, until it closes', async () => {
+    storeDrafts([cafe]);
+    const listener = vi.fn();
+    const unsubscribe = subscribeContributionDrafts(listener);
+    await updateContributionDrafts(() => []);
+    unsubscribe();
+    await updateContributionDrafts(() => [hours]);
+    expect(listener.mock.calls).toEqual([[[]]]);
+  });
 
-    firstWrite.resolve();
-    await firstSave;
-    await Promise.resolve();
-    expect(AsyncStorage.setItem).toHaveBeenCalledTimes(2);
-    expect(AsyncStorage.getItem).not.toHaveBeenCalled();
+  it('never overwrites drafts it could not read, and carries on afterwards', async () => {
+    storeDrafts([cafe]);
+    vi.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error('storage busy'));
+    await expect(updateContributionDrafts(() => [hours])).rejects.toThrow('storage busy');
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+    await expect(loadContributionDrafts()).resolves.toEqual([cafe]);
+  });
 
-    secondWrite.resolve();
-    await secondSave;
-    await expect(load).resolves.toEqual([secondDraft]);
-    expect(AsyncStorage.setItem).toHaveBeenNthCalledWith(
-      2,
-      'navoss.contribution-drafts.v1',
-      JSON.stringify([secondDraft]),
-    );
+  it('says so when a change could not be stored', async () => {
+    storeDrafts([cafe]);
+    vi.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+    const listener = vi.fn();
+    const unsubscribe = subscribeContributionDrafts(listener);
+    await expect(updateContributionDrafts(() => [])).rejects.toThrow('disk full');
+    unsubscribe();
+    expect(listener).not.toHaveBeenCalled();
   });
 });
 

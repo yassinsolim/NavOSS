@@ -165,7 +165,8 @@ export function useRoutePlanner({
         type: 'preview',
       });
       requestAnimationFrame(() => {
-        onRoutePlanned(recommended, previewOrigin !== undefined);
+        // The route may have been cancelled or replaced since the response arrived.
+        if (!superseded()) onRoutePlanned(recommended, previewOrigin !== undefined);
       });
     } catch (error: unknown) {
       if (superseded()) return;

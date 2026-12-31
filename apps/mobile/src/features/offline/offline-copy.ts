@@ -157,21 +157,22 @@ export function regionStatusText(region: NativeOfflineRegion): string {
 
 export type RegionAction = 'cancel' | 'delete' | 'download' | 'pause' | 'resume' | 'update';
 
-/**
- * The actions a region row offers, primary first. Stopping a download removes the whole region,
- * so with a version installed it is offered as `delete`, which asks first, never as `cancel`.
- */
+/** The actions a region row offers, primary first. */
 export function regionActions(region: NativeOfflineRegion, canDownload: boolean): RegionAction[] {
-  const discard = region.installedVersion === undefined ? 'cancel' : 'delete';
+  const installed = region.installedVersion !== undefined;
   switch (region.state) {
     case 'not-downloaded':
       return canDownload ? ['download'] : [];
     case 'queued':
     case 'downloading':
-      return ['pause', discard];
+      return ['pause', 'cancel'];
     case 'paused':
+      return canDownload ? ['resume', 'cancel'] : ['cancel'];
     case 'failed':
-      return canDownload ? ['resume', discard] : [discard];
+      return [
+        ...(canDownload ? (['resume'] as const) : []),
+        ...(installed ? (['delete'] as const) : (['cancel'] as const)),
+      ];
     case 'verifying':
     case 'installing':
       return [];

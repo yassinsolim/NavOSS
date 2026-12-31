@@ -1319,11 +1319,6 @@ export function createProductionSearchProvider(
               updatedAt: new Date(0).toISOString(),
             },
           };
-      // Text with no letter or digit ("??", an emoji) names nothing, yet every name a provider
-      // returned would start with the empty text it normalises to and rank as a prefix match.
-      if (query.category === undefined && normalizeSearchText(query.q) === '') {
-        return { ...fixtureResponse, degraded: false };
-      }
       const providerQuery = {
         ...query,
         includeDetails: query.includeDetails === true || query.category !== undefined,

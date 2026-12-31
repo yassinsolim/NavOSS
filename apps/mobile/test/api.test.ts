@@ -1,8 +1,9 @@
 import type { RouteResponse, RouteResponseV2 } from '@navoss/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   buildSearchRequest,
+  CONTRIBUTION_TIMEOUT_MS,
   fetchOfficialRoadEvents,
   fetchOfficialSafetyCameras,
   fetchRoadEvents,
@@ -372,6 +373,35 @@ describe('submitContribution', () => {
     expect(JSON.parse(String(capturedRequest?.body))).not.toHaveProperty('userId');
     expect(response.status).toBe('accepted');
   });
+
+  it('gives up on a connection that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const { promise, reject } = Promise.withResolvers<Response>();
+      const result = submitContribution(
+        {
+          createdAt: '2026-07-30T23:00:00.000Z',
+          description: 'The entrance marker is on the wrong side.',
+          draftId: 'draft-1',
+          type: 'place-correction',
+        },
+        {
+          baseUrl: 'https://navoss-api.yassin.app/',
+          fetchImplementation: (_input, init) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new Error('aborted'));
+            });
+            return promise;
+          },
+        },
+      );
+      const failed = expect(result).rejects.toThrow('aborted');
+      await vi.advanceTimersByTimeAsync(CONTRIBUTION_TIMEOUT_MS);
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 1_000);
 });
 
 describe('fetchRoutes', () => {

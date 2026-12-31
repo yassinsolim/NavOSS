@@ -10,12 +10,14 @@ import { startTransition, useEffect, useRef, useState } from 'react';
 import { startTrafficFlowRefresh, type TrafficFlowCache } from '@/features/community/traffic-flow';
 
 import type { MapRegion } from '@/features/map/map-region';
+import { startOverlayLoad } from '@/features/map/overlay-load';
 import { createRoadEventLoader, startRoadEventRefresh } from '@/features/map/road-event-refresh';
 import {
   type MapRoadEvent,
   nextRoadEventView,
   roadEventFeedForMapRegion,
   type RoadEventSnapshot,
+  roadEventSnapshotApplies,
   type RoadEventView,
 } from '@/features/map/road-events';
 import {
@@ -74,7 +76,6 @@ export function useOverlayData({
 }): OverlayData {
   const [safetyCameras, setSafetyCameras] = useState<readonly SafetyCamera[]>([]);
   const [roadEventState, setRoadEventState] = useState<{
-    feedKey: string;
     snapshot: RoadEventSnapshot;
     view: RoadEventView;
   }>();
@@ -89,12 +90,12 @@ export function useOverlayData({
   const [trafficFlow, setTrafficFlow] = useState<TrafficFlowResponse>();
   const [trafficFlowFailed, setTrafficFlowFailed] = useState(false);
   const trafficFlowCache = useRef<TrafficFlowCache>(new Map());
+  const roadEventFeed = roadEventFeedForMapRegion(mapRegion);
   const {
     legacy: legacyRegion,
     noFeedProvince: roadEventNoFeedProvince,
     provincial: provincialRegion,
-  } = roadEventFeedForMapRegion(mapRegion);
-  const roadEventFeedKey = `${provincialRegion ?? ''}|${legacyRegion ?? ''}`;
+  } = roadEventFeed;
 
   useEffect(() => {
     if (trafficFlowQuery === undefined) {
@@ -126,19 +127,14 @@ export function useOverlayData({
       setTorontoSafetyCameras([]);
       return;
     }
-    const controller = new AbortController();
-    void fetchOfficialSafetyCameras({ region: 'toronto-on', signal: controller.signal })
-      .then((response) => {
+    return startOverlayLoad(
+      (signal) => fetchOfficialSafetyCameras({ region: 'toronto-on', signal }),
+      (response) => {
         startTransition(() => {
           setTorontoSafetyCameras(response.cameras);
         });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setTorontoSafetyCameras([]);
-      });
-    return () => {
-      controller.abort();
-    };
+      },
+    );
   }, [inTorontoCameraBounds]);
 
   useEffect(() => {
@@ -147,25 +143,25 @@ export function useOverlayData({
       setKelownaSafetyFacilities([]);
       return;
     }
-    const controller = new AbortController();
-    void Promise.all([
-      fetchTrafficCameras({ region: 'kelowna-bc', signal: controller.signal }),
-      fetchSafetyFacilities({ region: 'kelowna-bc', signal: controller.signal }),
-    ])
-      .then(([cameraResponse, facilityResponse]) => {
+    const stopCameras = startOverlayLoad(
+      (signal) => fetchTrafficCameras({ region: 'kelowna-bc', signal }),
+      (response) => {
         startTransition(() => {
-          setKelownaTrafficCameras(cameraResponse.cameras);
-          setKelownaSafetyFacilities(facilityResponse.facilities);
+          setKelownaTrafficCameras(response.cameras);
         });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setKelownaTrafficCameras([]);
-          setKelownaSafetyFacilities([]);
-        }
-      });
+      },
+    );
+    const stopFacilities = startOverlayLoad(
+      (signal) => fetchSafetyFacilities({ region: 'kelowna-bc', signal }),
+      (response) => {
+        startTransition(() => {
+          setKelownaSafetyFacilities(response.facilities);
+        });
+      },
+    );
     return () => {
-      controller.abort();
+      stopCameras();
+      stopFacilities();
     };
   }, [mapRegion]);
 
@@ -174,19 +170,14 @@ export function useOverlayData({
       setSafetyCameras([]);
       return;
     }
-    const controller = new AbortController();
-    void fetchSafetyCameras({ signal: controller.signal })
-      .then((response) => {
+    return startOverlayLoad(
+      (signal) => fetchSafetyCameras({ signal }),
+      (response) => {
         startTransition(() => {
           setSafetyCameras(response.cameras);
         });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setSafetyCameras([]);
-      });
-    return () => {
-      controller.abort();
-    };
+      },
+    );
   }, [mapRegion]);
 
   useEffect(() => {
@@ -200,7 +191,6 @@ export function useOverlayData({
         publish: (snapshot) => {
           startTransition(() => {
             setRoadEventState({
-              feedKey: roadEventFeedKey,
               snapshot,
               view: nextRoadEventView(undefined, snapshot, Date.now()),
             });
@@ -218,10 +208,12 @@ export function useOverlayData({
       },
       onDelayedChange: setRoadEventRefreshDelayed,
     });
-  }, [legacyRegion, provincialRegion, roadEventFeedKey, showRoadEvents]);
+  }, [legacyRegion, provincialRegion, showRoadEvents]);
 
   const roadEventCurrent =
-    roadEventState?.feedKey === roadEventFeedKey ? roadEventState : undefined;
+    roadEventState !== undefined && roadEventSnapshotApplies(roadEventFeed, roadEventState.snapshot)
+      ? roadEventState
+      : undefined;
   const roadEventSnapshot = roadEventCurrent?.snapshot;
   const roadEvents = roadEventCurrent?.view.events ?? NO_EVENTS;
 

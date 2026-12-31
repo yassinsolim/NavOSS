@@ -1455,11 +1455,10 @@ private let navOSSWholeKilometres: NumberFormatter = {
 }()
 
 /// Short distance label: "350 m", "1.2 km", then whole kilometres from 10 km: "12 km",
-/// "4,392 km". Canadian English like the rest of the copy, whatever the device locale. The unit
-/// follows the rounded value, so 995 m reads "1.0 km" and never "1000 m".
+/// "4,392 km". Canadian English like the rest of the copy, whatever the device locale.
 public func navOSSCarPlayDistanceLabel(_ meters: Double) -> String {
   guard meters.isFinite, meters >= 0 else { return "" }
-  if meters < 995 {
+  if meters < 1_000 {
     return "\(max(10, Int((meters / 10).rounded()) * 10)) m"
   }
   let tenths = (meters / 100).rounded() / 10

@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const hasJq = spawnSync('jq', ['--version']).status === 0;
+// Git for Windows' sh puts its own curl first, so the stand-ins would not be used there and the
+// script would call the real port 8080.
+const canRun = process.platform !== 'win32' && spawnSync('jq', ['--version']).status === 0;
 
 async function fixture(t, mode, routeSeconds = '1200') {
   const dir = await mkdtemp(join(tmpdir(), 'navoss-check-stack-'));
@@ -69,13 +71,13 @@ esac
 
 test(
   'a guard running at check time is awaited and its completed result checked',
-  { skip: !hasJq },
+  { skip: !canRun },
   async (t) => {
     const result = await fixture(t, 'running');
     assert.equal(result.status, 0, result.stderr);
   },
 );
-test('failed or never-completed guards still fail', { skip: !hasJq }, async (t) => {
+test('failed or never-completed guards still fail', { skip: !canRun }, async (t) => {
   for (const mode of ['failed', 'never', 'stale']) {
     const result = await fixture(t, mode);
     assert.notEqual(result.status, 0);
@@ -83,7 +85,7 @@ test('failed or never-completed guards still fail', { skip: !hasJq }, async (t) 
   }
 });
 
-test('a stuck guard or withdrawal during its run fails closed', { skip: !hasJq }, async (t) => {
+test('a stuck guard or withdrawal during its run fails closed', { skip: !canRun }, async (t) => {
   for (const mode of ['stuck', 'withdrawn']) {
     const result = await fixture(t, mode);
     assert.notEqual(result.status, 0);
@@ -93,7 +95,7 @@ test('a stuck guard or withdrawal during its run fails closed', { skip: !hasJq }
 
 // Downtown to the airport, measured through the API on builds of one Alberta extract
 // (docs/testing/route-quality.md, "Calgary arterial and freeway speeds").
-test('the airport route accepts every reviewed profile', { skip: !hasJq }, async (t) => {
+test('the airport route accepts every reviewed profile', { skip: !canRun }, async (t) => {
   for (const seconds of ['1096.225', '1100.381', '1113.957', '1222.96']) {
     const result = await fixture(t, 'idle', seconds);
     assert.equal(result.status, 0, `${seconds}: ${result.stderr}`);
@@ -102,7 +104,7 @@ test('the airport route accepts every reviewed profile', { skip: !hasJq }, async
 
 test(
   'the airport route rejects a graph without province speeds or with impossible ones',
-  { skip: !hasJq },
+  { skip: !canRun },
   async (t) => {
     for (const seconds of ['1353.745', '1040']) {
       const result = await fixture(t, 'idle', seconds);

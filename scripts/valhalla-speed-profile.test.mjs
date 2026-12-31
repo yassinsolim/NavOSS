@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import test from 'node:test';
+import nodeTest from 'node:test';
+
+// The script needs jq. A machine without it skips these tests; CI must run them.
+const skip =
+  !process.env.CI && spawnSync('jq', ['--version']).status !== 0 && 'needs jq on the PATH';
+const test = (name, run) => nodeTest(name, { skip }, run);
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const profileScript = join(repositoryRoot, 'infra/compose/prepare-valhalla-speeds.sh');

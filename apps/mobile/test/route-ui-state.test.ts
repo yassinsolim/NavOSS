@@ -8,6 +8,7 @@ import {
   routeFromNativeTrip,
   routeSourceForNativeTrip,
   selectedRouteOf,
+  tripChange,
   tripEndNotice,
 } from '../src/features/navigation/route-ui-state.js';
 
@@ -44,6 +45,18 @@ describe('selected route', () => {
         waypoints: [],
       }),
     ).toBe(fastest);
+  });
+});
+
+describe('trip change', () => {
+  it('reports a trip begun elsewhere and an ended one once, and nothing in between', () => {
+    expect(tripChange(undefined, 'from-carplay')).toBe('started');
+    expect(tripChange('from-carplay', undefined)).toBe('ended');
+    // The phone adopts the trip it starts, so its first snapshot changes nothing.
+    expect(tripChange('from-phone', 'from-phone')).toBeUndefined();
+    expect(tripChange('from-phone', 'its-reroute')).toBeUndefined();
+    // A settings change while idle also sends a snapshot.
+    expect(tripChange(undefined, undefined)).toBeUndefined();
   });
 });
 

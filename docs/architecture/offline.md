@@ -701,7 +701,9 @@ not app screenshots or a physical offline-driving claim.
   `src/features/offline/offline-maps.ts`. Offline routes are labelled “Offline route · No traffic
   or closures”, offline search “Offline results · OpenStreetMap data from <date>”. Maps switch to
   the bound local style (same four slugs, same customisation) with no network, with “Prefer
-  offline maps” inside a region, or when the hosted style fails; phone attribution says
+  offline maps” inside a region, or when the hosted style fails. The phone draws the widest region
+  under the settled view and changes region when the view moves to another (after a hosted-style
+  failure with a network, it keeps the region it fell back to). Phone attribution says
   “Offline map · © OpenMapTiles · © OpenStreetMap”, CarPlay “© OpenStreetMap © OpenMapTiles”.
 - **CarPlay harness.** Scenarios `offline-preview` and `offline-guidance`
   (`NAVOSS_CARPLAY_VISUAL_SCENARIO`) draw the installed region's offline style and fail when no

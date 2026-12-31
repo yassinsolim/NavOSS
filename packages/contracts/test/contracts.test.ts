@@ -112,6 +112,27 @@ describe('SearchQuerySchema', () => {
     expect(result.success).toBe(false);
   });
 
+  // Wrapped, because `it.each` titles a bare array case by its first element.
+  it.each([null, '', '  ', true, false, [], [51], {}, 'north'].map((value) => ({ value })))(
+    'rejects $value as a coordinate instead of reading it as a number',
+    ({ value }) => {
+      const query = { latitude: 51.0447, longitude: -114.0719, q: 'library' };
+      expect(SearchQuerySchema.safeParse(query).success).toBe(true);
+      expect(SearchQuerySchema.safeParse({ ...query, latitude: value }).success).toBe(false);
+      expect(SearchQuerySchema.safeParse({ ...query, longitude: value }).success).toBe(false);
+    },
+  );
+
+  it('keeps a real zero coordinate, and rejects a limit that is not a number', () => {
+    expect(SearchQuerySchema.parse({ latitude: 0, longitude: '0', q: 'library' })).toEqual({
+      latitude: 0,
+      limit: 8,
+      longitude: 0,
+      q: 'library',
+    });
+    expect(SearchQuerySchema.safeParse({ limit: true, q: 'library' }).success).toBe(false);
+  });
+
   it('requires proximity when sorting search results by distance', () => {
     expect(SearchQuerySchema.safeParse({ q: 'restaurant', sort: 'distance' }).success).toBe(false);
     expect(

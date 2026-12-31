@@ -157,6 +157,12 @@ esac
 }
 
 test('the operator check passes the verified stack and refuses each hostile container record', async (context) => {
+  // The script checks a Linux Docker host. Git for Windows' sh rewrites the container paths it
+  // compares, so its answers there say nothing about the script.
+  if (process.platform === 'win32') {
+    context.skip('needs a POSIX host');
+    return;
+  }
   const root = await mkdtemp(join(tmpdir(), 'navoss-verify-traffic-graph-'));
   context.after(() => rm(root, { force: true, recursive: true }));
   const graph = await graphDirectory(root);
