@@ -1,9 +1,8 @@
 import {
   isCoordinateInBounds,
-  serverAreaForCoordinate,
-  TORONTO_CAMERA_BOUNDS,
   type Coordinate,
   type ServerCoverage,
+  serverAreaForCoordinate,
 } from '@navoss/contracts';
 import * as Location from 'expo-location';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
