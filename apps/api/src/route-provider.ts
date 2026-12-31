@@ -613,7 +613,10 @@ export function createValhallaRouteProvider(
 
       if (response.status === 400) {
         const failure = ValhallaJsonErrorSchema.safeParse(await response.json().catch(() => null));
-        const refused = failure.success ? refusedTrip([failure.data.error_code]) : undefined;
+        const refused =
+          failure.success && failure.data.error_code !== undefined
+            ? refusedTrip([failure.data.error_code])
+            : undefined;
         if (refused !== undefined) throw refused;
         // An `osrm`-format request answers with OSRM's own error body: no path is `NoRoute`.
         if (failure.success && failure.data.code === OSRM_NO_ROUTE) throw new RouteNotFoundError();

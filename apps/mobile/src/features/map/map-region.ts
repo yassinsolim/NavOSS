@@ -4,6 +4,7 @@ import {
   KELOWNA_REGION_BOUNDS,
   provinceForCoordinate,
   type Coordinate,
+  type GeographicBounds,
 } from '@navoss/contracts';
 
 // Regional context for overlays and time zones. Province ids come from the shared registry, not a
@@ -18,3 +19,8 @@ export function mapRegionForCoordinate(coordinate: Coordinate | undefined): MapR
   // The registered province or state, whether or not the server serves it.
   return provinceForCoordinate(coordinate)?.area.id ?? 'other';
 }
+
+export const TORONTO_CAMERA_BOUNDS: GeographicBounds = {
+  northEast: { latitude: 43.86, longitude: -79.1 },
+  southWest: { latitude: 43.58, longitude: -79.64 },
+};
