@@ -83,12 +83,18 @@ struct NavigationRerouteConsent {
     guard canRequest else {
       return .none
     }
-    if mode == .askFirst, !installsNextReplacement, let declinedAt,
-      now - declinedAt < Self.declineCooldownSeconds
-    {
+    if holdsDecline(mode: mode), let declinedAt, now - declinedAt < Self.declineCooldownSeconds {
       return .none
     }
     return .request
+  }
+
+  /// Whether the driver's answer to the latest Ask first offer was to keep the selected route,
+  /// and nothing has been offered since: they are to drive back to it. Ends when they rejoin it
+  /// (`reset`), with the next offer, and in another mode, which installs what it finds. A
+  /// request may still be made once `declineCooldownSeconds` and the spacing have passed.
+  func holdsDecline(mode: NavOSSRerouteMode) -> Bool {
+    mode == .askFirst && declinedAt != nil && proposal == nil && !installsNextReplacement
   }
 
   /// What to do with a replacement route that just arrived.

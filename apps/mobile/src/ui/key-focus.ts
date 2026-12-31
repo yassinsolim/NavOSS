@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useRef } from 'react';
+import { type Component, createContext, use, useEffect, useRef } from 'react';
 import { findNodeHandle, Platform, type View } from 'react-native';
 
 import { NavOSSInput } from '../../modules/navoss-input';
@@ -20,7 +20,7 @@ export const ModalLayerContext = createContext(0);
  * a key for what it shows, so the first press after it opens or changes acts on its main control
  * instead of a map button.
  */
-export function useKeyFocus<T extends View>(focusKey: string | undefined) {
+export function useKeyFocus<T extends View & Component>(focusKey: string | undefined) {
   const ref = useRef<T>(null);
   const lastKey = useRef<string | undefined>(undefined);
   useEffect(() => {

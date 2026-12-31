@@ -50,14 +50,26 @@ export function stickPanCenter(
  * starts from the coordinate under this point rather than from the camera's own centre: the camera
  * may hold another padding (a fitted route preview or search results keep theirs), and moving its
  * centre under a new padding would shift the whole map by the difference.
+ *
+ * When `density` is provided (Android's `PixelRatio.get()`), padding is truncated the same way
+ * MapLibre Android's `CameraStop` does (`(padding.toInt() * density).toInt()`), so `unproject`
+ * hits the same physical pixel as the camera's padded centre.
  */
 export function paddedCenterPoint(
   size: { height: number; width: number },
   padding: { bottom: number; left: number; right: number; top: number },
+  density = 1,
 ): [number, number] {
+  const scale = Number.isFinite(density) && density > 0 ? density : 1;
+  const pxWidth = Math.round(size.width * scale);
+  const pxHeight = Math.round(size.height * scale);
+  const pxLeft = Math.trunc(Math.trunc(padding.left) * scale);
+  const pxRight = Math.trunc(Math.trunc(padding.right) * scale);
+  const pxTop = Math.trunc(Math.trunc(padding.top) * scale);
+  const pxBottom = Math.trunc(Math.trunc(padding.bottom) * scale);
   return [
-    padding.left + (size.width - padding.left - padding.right) / 2,
-    padding.top + (size.height - padding.top - padding.bottom) / 2,
+    (pxLeft + (pxWidth - pxLeft - pxRight) / 2) / scale,
+    (pxTop + (pxHeight - pxTop - pxBottom) / 2) / scale,
   ];
 }
 

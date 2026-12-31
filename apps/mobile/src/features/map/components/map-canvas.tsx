@@ -71,6 +71,8 @@ export interface MapCanvasProps {
   navigationBearing: number | undefined;
   navigationView: NavigationViewMode;
   onCameraChange: (change: CameraChange) => void;
+  /** Measured view dimensions in dp from native layout, used for stick-pan unprojection. */
+  onLayout?: (size: { height: number; width: number }) => void;
   onLoadError: (failed: boolean) => void;
   onLongPress: (coordinate: Coordinate) => void;
   onPress: (point: [number, number], coordinate: Coordinate) => void;
@@ -101,6 +103,7 @@ export function MapCanvas({
   navigationBearing,
   navigationView,
   onCameraChange,
+  onLayout,
   onLoadError,
   onLongPress,
   onPress,
@@ -124,6 +127,15 @@ export function MapCanvas({
       importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       logo={false}
       mapStyle={mapStyle}
+      onLayout={
+        onLayout === undefined
+          ? undefined
+          : ({ nativeEvent: { layout } }) => {
+              if (layout.width > 0 && layout.height > 0) {
+                onLayout({ height: layout.height, width: layout.width });
+              }
+            }
+      }
       onDidFailLoadingMap={() => {
         onLoadError(true);
       }}

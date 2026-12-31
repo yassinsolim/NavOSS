@@ -16,8 +16,9 @@ struct NavigationSessionUpdate: Equatable, Sendable {
   let carPlaySource: NavOSSCarPlayPositionSource
 
   /// The same update without its guidance or road context: what a restored trip presents until
-  /// it is matched again, instead of the maneuver, distances, lanes, road, speed limit and
-  /// estimate derived from its checkpoint.
+  /// it is matched again, and a trip whose departure has outlasted the route's guidance
+  /// (`NavigationSnapshot.withdrawsRouteGuidance`), instead of the maneuver, distances, lanes,
+  /// road, speed limit and estimate derived from the route.
   func withoutGuidance() -> NavigationSessionUpdate {
     NavigationSessionUpdate(
       guidance: nil, roadContext: .unknown, snapshot: snapshot, trip: trip,
@@ -169,25 +170,31 @@ final class NavigationSession {
   /// dead-reckoned one, or a fix whose capture time is unknown, which never counts as fresh).
   private func carPlaySource(for snapshot: NavigationSnapshot) -> NavOSSCarPlayPositionSource {
     if snapshot.phase == .arrived { return .arrival }
-    let capturedAt = snapshot.isDeadReckoning ? nil : core.lastAppliedFix?.timestamp
+    let capturedAt = snapshot.fixTimestamp
     let held = snapshot.matchedCoordinate != nil
       && (snapshot.isDeadReckoning || !core.acceptedLatestFix)
     guard !held, let capturedAt, capturedAt.isFinite else { return .held(capturedAt: capturedAt) }
     return .fix(capturedAt: capturedAt)
   }
 
-  /// The CarPlay map may carry the vehicle on only from the latest real fix the matcher accepted on
-  /// the route, with the speed that fix reported, and no further than this session's own dead
-  /// reckoning would go: `deadReckoningManeuverMarginMeters` short of the next maneuver after the
-  /// fix, and short of arrival. A held or rejected fix, a dead-reckoned update, a fix without a
-  /// speed or time, and an off-route or unmatched one carry nothing.
+  /// The CarPlay map may carry the vehicle on only from the real fix behind this update, with its
+  /// capture time: never from a held or rejected fix, a dead-reckoned update, or a fix without a
+  /// time or a believable speed.
+  /// - On the route, from a fix the matcher accepted, with the speed the core kept for it, and no
+  ///   further than this session's own dead reckoning would go: `deadReckoningManeuverMarginMeters`
+  ///   short of the next maneuver after the fix, and short of arrival.
+  /// - Off the route, see `offRouteCarPlayRunOn`.
   private func carPlayRunOn(
     for snapshot: NavigationSnapshot,
     stepGeometry: NavigationStepGeometry
   ) -> NavOSSCarPlayRunOn? {
-    guard snapshot.phase == .tracking, !snapshot.isOffRoute, !snapshot.isDeadReckoning,
-      snapshot.matchedCoordinate != nil, core.acceptedLatestFix,
-      let fix = core.lastAppliedFix, let timestamp = fix.timestamp, timestamp.isFinite,
+    guard snapshot.phase == .tracking, !snapshot.isDeadReckoning,
+      let timestamp = snapshot.fixTimestamp, timestamp.isFinite
+    else { return nil }
+    if snapshot.isOffRoute {
+      return offRouteCarPlayRunOn(for: snapshot, fixTimestamp: timestamp)
+    }
+    guard snapshot.matchedCoordinate != nil, core.acceptedLatestFix,
       // The speed the core itself kept for this accepted fix: none for a bad reading.
       let speed = core.anchorSpeed, speed.isFinite, speed >= 0,
       let length = core.routeLengthMeters, length > 0, let fixAlong = core.fixAlongMeters
@@ -201,5 +208,29 @@ final class NavigationSession {
       speedMetersPerSecond: speed,
       limitProgress: min(1, max(0, max(fixAlong, limit) / length))
     )
+  }
+
+  /// Off the route the CarPlay map carries the vehicle on as free drive does
+  /// (`navOSSCarPlayFreeDrivePosition`): along the fix's own course, from its capture time, at
+  /// the speed it reported (believable: at most `maximumPlausibleSpeedMetersPerSecond`), for the
+  /// same bounded time, with no limit along the route (`limitProgress` is nil). Only a fix whose
+  /// course proves the direction of travel, accurate enough to place the vehicle
+  /// (`navigationPoorAccuracyMeters`), and off the road along all of the route
+  /// (`NavigationCore.isClearOfRoute`, further than the map's
+  /// `navOSSCarPlayPathInterpolationMaxOffsetMeters`): nearer, the map would put the vehicle on the
+  /// road and carry it along the route the driver left, through its turns, or along a later pass
+  /// of it.
+  private func offRouteCarPlayRunOn(
+    for snapshot: NavigationSnapshot,
+    fixTimestamp: TimeInterval
+  ) -> NavOSSCarPlayRunOn? {
+    guard snapshot.matchedCoordinate == nil, snapshot.rawCourseDegrees != nil,
+      let raw = snapshot.rawCoordinate,
+      let accuracy = snapshot.horizontalAccuracyMeters, accuracy <= navigationPoorAccuracyMeters,
+      let speed = snapshot.speedMetersPerSecond, speed.isFinite, speed >= 0,
+      speed <= maximumPlausibleSpeedMetersPerSecond,
+      core.isClearOfRoute(raw, accuracyMeters: accuracy)
+    else { return nil }
+    return NavOSSCarPlayRunOn(fixTimestamp: fixTimestamp, speedMetersPerSecond: speed)
   }
 }

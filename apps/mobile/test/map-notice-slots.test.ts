@@ -27,7 +27,7 @@ describe('map notice slots', () => {
     expect(visibleNotice(dismissNotice(slots, tripEnded.id))).toBe(reportSaved);
   });
 
-  it('lets a transient notice replace another transient one (the iOS and usual case)', () => {
+  it('lets a transient notice replace another transient one (the usual case)', () => {
     const slots = showNoticeInSlots(showNoticeInSlots<Notice>({}, reportSaved), voteSaved);
     expect(visibleNotice(slots)).toBe(voteSaved);
     expect(visibleNotice(dismissNotice(slots, voteSaved.id))).toBeUndefined();

@@ -71,6 +71,25 @@ jobs:
         run: |
           node -e "const app=require('./apps/mobile/app.json').expo; const expected='ios-v'+app.version; if(process.env.RELEASE_TAG!==expected){console.error('Expected '+expected+', received '+process.env.RELEASE_TAG); process.exit(1)}"
 
+      # Builds without CarPlay defer React Native startup to the phone scene. Verify that a CarPlay
+      # prebuild keeps the template start in AppDelegate.swift before building the IPA.
+      - name: Verify the CarPlay AppDelegate starts React Native
+        working-directory: apps/mobile
+        env:
+          NAVOSS_CARPLAY_ENABLED: '1'
+          NAVOSS_CARPLAY_ENTITLEMENT_ENABLED: '1'
+        run: |
+          set -euo pipefail
+          corepack pnpm exec expo prebuild --platform ios --clean --no-install
+          delegate=ios/NavOSS/AppDelegate.swift
+          if ! grep -q 'factory.startReactNative(' "$delegate" ||
+            grep -q 'NavOSSPhoneSceneDelegate starts React Native' "$delegate" ||
+            grep -q 'ExpoReactNativeFactoryProvider' "$delegate"; then
+            echo "::error file=$delegate::CarPlay AppDelegate does not start React Native in didFinishLaunching"
+            exit 1
+          fi
+          rm -rf ios
+
       - name: Require Expo token
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

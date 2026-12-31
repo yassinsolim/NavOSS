@@ -56,4 +56,17 @@ describe('paddedCenterPoint', () => {
     ]);
     expect(paddedCenterPoint(size, { bottom: 93, left: 0, right: 73, top: 0 })).toEqual([400, 150]);
   });
+
+  it('matches MapLibre Android CameraStop integer pixel truncation at fractional densities', () => {
+    // CameraStop converts dp padding with `(padding.toInt() * density).toInt()` before unproject
+    // multiplies back by `density`. At 2.625x (Pixel/handheld), 400.4 dp truncates to 400 dp ->
+    // 1050 px, and width 873 dp rounds to 2292 px: centre is (1050 + (2292 - 1050) / 2) / 2.625.
+    const [x, y] = paddedCenterPoint(
+      { height: 393, width: 873 },
+      { bottom: 0, left: 400.4, right: 0, top: 0 },
+      2.625,
+    );
+    expect(x).toBeCloseTo((1050 + (2292 - 1050) / 2) / 2.625, 6);
+    expect(y).toBeCloseTo(Math.round(393 * 2.625) / 2 / 2.625, 6);
+  });
 });

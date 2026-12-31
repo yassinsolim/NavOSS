@@ -208,17 +208,25 @@ class NavigationRuntime private constructor(
     return engine.clearRoute()
   }
 
-  /** Starts `tripJson` driven by [DriveSimulation] instead of real fixes. */
+  /**
+   * Starts `tripJson` driven by [DriveSimulation] instead of real fixes. The core is given the
+   * trip marked `simulated` ([simulatedTripJson]), so every snapshot of it says so from the moment
+   * it is produced, however late it reaches JS.
+   */
   fun startSimulatedDrive(tripJson: String): String {
-    val path = try {
-      DriveSimulation.fromTrip(tripJson)
+    val trip = try {
+      JSONObject(tripJson)
     } catch (_: JSONException) {
       null
-    } ?: throw NavigationEngineException("invalid-route", "This route cannot be simulated.")
+    }
+    val path = trip?.let(DriveSimulation::fromTrip)
+    if (trip == null || path == null) {
+      throw NavigationEngineException("invalid-route", "This route cannot be simulated.")
+    }
     setSimulating(true)
     simulatedTrip.simulationStarted()
     val snapshot = try {
-      engine.setRoute(tripJson)
+      engine.setRoute(simulatedTripJson(trip))
     } catch (error: RuntimeException) {
       setSimulating(false)
       simulatedTrip.routeEnded()
@@ -482,6 +490,9 @@ class NavigationRuntime private constructor(
     /** The top-level `stateVersion` without parsing the whole (large) snapshot: keys are sorted, and nothing nested before it carries one. */
     internal fun stateVersionOf(snapshotJson: String): Long? =
       STATE_VERSION.find(snapshotJson)?.groupValues?.get(1)?.toLongOrNull()
+
+    /** [trip] as the core is given it for Simulate drive: every snapshot of the trip then carries `"simulated": true`. */
+    internal fun simulatedTripJson(trip: JSONObject): String = trip.put("simulated", true).toString()
 
     /** Parses snapshot JSON for the bridge, or `null` when it is not an object. */
     fun parse(json: String): JSONObject? = try {

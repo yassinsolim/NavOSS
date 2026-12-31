@@ -1001,17 +1001,33 @@ final class NavigationTripRestoreEngineTests: XCTestCase {
       // A request left waiting would hold a thread the next tests need.
       restored.engine.completePendingReroute(through: restored.network)
     }
-    // A mid-trip departure: guidance throughout, nothing in its place.
+    // A mid-trip departure keeps the turn it left for five seconds of fix time
+    // (`navigationOffRouteGuidanceSeconds`), then the pause takes its place: "Off route", or
+    // "Finding a new route" while a request is out.
     let phone = phone()
     let driving = process(phone, mode: .askFirst)
     try driving.start(trip)
     try driving.fix(fixes[0...127])
-    for index in 128..<136 {
+    var withdrawn = 0
+    for index in 128..<140 {
       try driving.fix(beside(index, meters: 100))
+      let navigation = driving.state.navigation
+      let pause = driving.host.publishedTripPauses.last ?? nil
+      let guidance = driving.host.publishedGuidance.last ?? nil
+      guard navigation.isOffRoute, let since = navigation.offRouteSince,
+        let fixTime = navigation.fixTimestamp, fixTime - since >= 5
+      else {
+        XCTAssertNil(pause, "fix \(index)")
+        XCTAssertNotNil(guidance, "fix \(index)")
+        continue
+      }
+      withdrawn += 1
+      XCTAssertTrue(pause == .proceedToRoute || pause == .rerouting, "fix \(index): \(String(describing: pause))")
+      XCTAssertNil(guidance, "fix \(index)")
     }
     XCTAssertTrue(driving.state.navigation.isOffRoute)
-    XCTAssertTrue(driving.host.publishedTripPauses.allSatisfy { $0 == nil })
-    XCTAssertTrue(driving.host.publishedGuidance.allSatisfy { $0 != nil })
+    XCTAssertGreaterThan(withdrawn, 0, "the departure lasted more than five seconds")
+    driving.engine.completePendingReroute(through: driving.network)
   }
 
   // MARK: Poor fixes before the first match

@@ -1,6 +1,6 @@
 import type { SearchResult, SearchSource } from '@navoss/contracts';
 import { SymbolView } from 'expo-symbols';
-import { type RefObject, useMemo, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   Linking,
@@ -34,6 +34,7 @@ import {
   nativeDestinationToSearchResult,
 } from '@/features/navigation/native-navigation';
 import { useOfflineMapsInstalled } from '@/features/offline/offline-maps';
+import { IS_ANDROID } from '@/lib/device-copy';
 import { useRenderCounter } from '@/lib/render-counter';
 import { createThemedStyles, radius, space, typography, useTheme } from '@/theme';
 import { haptics } from '@/theme/haptics';
@@ -125,6 +126,33 @@ export function ExploreSheet({
   const [detentIndex, setDetentIndex] = useState(detents.initial);
   const [focused, setFocused] = useState(false);
   // The query last submitted from the field: only then do results take focus while it has it.
+  // On Android Fabric, a controlled `<TextInput value={query}>` can clobber rapid native EditText
+  // keystrokes whenever unrelated re-renders (sheet snap, keyboard, loading state) commit with a
+  // stale `query` prop. Keep the field uncontrolled during typing and only sync true external
+  // programmatic changes (Clear, category chip, selected result) by filtering echoes of our own
+  // `onChangeText` callbacks through `pendingTypedQueriesRef`.
+  const inputRef = useRef<TextInput>(null);
+  const prevQueryRef = useRef(query);
+  const pendingTypedQueriesRef = useRef<string[]>([]);
+  const [inputSyncKey, setInputSyncKey] = useState(0);
+
+  useEffect(() => {
+    if (!IS_ANDROID) return;
+    if (prevQueryRef.current === query) return;
+    prevQueryRef.current = query;
+    const pending = pendingTypedQueriesRef.current;
+    const matchIndex = pending.indexOf(query);
+    if (matchIndex !== -1) {
+      pending.splice(0, matchIndex + 1);
+      return;
+    }
+    pending.length = 0;
+    if (query === '') {
+      inputRef.current?.clear();
+    } else {
+      setInputSyncKey((current) => current + 1);
+    }
+  }, [query]);
   const [submittedQuery, setSubmittedQuery] = useState<string>();
   const resultsFocusKey = resultFocusKey({ fieldFocused: focused, query, submittedQuery });
   // With a landscape keyboard up only the field and the results fit above the keyboard.
@@ -199,11 +227,16 @@ export function ExploreSheet({
             accessibilityLabel="Search places"
             autoCapitalize="words"
             autoCorrect={false}
+            defaultValue={IS_ANDROID ? query : undefined}
             enterKeyHint="search"
+            key={IS_ANDROID ? inputSyncKey : undefined}
             onBlur={() => {
               setFocused(false);
             }}
-            onChangeText={onChangeQuery}
+            onChangeText={(nextQuery) => {
+              if (IS_ANDROID) pendingTypedQueriesRef.current.push(nextQuery);
+              onChangeQuery(nextQuery);
+            }}
             onFocus={() => {
               setFocused(true);
               setSubmittedQuery(submittedQueryAfter({ type: 'field-focus' }));
@@ -220,10 +253,11 @@ export function ExploreSheet({
                 : `Search to set ${shortcutBeingSet === 'home' ? 'Home' : 'Work'}`
             }
             placeholderTextColor={colors.textTertiary}
+            ref={inputRef}
             returnKeyType="search"
             selectionColor={colors.primary}
             style={styles.input}
-            value={query}
+            value={IS_ANDROID ? undefined : query}
           />
           {(query.length > 0 || shortcutBeingSet !== undefined) && (
             <IconButton

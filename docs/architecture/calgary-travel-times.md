@@ -63,8 +63,15 @@ feature; it never fails a route request.
   rejected and the previous one kept (the City changed another dataset's schema without notice
   on 2026-11-13).
 - `last_update` is Calgary wall time without a zone. It is converted with the
-  `America/Edmonton` formatter the road-event provider uses, trying both offsets. The repeated hour
-  in November takes the earlier instant (the older reading); the skipped hour in March is invalid.
+  `America/Edmonton` formatter the road-event provider uses, trying both offsets. Alberta has kept
+  UTC-6 all year since 2026-11-01 (time-zone data 2026c or later); before that, the repeated hour
+  in November takes the earlier instant (the older reading) and the skipped hour in March is
+  invalid.
+- On 2026-12-23 the feed ran one hour behind Calgary time, as if still on MST: two consecutive
+  answers, published at 00:28:05 and 00:48:22 UTC (`Last-Modified`), carried `last_update`
+  2026-12-22T17:23:12 and 17:43:12. Read as UTC-7 that is five minutes before publication; read
+  as Calgary time (UTC-6) it is 65 minutes, past the stale limit below, so no reading would be
+  applied. Check the feed again before running `shadow` or `live`.
 - **Stale limit: 50 minutes.** A row whose `last_update` is older is not applied. That tolerates one
   missed City publication (two 20-minute intervals plus polling and a margin) but not two, so a
   jam that has cleared is not shown for more than about half an hour. A value more than five minutes

@@ -1,5 +1,6 @@
 {
   "distanceFromRouteMeters" : 69.73257615886077,
+  "fixTimestampMs" : 1800000178000,
   "guidance" : {
     "distanceToManeuverMeters" : 3814.4636624342384,
     "durationToManeuverSeconds" : 187.0789028572775,

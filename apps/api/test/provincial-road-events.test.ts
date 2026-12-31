@@ -75,7 +75,11 @@ const CAPTURED = Date.parse('2026-11-15T09:30:00Z');
 
 describe('local times', () => {
   it('converts wall time on both sides of daylight-saving transitions', () => {
-    // Mountain: MDT (UTC-6) in July, MST (UTC-7) in December.
+    // Mountain: MST (UTC-7) before the 2026-03-08 spring-forward and MDT (UTC-6) in July. Alberta
+    // has stayed at UTC-6 since then, so December 2026 is UTC-6 too.
+    expect(
+      new Date(parseLocalDateTime('2026-02-01T09:00:00', 'America/Edmonton') ?? 0).toISOString(),
+    ).toBe('2026-02-01T16:00:00.000Z');
     expect(
       new Date(
         parseLocalDateTime('2026-07-01T09:00:00.000', 'America/Edmonton') ?? 0,
@@ -83,8 +87,8 @@ describe('local times', () => {
     ).toBe('2026-07-01T15:00:00.000Z');
     expect(
       new Date(parseLocalDateTime('2026-12-01T09:00:00', 'America/Edmonton') ?? 0).toISOString(),
-    ).toBe('2026-12-01T16:00:00.000Z');
-    // Repeated 01:30 on 2026-11-01 resolves to the first (daylight) occurrence.
+    ).toBe('2026-12-01T15:00:00.000Z');
+    // Toronto's repeated 01:30 on 2026-11-01 resolves to the first (daylight) occurrence.
     expect(
       new Date(
         zonedTimeToInstant(
@@ -93,6 +97,24 @@ describe('local times', () => {
         ),
       ).toISOString(),
     ).toBe('2026-11-01T05:30:00.000Z');
+    // So does Edmonton's repeated 01:30 on 2025-11-02, its last fall-back.
+    expect(
+      new Date(
+        zonedTimeToInstant(
+          { day: 2, hour: 1, minute: 30, month: 11, year: 2025 },
+          'America/Edmonton',
+        ),
+      ).toISOString(),
+    ).toBe('2025-11-02T07:30:00.000Z');
+    // Edmonton did not fall back on 2026-11-01: 02:30 that night is still UTC-6.
+    expect(
+      new Date(
+        zonedTimeToInstant(
+          { day: 1, hour: 2, minute: 30, month: 11, year: 2026 },
+          'America/Edmonton',
+        ),
+      ).toISOString(),
+    ).toBe('2026-11-01T08:30:00.000Z');
     // 02:30 on 2026-03-08 does not exist in Edmonton; it resolves past the gap.
     expect(
       new Date(
@@ -242,9 +264,10 @@ describe('City of Edmonton traffic disruptions (recorded 2026-11-15)', () => {
               : jsonResponse([row]),
           ),
       });
-    // 23:30 MST on 2026-11-15 is 06:30Z on the 16th: still the last day locally.
-    expect((await feedAt(Date.parse('2026-11-16T06:30:00Z')).getSnapshot()).events).toHaveLength(1);
-    expect((await feedAt(Date.parse('2026-11-16T07:30:00Z')).getSnapshot()).events).toHaveLength(0);
+    // Alberta has stayed at UTC-6 since 2026-11-01: 23:30 on 2026-11-15 is 05:30Z on the 16th,
+    // still the last day locally, and 00:30 on the 16th is 06:30Z.
+    expect((await feedAt(Date.parse('2026-11-16T05:30:00Z')).getSnapshot()).events).toHaveLength(1);
+    expect((await feedAt(Date.parse('2026-11-16T06:30:00Z')).getSnapshot()).events).toHaveLength(0);
   });
 
   it('keeps one event per published point of a multi-point disruption', async () => {
@@ -340,15 +363,24 @@ describe('City of Calgary datasets in the Alberta response (recorded 2026-11-15)
     });
   });
 
-  it('reads construction wall times in Calgary time across daylight saving', () => {
+  it('reads construction wall times in Calgary time: MST before 2026-03-08, UTC-6 from then on', () => {
     const row = calgary.construction.rows[0];
+    // Across the 2026-03-08 spring-forward.
+    const spring = normalizeCalgaryConstruction({
+      ...row,
+      end_dt: '2026-07-01T09:00:00.000',
+      start_dt: '2026-02-01T09:00:00.000',
+    });
+    expect(spring.startsAt).toBe('2026-02-01T16:00:00.000Z');
+    expect(spring.endsAt).toBe('2026-07-01T15:00:00.000Z');
+    // No fall-back on 2026-11-01: December is still UTC-6.
     const summer = normalizeCalgaryConstruction({
       ...row,
       end_dt: '2026-12-31T15:00:00.000',
       start_dt: '2026-07-01T09:00:00.000',
     });
     expect(summer.startsAt).toBe('2026-07-01T15:00:00.000Z');
-    expect(summer.endsAt).toBe('2026-12-31T22:00:00.000Z');
+    expect(summer.endsAt).toBe('2026-12-31T21:00:00.000Z');
   });
 
   it('serves recorded construction rows as official', async () => {

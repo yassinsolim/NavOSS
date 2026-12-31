@@ -66,8 +66,9 @@ describe('Calgary road event provider', () => {
     expect(RoadEventResponseSchema.parse(response)).toEqual(response);
     expect(response).toMatchObject({ degraded: false, stale: false });
     expect(response.events).toHaveLength(2);
+    // Recorded `start_dt_utc` 2026-11-13 04:42:51Z: Alberta has stayed at UTC-6 since 2026-11-01.
     expect(response.events.find((event) => event.type === 'incident')).toMatchObject({
-      startsAtLocal: '2026-11-12T21:42:51.000',
+      startsAtLocal: '2026-11-12T22:42:51.000',
       coordinate: { longitude: -114.01728120020499, latitude: 51.175837660153775 },
       confidence: 'unverified',
     });
@@ -96,8 +97,8 @@ describe('Calgary road event provider', () => {
     const old = {
       description: recordedIncident.description,
       incident_info: recordedIncident.incident_info,
-      start_dt: '2026-11-12T21:42:51.000',
-      modified_dt: '2026-11-12T21:44:40.000',
+      start_dt: '2026-11-12T22:42:51.000',
+      modified_dt: '2026-11-12T22:44:40.000',
       point: {
         type: 'Point',
         coordinates: [-114.01728120020499, 51.175837660153775],
@@ -116,12 +117,17 @@ describe('Calgary road event provider', () => {
   });
 
   it.each([
+    // Spring forward on 2026-03-08 at 02:00 MST (09:00Z).
     ['2026-03-08 08:59:59+00:00', '2026-03-08T01:59:59.000'],
     ['2026-03-08 09:00:00+00:00', '2026-03-08T03:00:00.000'],
+    // Fall back on 2025-11-02 at 02:00 MDT (08:00Z), Alberta's last fall-back.
+    ['2025-11-02 07:59:59+00:00', '2025-11-02T01:59:59.000'],
+    ['2025-11-02 08:00:00+00:00', '2025-11-02T01:00:00.000'],
+    // No fall-back on 2026-11-01: Alberta has stayed at UTC-6 since then.
     ['2026-11-01 07:59:59+00:00', '2026-11-01T01:59:59.000'],
-    ['2026-11-01 08:00:00+00:00', '2026-11-01T01:00:00.000'],
-    ['2026-11-13 07:00:00+00:00', '2026-11-13T00:00:00.000'],
-  ])('converts UTC %s to Edmonton wall time %s across DST', async (utc, local) => {
+    ['2026-11-01 08:00:00+00:00', '2026-11-01T02:00:00.000'],
+    ['2026-11-13 07:00:00+00:00', '2026-11-13T01:00:00.000'],
+  ])('converts UTC %s to Edmonton wall time %s', async (utc, local) => {
     const response = await createCalgaryRoadEventProvider({
       clock: () => Date.parse('2026-07-30T20:30:00Z'),
       fetchImplementation: fixtureFetch([], [{ ...recordedIncident, start_dt_utc: utc }]),

@@ -11,8 +11,8 @@ import UIKit
 }
 #endif
 
-/// The phone's window scene, declared for every build: apps linked against the iOS 27 SDK must
-/// adopt the scene life cycle or UIKit stops them at launch.
+/// The phone's window scene for CarPlay builds (non-CarPlay builds use Expo's own
+/// `EXExpoAppSceneDelegate` via `expo-build-properties` `ios.enableSceneSupport`).
 @objc(NavOSSPhoneSceneDelegate)
 final class NavOSSPhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
@@ -26,11 +26,10 @@ final class NavOSSPhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
     willConnectTo session: UISceneSession,
     options connectionOptions: UIScene.ConnectionOptions
   ) {
-    guard let windowScene = scene as? UIWindowScene, let appDelegate else {
-      return
-    }
-    guard let appWindow = appDelegate.window else {
-      startReactNative(in: windowScene, appDelegate: appDelegate, options: connectionOptions)
+    guard let windowScene = scene as? UIWindowScene,
+      let appDelegate,
+      let appWindow = appDelegate.window
+    else {
       return
     }
     #if targetEnvironment(simulator)
@@ -57,57 +56,19 @@ final class NavOSSPhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
     appDelegate.window = sceneWindow
     window = sceneWindow
     sceneWindow.makeKeyAndVisible()
+    // Under the scene life cycle UIKit delivers cold-start URLs and universal links here rather
+    // than in `didFinishLaunching`'s launch options. Forwarding to `AppDelegate` populates
+    // `ExpoLinkingRegistry.shared.initialURL` via `LinkingAppDelegateSubscriber`, which
+    // `expo-router` reads synchronously on iOS via `ExpoLinking.getLinkingURL()`.
     open(connectionOptions.urlContexts)
     continueActivities(connectionOptions.userActivities)
-  }
-
-  /// Builds without CarPlay leave React Native unstarted in the `AppDelegate` (the config plugin
-  /// removes the template's start) so that it starts here, in this scene's window, with the URL or
-  /// activity that opened the app in its launch options. Under the scene life cycle UIKit no longer
-  /// puts them in `didFinishLaunching`'s options, and the development client decides there
-  /// whether to reopen the last server: a cold deep link to another server must suppress that.
-  private func startReactNative(
-    in windowScene: UIWindowScene,
-    appDelegate: AppDelegate,
-    options connectionOptions: UIScene.ConnectionOptions
-  ) {
-    let sceneWindow = UIWindow(windowScene: windowScene)
-    appDelegate.window = sceneWindow
-    window = sceneWindow
-    appDelegate.reactNativeFactory?.startReactNative(
-      withModuleName: "main",
-      in: sceneWindow,
-      launchOptions: Self.launchOptions(connectionOptions)
-    )
-    // As with the legacy life cycle, the link is also delivered as an open after launch.
-    open(connectionOptions.urlContexts)
-    continueActivities(connectionOptions.userActivities)
-  }
-
-  /// The launch options the legacy life cycle would have passed for this connection. The keys are
-  /// spelled out because their `UIApplication.LaunchOptionsKey` accessors are deprecated.
-  private static func launchOptions(
-    _ connectionOptions: UIScene.ConnectionOptions
-  ) -> [UIApplication.LaunchOptionsKey: Any]? {
-    var launchOptions: [UIApplication.LaunchOptionsKey: Any] = [:]
-    if let context = connectionOptions.urlContexts.first {
-      launchOptions[UIApplication.LaunchOptionsKey(rawValue: "UIApplicationLaunchOptionsURLKey")] =
-        context.url
-      if let sourceApplication = context.options.sourceApplication {
-        launchOptions[
-          UIApplication.LaunchOptionsKey(rawValue: "UIApplicationLaunchOptionsSourceApplicationKey")
-        ] = sourceApplication
-      }
+    if let shortcutItem = connectionOptions.shortcutItem {
+      appDelegate.application(
+        UIApplication.shared,
+        performActionFor: shortcutItem,
+        completionHandler: { _ in }
+      )
     }
-    if let activity = connectionOptions.userActivities.first {
-      launchOptions[
-        UIApplication.LaunchOptionsKey(rawValue: "UIApplicationLaunchOptionsUserActivityDictionaryKey")
-      ] = [
-        "UIApplicationLaunchOptionsUserActivityTypeKey": activity.activityType,
-        "UIApplicationLaunchOptionsUserActivityKey": activity,
-      ]
-    }
-    return launchOptions.isEmpty ? nil : launchOptions
   }
 
   func sceneDidBecomeActive(_ scene: UIScene) {
@@ -134,6 +95,22 @@ final class NavOSSPhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
     continueActivities([userActivity])
   }
 
+  func windowScene(
+    _ windowScene: UIWindowScene,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    guard let appDelegate else {
+      completionHandler(false)
+      return
+    }
+    appDelegate.application(
+      UIApplication.shared,
+      performActionFor: shortcutItem,
+      completionHandler: completionHandler
+    )
+  }
+
   private func open(_ urlContexts: Set<UIOpenURLContext>) {
     for context in urlContexts {
       var options: [UIApplication.OpenURLOptionsKey: Any] = [:]
@@ -143,6 +120,7 @@ final class NavOSSPhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
       if let annotation = context.options.annotation {
         options[.annotation] = annotation
       }
+      options[.openInPlace] = context.options.openInPlace
       _ = appDelegate?.application(
         UIApplication.shared,
         open: context.url,

@@ -1,0 +1,6 @@
+appId: org.navoss.mobile
+---
+- extendedWaitUntil:
+    visible: 'Keep mine'
+    timeout: 20000
+- tapOn: 'Keep mine'

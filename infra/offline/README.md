@@ -7,7 +7,7 @@ Cloudflare R2 ([Hosting](#hosting)), but production does not serve its manifest 
 
 ## Prerequisites
 
-- Repository toolchain: Node **24.18.0**, pnpm **11.13.1**; run
+- Repository toolchain: Node **24.24.0**, pnpm **11.13.1**; run
   `corepack pnpm install --frozen-lockfile` once after cloning.
 - Docker/OrbStack. The measured workstation has 10 Docker CPUs and 12,599,537,664 bytes of Docker RAM.
   Builds are sequential: maps use 6 CPUs / 6 GiB RAM / 4 GiB Java heap; graph/search use 2 CPUs / 3 GiB.

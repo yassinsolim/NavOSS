@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "fixture": "NavOSSCarPlayVisualHarnessViewController.turnTrip",
+  "speedMetersPerSecond": 12,
+  "sampleDistanceMeters": 6,
+  "seedTrace": ["51.04470,-114.07380", "51.04470,-114.07020"],
+  "offRouteTrace": ["51.04596,-114.07180", "51.04596,-114.06880"],
+  "departureTrace": ["51.04470,-114.07180", "51.04596,-114.07180", "51.04596,-114.06880"],
+  "nearDestinationTrace": ["51.05300,-114.06643", "51.05300,-114.06630"],
+  "rejoinTrace": ["51.04470,-114.06850", "51.04470,-114.06680"],
+  "scenarios": [
+    {
+      "id": "restore-2-automatic",
+      "mode": "adaptive",
+      "restoreAfterSeconds": 22,
+      "trace": "offRouteTrace"
+    },
+    {
+      "id": "restore-3-ask-first-accept",
+      "mode": "ask-first",
+      "restoreAfterSeconds": 22,
+      "trace": "offRouteTrace",
+      "decision": "accept"
+    },
+    {
+      "id": "restore-3-ask-first-decline",
+      "mode": "ask-first",
+      "restoreAfterSeconds": 22,
+      "trace": "offRouteTrace",
+      "decision": "decline"
+    },
+    {
+      "id": "restore-4-keep-route",
+      "mode": "keep-route",
+      "restoreAfterSeconds": 22,
+      "trace": "offRouteTrace"
+    },
+    {
+      "id": "restore-7b-early-progress",
+      "mode": "adaptive",
+      "restoreAfterSeconds": 40,
+      "trace": "nearDestinationTrace"
+    },
+    {
+      "id": "departure-automatic",
+      "mode": "adaptive",
+      "trace": "departureTrace"
+    },
+    {
+      "id": "departure-ask-first-accept",
+      "mode": "ask-first",
+      "trace": "departureTrace",
+      "decision": "accept"
+    },
+    {
+      "id": "departure-ask-first-decline",
+      "mode": "ask-first",
+      "trace": "departureTrace",
+      "decision": "decline"
+    },
+    {
+      "id": "departure-keep-route",
+      "mode": "keep-route",
+      "trace": "departureTrace"
+    }
+  ]
+}

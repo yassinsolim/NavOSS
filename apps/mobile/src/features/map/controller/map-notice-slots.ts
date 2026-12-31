@@ -1,9 +1,8 @@
 /**
- * The map's notices in two slots. A notice that stays until dismissed (Android's "Trip ended")
- * has its own slot, so a transient notice shown later (a road report saved, a vote) cannot
- * replace it; it is visible again once the driver dismisses the persistent one, if its time has
- * not run out. Transient notices replace each other as before. iOS shows no persistent notice,
- * so it behaves exactly as with one slot.
+ * The map's notices in two slots. A notice that stays until dismissed (a restored trip's "Trip
+ * ended" or "You've arrived") has its own slot, so a transient notice shown later (a road report
+ * saved, a vote) cannot replace it; it is visible again once the driver dismisses the persistent
+ * one, if its time has not run out. Transient notices replace each other as before.
  */
 export interface NoticeSlots<Notice> {
   persistent?: Notice;

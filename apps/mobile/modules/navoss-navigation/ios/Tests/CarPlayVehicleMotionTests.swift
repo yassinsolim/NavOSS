@@ -616,4 +616,68 @@ extension CarPlayVehicleMotionTests {
     XCTAssertTrue(session.acceptedLatestFix)
     XCTAssertNil(bad.carPlayRunOn)
   }
+
+  /// Off the route CarPlay runs on from the raw fix along its own course, with no route limit,
+  /// but only from a fix with a trusted course, an accuracy that can place the car and a
+  /// believable speed, and clear of the route by the off-route distance (35 m) plus its accuracy
+  /// (`testClearOfTheRouteMeansClearOfEveryPass`): nearer, the map would put the car back on the
+  /// road it left and carry it along.
+  func testOffTheRouteOnlyAnAccurateFixClearOfTheRouteRunsOn() throws {
+    func offRoute(
+      y: Double, courseDegrees: Double? = 90, accuracy: Double = 5, speed: Double = 15
+    ) throws -> NavigationSessionUpdate {
+      let session = NavigationSession()
+      try session.start(runOnTrip())
+      var time = 0.0
+      func drive(_ x: Double, _ y: Double, _ course: Double) throws {
+        try session.updateLocation(
+          NavigationTrace.sample(x: x, y: y, courseDegrees: course, speed: 15, time: time))
+        time += 1
+      }
+      for x in [100.0, 120, 140] { try drive(x, 0, 90) }
+      // South off the first leg, then east along a road `y` m south of it.
+      for south in stride(from: 15.0, to: -y, by: 15) { try drive(140, -south, 180) }
+      for x in [155.0, 170, 185] { try drive(x, y, 90) }
+      return try session.updateLocation(
+        NavigationTrace.sample(
+          x: 200, y: y, courseDegrees: courseDegrees, accuracy: accuracy, speed: speed, time: time))
+    }
+
+    let clear = try offRoute(y: -95)
+    XCTAssertTrue(clear.snapshot.isOffRoute)
+    XCTAssertNil(clear.snapshot.matchedCoordinate)
+    let runOn = try XCTUnwrap(clear.carPlayRunOn)
+    XCTAssertEqual(runOn.fixTimestamp, clear.snapshot.fixTimestamp)
+    XCTAssertEqual(runOn.speedMetersPerSecond, 15)
+    XCTAssertNil(runOn.limitProgress)
+
+    // 75 m south of the first leg: clear with 5 m accuracy (40 m), not with 45 m (80 m).
+    let sharp = try offRoute(y: -75)
+    XCTAssertTrue(sharp.snapshot.isOffRoute)
+    XCTAssertNotNil(sharp.carPlayRunOn)
+    let vague = try offRoute(y: -75, accuracy: 45)
+    XCTAssertTrue(vague.snapshot.isOffRoute)
+    XCTAssertNil(vague.carPlayRunOn)
+
+    XCTAssertNil(try offRoute(y: -95, courseDegrees: nil).carPlayRunOn, "no trusted course")
+    XCTAssertNil(try offRoute(y: -95, accuracy: 60).carPlayRunOn, "too inaccurate to place")
+    XCTAssertNil(try offRoute(y: -95, speed: 50).carPlayRunOn, "above the 45 m/s ceiling")
+  }
+
+  /// Clear of the route means clear of every part of it, a later pass included, and nothing
+  /// without a route or a usable accuracy.
+  func testClearOfTheRouteMeansClearOfEveryPass() throws {
+    let core = NavigationCore()
+    XCTAssertFalse(core.isClearOfRoute(NavigationTrace.coordinate(300, 600), accuracyMeters: 5))
+    try core.setRoute(NavigationTrace.route([(0, 0), (500, 0), (500, 1_000)]))
+    XCTAssertTrue(core.isClearOfRoute(NavigationTrace.coordinate(300, 600), accuracyMeters: 5))
+    // Far from where the trip starts, but 30 m from its second leg.
+    XCTAssertFalse(core.isClearOfRoute(NavigationTrace.coordinate(470, 600), accuracyMeters: 5))
+    // 40 m from the first leg: clear of 35 m plus 3 m of accuracy, not of 35 m plus 10 m.
+    XCTAssertTrue(core.isClearOfRoute(NavigationTrace.coordinate(200, -40), accuracyMeters: 3))
+    XCTAssertFalse(core.isClearOfRoute(NavigationTrace.coordinate(200, -40), accuracyMeters: 10))
+    XCTAssertFalse(
+      core.isClearOfRoute(NavigationTrace.coordinate(300, 600), accuracyMeters: .nan))
+    XCTAssertFalse(core.isClearOfRoute(NavigationTrace.coordinate(300, 600), accuracyMeters: -1))
+  }
 }

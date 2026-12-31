@@ -37,9 +37,21 @@ grep -qx "$SWIFT_ANDROID_SDK_ID" <<<"$(swift sdk list 2>/dev/null)" ||
 # NAVOSS_HOST_HTTP: HTTP goes through the Kotlin host, so the URLSession adapter and with it
 # FoundationNetworking (libcurl) are left out. The test builds keep the adapter: the iOS tests
 # stub URLSession; the facade tests and the Kotlin test use the host transport this build ships.
+# Prefix-map the checkout and scratch paths, omit the ELF build-id, and turn off incremental LLVM
+# codegen (each object's `.swift_modhash` differed between checkouts; without it the section is
+# zeroed), so two clean builds of the same commit are byte-identical wherever they are checked out.
 build=(swift build -c release --product NavOSSCore --swift-sdk "$SWIFT_ANDROID_SDK_ID"
-  --triple "$SWIFT_ANDROID_TRIPLE" --scratch-path "$scratch" -Xswiftc -DNAVOSS_HOST_HTTP "$@")
-(cd "$package" && NAVOSS_ANDROID_CORE=1 "${build[@]}")
+  --triple "$SWIFT_ANDROID_TRIPLE" --scratch-path "$scratch"
+  -Xswiftc -DNAVOSS_HOST_HTTP
+  -Xswiftc -file-prefix-map -Xswiftc "$package=/src/navoss-navigation"
+  -Xswiftc -Xfrontend -Xswiftc -disable-incremental-llvm-codegen
+  -Xswiftc -debug-prefix-map -Xswiftc "$package=/src/navoss-navigation"
+  -Xswiftc -debug-prefix-map -Xswiftc "$scratch=/build/swiftpm"
+  -Xcc "-ffile-prefix-map=$package=/src/navoss-navigation"
+  -Xcc "-fdebug-prefix-map=$package=/src/navoss-navigation"
+  -Xlinker --build-id=none
+  "$@")
+(cd "$package" && ZERO_AR_DATE=1 NAVOSS_ANDROID_CORE=1 "${build[@]}")
 # SwiftPM's product directory differs between hosts and versions; ask it.
 products="$(cd "$package" && NAVOSS_ANDROID_CORE=1 "${build[@]}" --show-bin-path)"
 

@@ -892,6 +892,9 @@ public final class NavOSSNavigationModule: Module {
     if let tripPause = state.tripPause {
       payload["tripPause"] = tripPause.rawValue
     }
+    if state.rerouteDeclined {
+      payload["rerouteDeclined"] = true
+    }
     payload.merge(NavOSSCommunityBridge.navigationAlertsPayload()) { current, _ in current }
 
     if let speedMetersPerSecond = snapshot.speedMetersPerSecond {
@@ -936,6 +939,10 @@ public final class NavOSSNavigationModule: Module {
     }
     if let rawCourseDegrees = snapshot.rawCourseDegrees {
       payload["rawCourseDegrees"] = rawCourseDegrees
+    }
+    if let fixTimestamp = snapshot.fixTimestamp {
+      payload["fixTimestampMs"] = Date(timeIntervalSinceReferenceDate: fixTimestamp)
+        .timeIntervalSince1970 * 1_000
     }
     if let distanceFromRouteMeters = snapshot.distanceFromRouteMeters {
       payload["distanceFromRouteMeters"] = distanceFromRouteMeters

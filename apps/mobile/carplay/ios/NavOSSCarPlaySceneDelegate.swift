@@ -3,6 +3,44 @@ import MapKit
 internal import NavOSSNavigation
 import UIKit
 
+/// The scene and visual harness use this same input selection, including transitions from a
+/// maneuver to a paused trip. Keep route-derived readouts off the map while guidance is withheld,
+/// even if a live read raced with the trip-store publication.
+@MainActor
+@discardableResult
+func navOSSCarPlayDisplayNavigationState(
+  _ state: NavOSSCarPlayState,
+  live: NavOSSCarPlayLiveGuidance,
+  on mapViewController: NavOSSCarPlayMapViewController?
+) -> NavOSSCarPlayGuidancePresentation? {
+  guard let trip = state.trip else {
+    mapViewController?.clearRoute()
+    return nil
+  }
+  let presentation = state.guidance.flatMap {
+    navOSSCarPlayGuidancePresentation(trip: trip, guidance: $0)
+  }
+  let paused = state.tripPause != nil
+  mapViewController?.display(
+    route: trip.geometry,
+    routeId: trip.id,
+    activeGuidance: state.isNavigating,
+    position: state.position,
+    routeProgress: state.routeProgress,
+    distanceToManeuverMeters: state.guidance?.distanceToManeuverMeters,
+    speedLimitKph: paused ? nil : live.speedLimitKph,
+    overlay: NavOSSCarPlayGuidanceOverlay(
+      maneuverArrow: presentation.map {
+        navOSSCarPlayManeuverArrow(trip: trip, maneuverStepIndex: $0.primary.stepIndex)
+      } ?? [],
+      currentRoadName: paused ? nil : live.currentRoadName ?? presentation?.currentRoadName,
+      congestion: trip.congestion,
+      speeding: paused ? .unknown : live.speedingState
+    )
+  )
+  return presentation
+}
+
 @objc(NavOSSCarPlaySceneDelegate)
 @MainActor
 final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate,
@@ -644,27 +682,8 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
     let activeGuidance = state.isNavigating
     mapTemplate?.automaticallyHidesNavigationBar = activeGuidance
     configureRouteAttribution(trip: trip)
-    let presentation = state.guidance.flatMap {
-      navOSSCarPlayGuidancePresentation(trip: trip, guidance: $0)
-    }
     let live = NavOSSNavigationService.shared.carPlayLiveGuidance()
-    mapViewController?.display(
-      route: trip.geometry,
-      routeId: trip.id,
-      activeGuidance: activeGuidance,
-      position: state.position,
-      routeProgress: state.routeProgress,
-      distanceToManeuverMeters: state.guidance?.distanceToManeuverMeters,
-      speedLimitKph: live.speedLimitKph,
-      overlay: NavOSSCarPlayGuidanceOverlay(
-        maneuverArrow: presentation.map {
-          navOSSCarPlayManeuverArrow(trip: trip, maneuverStepIndex: $0.primary.stepIndex)
-        } ?? [],
-        currentRoadName: live.currentRoadName ?? presentation?.currentRoadName,
-        congestion: trip.congestion,
-        speeding: live.speedingState
-      )
-    )
+    let presentation = navOSSCarPlayDisplayNavigationState(state, live: live, on: mapViewController)
 
     if activeGuidance
       && (activeDestinationId != trip.destination.id || activeSystemTrip == nil)
@@ -735,6 +754,15 @@ final class NavOSSCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneD
     if #available(iOS 17.4, *) {
       navigationSession.currentRoadNameVariants = []
       navigationSession.currentLaneGuidance = nil
+    }
+    if let activeSystemTrip {
+      // CarPlay documents negative estimates as unavailable ("--"), not arrival at zero.
+      // A mid-trip pause must not retain the last on-route ETA and remaining distance.
+      mapTemplate?.update(
+        CPTravelEstimates(
+          distanceRemaining: Measurement(value: -1, unit: UnitLength.meters), timeRemaining: -1),
+        for: activeSystemTrip,
+        with: .default)
     }
     let reason: CPNavigationSession.PauseReason =
       switch pause {

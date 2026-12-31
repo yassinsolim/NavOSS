@@ -26,7 +26,7 @@ ExecStart=/usr/bin/docker run --rm --pull never --name navoss-offline-guard \
   --volume /home/navoss/NavOSS/infra/offline:/guard:ro \
   --volume /srv/navoss/state/offline-guard:/state \
   --volume /srv/navoss/artifacts/offline:/manifest \
-  node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d \
+  node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 \
   node /guard/r2-guard.mts --credentials /run/secrets/offline-guard.env \
   --state /state/r2-guard.json --manifest-dir /manifest
 TimeoutStartSec=180

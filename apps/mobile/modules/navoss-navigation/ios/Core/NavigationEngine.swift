@@ -245,6 +245,10 @@ final class NavigationEngine: @unchecked Sendable {
   /// The saved trip has been restored, or there was none: an engine restores once.
   private var hasResumedPersistedTrip = false
   private var tripEndReason: NavOSSTripEndReason?
+  /// The current trip was started as a simulated drive (`startNavigation(_:simulated:)`). Set
+  /// and cleared in the critical sections that start and clear the trip, so a state read always
+  /// pairs it with its own trip (`NavOSSNavigationServiceState.simulated`).
+  private var simulatedTrip = false
 
   init(
     tripStore: NavigationTripStoring,
@@ -292,8 +296,12 @@ final class NavigationEngine: @unchecked Sendable {
   }
 
   /// Why the trip under way has no maneuver to show (`NavOSSCarPlayTripPause`): a restored trip
-  /// finding its place, or one off its route with no guidance since its checkpoint. `nil` when
-  /// there is guidance to show, or no trip under way.
+  /// finding its place, one off its route with no guidance since its checkpoint, or any trip off
+  /// its route for `navigationOffRouteGuidanceSeconds` or longer
+  /// (`NavigationSnapshot.withdrawsRouteGuidance`): rerouting while a replacement is fetched,
+  /// otherwise proceed to the route (an Ask first proposal waiting, an offer declined, the
+  /// spacing before the next request, a failed request waiting to be retried). `nil` when there
+  /// is guidance to show, or no trip under way.
   ///
   /// Decided from the engine's own state, never from missing guidance, and current for every
   /// read: a reroute status change (request started, failed, proposal offered, withdrawn or
@@ -309,7 +317,7 @@ final class NavigationEngine: @unchecked Sendable {
     if validatesPersistedNavigation {
       return .locating
     }
-    guard checkpointGuidance == .withheld else {
+    guard checkpointGuidance == .withheld || current.snapshot.withdrawsRouteGuidance else {
       return nil
     }
     guard current.snapshot.isOffRoute else {
@@ -350,9 +358,13 @@ final class NavigationEngine: @unchecked Sendable {
     }
   }
 
-  /// `update` as it may be presented (see `checkpointGuidance`).
+  /// `update` as it may be presented: without guidance while a restored trip's checkpoint
+  /// guidance is withheld (see `checkpointGuidance`), and while a departure has outlasted the
+  /// route's guidance (`NavigationSnapshot.withdrawsRouteGuidance`). Presentation only: rerouting
+  /// and an Ask first proposal's comparison with the route read the session's own update.
   private func presentedLocked(_ update: NavigationSessionUpdate) -> NavigationSessionUpdate {
-    checkpointGuidance == .withheld ? update.withoutGuidance() : update
+    checkpointGuidance == .withheld || update.snapshot.withdrawsRouteGuidance
+      ? update.withoutGuidance() : update
   }
 
   func safetyCameraLocked(id: String) -> NavOSSSafetyCamera? {
@@ -368,11 +380,13 @@ final class NavigationEngine: @unchecked Sendable {
       guidance: update.guidance,
       navigation: update.snapshot,
       rerouteCount: rerouteCount,
+      rerouteDeclined: rerouteConsent.holdsDecline(mode: navigationPreferences.rerouteMode),
       rerouteMode: navigationPreferences.rerouteMode,
       rerouteProposal: rerouteConsent.proposal,
       roadContext: update.roadContext,
       routeStatus: routeStatus,
       safetyCameraAlert: safetyCameraMonitor.activeAlert,
+      simulated: simulatedTrip,
       speedingState: speedingMonitor.state,
       stateVersion: stateVersion,
       trip: update.trip,
@@ -509,8 +523,10 @@ final class NavigationEngine: @unchecked Sendable {
 
   // MARK: Trip lifecycle
 
-  func startNavigation(_ trip: NavOSSCarPlayTrip) throws {
-    try startNavigation(trip, persist: true)
+  /// `simulated`: the host drives this trip with simulated fixes (Android's Simulate drive);
+  /// every state of the trip says so until it is cleared or another trip starts.
+  func startNavigation(_ trip: NavOSSCarPlayTrip, simulated: Bool = false) throws {
+    try startNavigation(trip, persist: true, simulated: simulated)
   }
 
   /// Restores the trip an earlier process saved (on iOS at launch, on Android once after the
@@ -575,7 +591,8 @@ final class NavigationEngine: @unchecked Sendable {
     _ trip: NavOSSCarPlayTrip,
     persist: Bool,
     resume: NavigationResumePoint? = nil,
-    restoring: Bool = false
+    restoring: Bool = false,
+    simulated: Bool = false
   ) throws {
     let update: NavigationSessionUpdate
     let isWithheld = resume != nil && resume != .beforeFirstMatch
@@ -612,6 +629,7 @@ final class NavigationEngine: @unchecked Sendable {
         changeCheckpointGuidanceLocked(.trip(restoredFromCheckpoint: false))
       }
       tripEndReason = nil
+      simulatedTrip = simulated
       stateVersion &+= 1
       if persist {
         tripStore.save(trip)
@@ -648,6 +666,7 @@ final class NavigationEngine: @unchecked Sendable {
   func clearNavigation(endReason: NavOSSTripEndReason? = nil) {
     lock.lock()
     tripEndReason = endReason
+    simulatedTrip = false
     validatesPersistedNavigation = false
     judgesRestoredTripEnding = false
     restoredProgress = nil

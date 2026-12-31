@@ -12,6 +12,7 @@ struct Metrics: Codable {
   let luminanceVariance: Double
   let nonBackgroundRatio: Double
   let path: String
+  /// Puck and vehicle ratios use only the reported map rectangle, or the whole image without one.
   let mapLibrePuckRatio: Double
   let perceptualSignature: [Int]
   /// Like `perceptualSignature`, sampled over the CarPlay map rectangle when there is one.
@@ -102,14 +103,23 @@ func analyze(path: String, mapFrame: MapFrame?) throws -> Metrics {
     }
   }
 
-  // The NavOSS vehicle marker (the arrow's teal disc, #0F8F7F) and MapLibre's own user-location
-  // puck (its blue, about #0088F8), with the marker's height within the map rectangle the harness
-  // reported (the letterbox around the map follows the simulator, so it cannot locate the map).
+  // Use the harness's map rectangle for both marker detection and the map signature. A simulator
+  // location-in-use badge outside it can have the same blue as MapLibre's user-location puck.
+  let sampledMapFrame = mapFrame.flatMap { frame -> (x: Int, y: Int, width: Int, height: Int)? in
+    let x = max(0, min(width - 1, Int(frame.x)))
+    let y = max(0, min(height - 1, Int(frame.y)))
+    let frameWidth = min(width - x, Int(frame.width))
+    let frameHeight = min(height - y, Int(frame.height))
+    guard frameWidth >= 12, frameHeight >= 12 else { return nil }
+    return (x, y, frameWidth, frameHeight)
+  } ?? (0, 0, width, height)
+  // The NavOSS vehicle marker's teal disc (#0F8F7F) and MapLibre's blue puck (about #0088F8).
   var vehicleMarkerCount = 0
   var vehicleMarkerYSum = 0.0
   var mapLibrePuckCount = 0
-  for y in Swift.stride(from: 0, to: height, by: stride) {
-    for x in Swift.stride(from: 0, to: width, by: stride) {
+  var markerSampleCount = 0
+  for y in Swift.stride(from: sampledMapFrame.y, to: sampledMapFrame.y + sampledMapFrame.height, by: stride) {
+    for x in Swift.stride(from: sampledMapFrame.x, to: sampledMapFrame.x + sampledMapFrame.width, by: stride) {
       let offset = (y * width + x) * 4
       let red = Int(pixels[offset])
       let green = Int(pixels[offset + 1])
@@ -123,6 +133,7 @@ func analyze(path: String, mapFrame: MapFrame?) throws -> Metrics {
       if red < 24 && green >= 120 && green <= 160 && blue > 235 {
         mapLibrePuckCount += 1
       }
+      markerSampleCount += 1
     }
   }
   var vehicleMarkerFrameY = -1.0
@@ -155,15 +166,7 @@ func analyze(path: String, mapFrame: MapFrame?) throws -> Metrics {
   let perceptualSignature = signature(in: (0, 0, width, height))
   // A CarPlay capture's map is a third of the phone screenshot; the black margins around it fill
   // two thirds of a whole-screen grid with points that can never differ.
-  let mapSignature =
-    mapFrame.flatMap { frame -> [Int]? in
-      let x = max(0, min(width - 1, Int(frame.x)))
-      let y = max(0, min(height - 1, Int(frame.y)))
-      let frameWidth = min(width - x, Int(frame.width))
-      let frameHeight = min(height - y, Int(frame.height))
-      guard frameWidth >= 12, frameHeight >= 12 else { return nil }
-      return signature(in: (x, y, frameWidth, frameHeight))
-    } ?? perceptualSignature
+  let mapSignature = signature(in: sampledMapFrame)
   let textRequest = VNRecognizeTextRequest()
   textRequest.recognitionLevel = .fast
   try VNImageRequestHandler(cgImage: image).perform([textRequest])
@@ -177,7 +180,7 @@ func analyze(path: String, mapFrame: MapFrame?) throws -> Metrics {
     luminanceVariance: variance,
     nonBackgroundRatio: 1 - Double(nearBackgroundCount) / Double(sampleCount),
     path: path,
-    mapLibrePuckRatio: Double(mapLibrePuckCount) / Double(sampleCount),
+    mapLibrePuckRatio: Double(mapLibrePuckCount) / Double(markerSampleCount),
     perceptualSignature: perceptualSignature,
     mapSignature: mapSignature,
     quantizedColorCount: colors.count,
@@ -185,7 +188,7 @@ func analyze(path: String, mapFrame: MapFrame?) throws -> Metrics {
     originGreenRatio: Double(originGreenCount) / Double(sampleCount),
     routeBlueRatio: Double(routeBlueCount) / Double(sampleCount),
     vehicleMarkerFrameY: vehicleMarkerFrameY,
-    vehicleMarkerRatio: Double(vehicleMarkerCount) / Double(sampleCount),
+    vehicleMarkerRatio: Double(vehicleMarkerCount) / Double(markerSampleCount),
     width: width
   )
 }

@@ -16,6 +16,15 @@ private let offRouteConfirmationSampleCount = 3
 private let offRouteDistanceThresholdMeters = 35.0
 private let onRouteRecoveryDistanceThresholdMeters = 20.0
 private let onRouteRecoverySampleCount = 2
+/// How long a confirmed departure still shows the route it left: for this many seconds of fix
+/// time after the matcher puts the vehicle off its route, the trip keeps that route's next
+/// maneuver, distances and estimate (a departure is often brief, and a replacement route
+/// usually arrives within them); from then until the vehicle is back on a route, the phone and
+/// CarPlay say it is off route instead (`NavigationSnapshot.withdrawsRouteGuidance`,
+/// `NavigationEngine.tripPauseLocked`). Chosen by NavOSS for the owner's "do what's best" on
+/// what the banner shows between spaced reroutes (agent-hub #45); it changes what is shown,
+/// never when a route is asked for (`NavigationRerouteSpacing`).
+let navigationOffRouteGuidanceSeconds: TimeInterval = 5
 /// A fix less accurate than this cannot say where the vehicle is relative to the route: a
 /// restored trip waits for a better one, and before the first match it counts neither way.
 let navigationPoorAccuracyMeters = 50.0
@@ -342,8 +351,10 @@ public func navOSSCarPlayLatestLocationPosition(
   )
 }
 
-/// `runOn` (`NavigationSessionUpdate.carPlayRunOn`) describes only a matched position: a raw one is
-/// never carried on. `source` (`NavigationSessionUpdate.carPlaySource`) describes either.
+/// `runOn` (`NavigationSessionUpdate.carPlayRunOn`) is carried with the position it was given for:
+/// along the route from a matched one, along its course from a raw one off the route; the session
+/// decides which may be carried on at all. `source` (`NavigationSessionUpdate.carPlaySource`)
+/// describes either.
 func navOSSCarPlayPublishedPosition(
   matchedCoordinate: NavigationCoordinate?,
   rawCoordinate: NavigationCoordinate?,
@@ -365,7 +376,7 @@ func navOSSCarPlayPublishedPosition(
     // instead of snapping to due north.
     courseDegrees: matchedCourseDegrees ?? rawCourseDegrees ?? fallback?.courseDegrees,
     speedMetersPerSecond: speedMetersPerSecond,
-    runOn: matchedCoordinate == nil ? nil : runOn,
+    runOn: runOn,
     source: source
   )
 }
@@ -625,6 +636,26 @@ struct NavigationSnapshot: Equatable, Sendable {
   /// loop, a parkade spiral) and nothing else tells them apart: its matched position is then a
   /// placement, not an identification, and nothing is guided or saved from it.
   var isPassConfirmed = true
+  /// Capture time of the real fix behind this snapshot, in seconds since the reference date: when
+  /// its raw position, accuracy, speed and course were measured, never when the snapshot was made
+  /// or read. `nil` when dead-reckoned, without a fix, and for untimed (replay) input.
+  var fixTimestamp: TimeInterval? = nil
+  /// Off the route, the capture time of the fix that put the vehicle off it; `nil` on the route
+  /// and for untimed input. See `withdrawsRouteGuidance`.
+  var offRouteSince: TimeInterval? = nil
+}
+
+extension NavigationSnapshot {
+  /// Off the route for `navigationOffRouteGuidanceSeconds` or longer by the fixes' own time: the
+  /// route it left no longer guides the trip (no maneuver, distances, lanes or estimate from it)
+  /// until the vehicle is matched on a route again. A departure confirmed on an untimed fix never
+  /// outlasts it.
+  var withdrawsRouteGuidance: Bool {
+    guard phase == .tracking, isOffRoute, let offRouteSince, let fixTimestamp else {
+      return false
+    }
+    return fixTimestamp - offRouteSince >= navigationOffRouteGuidanceSeconds
+  }
 }
 
 /// Where a trip had got to, for resuming it after a relaunch: the state of the last accepted
@@ -738,6 +769,9 @@ final class NavigationCore {
   /// The held first fix of a jump (invariant 4): where it matched and when it was captured.
   private var heldJump: (alongMeters: Double, timestamp: TimeInterval?)?
   private var isOffRoute = false
+  /// While off the route, the capture time of the fix that put the vehicle off it (see
+  /// `NavigationSnapshot.offRouteSince`).
+  private var offRouteSince: TimeInterval?
   /// Whether the latest real fix was accepted. Dead reckoning extrapolates only from one that
   /// was, using the anchor's own time and speed.
   private var isLatestFixAccepted = false
@@ -811,6 +845,20 @@ final class NavigationCore {
       route.nearbyDistanceMeters(to: coordinate) ?? route.scannedDistanceMeters(to: coordinate),
       navigationDistanceMeters(from: coordinate, to: route.destination)
     )
+  }
+
+  /// Whether a fix at `coordinate` with `accuracyMeters` is off the road along all of the route:
+  /// further than the off-route distance plus its accuracy from every part of it, so it fits no
+  /// pass, not even a later one the matcher would hold as a jump. From the grid around the fix,
+  /// so it costs the same however long the route is. `false` without a route.
+  func isClearOfRoute(_ coordinate: NavigationCoordinate, accuracyMeters: Double) -> Bool {
+    guard let route, coordinate.isValid, accuracyMeters.isFinite, accuracyMeters >= 0 else {
+      return false
+    }
+    let fitsMeters = offRouteDistanceThresholdMeters + accuracyMeters
+    return !route.segmentIndices(near: coordinate, radiusMeters: fitsMeters).contains {
+      route.project(coordinate, ontoSegment: $0).distanceMeters <= fitsMeters
+    }
   }
 
   /// What a later `setRoute(_:resume:)` needs to carry on from here. `nil` before the first
@@ -1026,7 +1074,8 @@ final class NavigationCore {
         routeVersion: routeVersion,
         sequence: sequence,
         speedMetersPerSecond: sample.speedMetersPerSecond,
-        rawCourseDegrees: sample.trustworthyCourseDegrees
+        rawCourseDegrees: sample.trustworthyCourseDegrees,
+        fixTimestamp: sample.timestamp
       )
       return snapshot
     }
@@ -1139,7 +1188,8 @@ final class NavigationCore {
         routeProgress: 1,
         routeVersion: routeVersion,
         sequence: sequence,
-        speedMetersPerSecond: sample.speedMetersPerSecond
+        speedMetersPerSecond: sample.speedMetersPerSecond,
+        fixTimestamp: sample.timestamp
       )
       return snapshot
     }
@@ -1213,6 +1263,7 @@ final class NavigationCore {
       // fix still counts towards recovery, so the fix that confirms it recovers at once.
       if recoverySampleCount >= onRouteRecoverySampleCount, !isHeldJump, !isDepartureSample {
         isOffRoute = false
+        offRouteSince = nil
         recoverySampleCount = 0
       }
     } else {
@@ -1232,6 +1283,7 @@ final class NavigationCore {
       if departureSampleCount >= offRouteConfirmationSampleCount {
         departureSampleCount = 0
         isOffRoute = true
+        offRouteSince = sample.timestamp
       }
     }
 
@@ -1276,6 +1328,7 @@ final class NavigationCore {
       departureSampleCount = 0
       hasArrived = true
       isOffRoute = false
+      offRouteSince = nil
       recoverySampleCount = 0
       fixProgress = 1
       snapshot = NavigationSnapshot(
@@ -1289,7 +1342,8 @@ final class NavigationCore {
         routeProgress: 1,
         routeVersion: routeVersion,
         sequence: sequence,
-        speedMetersPerSecond: sample.speedMetersPerSecond
+        speedMetersPerSecond: sample.speedMetersPerSecond,
+        fixTimestamp: sample.timestamp
       )
       return snapshot
     }
@@ -1366,7 +1420,9 @@ final class NavigationCore {
         : isOffRoute || isAcquiring ? nil : provisionalGeometrySegmentIndex,
       speedMetersPerSecond: sample.speedMetersPerSecond,
       rawCourseDegrees: sample.trustworthyCourseDegrees,
-      isPassConfirmed: !requiresPassConfirmation
+      isPassConfirmed: !requiresPassConfirmation,
+      fixTimestamp: sample.timestamp,
+      offRouteSince: isOffRoute ? offRouteSince : nil
     )
     fixProgress = routeProgress
     lastRealSnapshot = snapshot
@@ -1451,6 +1507,7 @@ final class NavigationCore {
     isLatestFixAccepted = false
     latestFixTimestamp = nil
     isOffRoute = false
+    offRouteSince = nil
     progressHighWaterMark = 0
     recoverySampleCount = 0
     hasMatchedRoute = false

@@ -5,7 +5,7 @@
   },
   "build": {
     "base": {
-      "node": "24.18.0"
+      "node": "24.24.0"
     },
     "development": {
       "developmentClient": true,

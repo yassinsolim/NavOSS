@@ -17,7 +17,7 @@ class DriveSimulationTest {
 
   @Test
   fun `drives each step at its own speed, heading along the route`() {
-    val simulation = DriveSimulation.fromTrip(trip)!!
+    val simulation = DriveSimulation.fromTrip(JSONObject(trip))!!
     val first = JSONObject(simulation.next(1.0, 1_000)!!)
     assertEquals(5.56, first.getDouble("speedMetersPerSecond"), 0.01)
     assertEquals(0.0, first.getDouble("courseDegrees"), 0.01)
@@ -31,7 +31,7 @@ class DriveSimulationTest {
 
   @Test
   fun `waits at the destination, then stops`() {
-    val simulation = DriveSimulation.fromTrip(trip)!!
+    val simulation = DriveSimulation.fromTrip(JSONObject(trip))!!
     var last: JSONObject? = null
     var fixes = 0
     while (true) {
@@ -47,7 +47,7 @@ class DriveSimulationTest {
 
   @Test
   fun `a trip without geometry cannot be simulated`() {
-    assertNull(DriveSimulation.fromTrip("""{"geometry":[{"latitude":51.0,"longitude":-114.0}],"steps":[]}"""))
+    assertNull(DriveSimulation.fromTrip(JSONObject("""{"geometry":[{"latitude":51.0,"longitude":-114.0}],"steps":[]}""")))
   }
 
   @Test

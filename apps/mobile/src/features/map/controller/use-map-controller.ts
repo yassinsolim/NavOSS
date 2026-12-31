@@ -291,6 +291,8 @@ export function useMapController() {
   const [isOfflineMapsVisible, setIsOfflineMapsVisible] = useState(false);
   // Measured height of the maneuver banner; it grows when an instruction wraps.
   const [guidanceBannerHeight, setGuidanceBannerHeight] = useState(GUIDANCE_BANNER_HEIGHT);
+  // The map view's size as laid out (`onMapLayout`); undefined until it has been measured.
+  const [mapSize, setMapSize] = useState<{ height: number; width: number }>();
   // Where the driver left the route preview sheet, kept across the re-plan that remounts it.
   const [previewDetent, setPreviewDetent] = useState<number>();
 
@@ -400,10 +402,13 @@ export function useMapController() {
   const routeIsIdle = routeState.type === 'idle';
 
   const session = useNavigationSession({
-    onFix: location.setNavigationFix,
+    // A simulated drive's fixes are not where the phone is (Android: each snapshot says so).
+    onFix: (snapshot) => {
+      location.setNavigationFix(snapshot);
+    },
     onTripEnded: (reason) => {
       setIsIdleCameraFollowing(true);
-      const ended = tripEndNotice(reason, IS_ANDROID ? 'android' : 'ios');
+      const ended = tripEndNotice(reason);
       if (ended !== undefined) tripEndNoticeIdRef.current = showNotice(ended);
     },
     // A route still being planned here would replace the trip on screen when it arrived.
@@ -1581,6 +1586,7 @@ export function useMapController() {
     routeState.type === 'navigating'
       ? pausedTripBanner({
           matchStatus: vehicleMatchStatus,
+          rerouteDeclined: navigationSnapshot?.rerouteDeclined === true,
           resuming: resumingTrip,
           tripPause: navigationSnapshot?.tripPause,
         })
@@ -1746,6 +1752,11 @@ export function useMapController() {
       void handleLocate();
     }),
     onMapError: useStableCallback(setMapError),
+    onMapLayout: useStableCallback((size: { height: number; width: number }) => {
+      setMapSize((current) =>
+        current?.height === size.height && current.width === size.width ? current : size,
+      );
+    }),
     onMapLongPress: useStableCallback(handleMapLongPress),
     onMapPress: useStableCallback((point: [number, number], coordinate: Coordinate) => {
       void handleMapPress(point, coordinate);
@@ -1795,8 +1806,8 @@ export function useMapController() {
       routeState.type === 'navigating'
         ? guidanceCameraPadding(metrics)
         : (idleCameraPadding(metrics) ?? { bottom: 0, left: 0, right: 0, top: 0 }),
-    // The map fills the window.
-    size: { height: windowHeight, width: windowWidth },
+    // The map view as measured; until then the window, which it fills.
+    size: mapSize ?? { height: windowHeight, width: windowWidth },
     onRecenter: () => {
       if (routeState.type === 'navigating') {
         stable.recenter();
@@ -1980,8 +1991,8 @@ export function useMapController() {
     },
     onClosePlace: handleClosePlace,
     onDismissNotice: () => {
-      // Dismissing the transient notice also cancels its timer (always the case on iOS, which
-      // shows no persistent notice), as before notices had slots.
+      // Dismissing the transient notice also cancels its timer (always the case without a
+      // persistent notice), as before notices had slots.
       if (noticeSlots.persistent === undefined) clearTimeout(noticeTimeoutRef.current);
       const visible = visibleNotice(noticeSlots);
       if (visible !== undefined && visible.id === tripEndNoticeIdRef.current) {
@@ -1996,6 +2007,7 @@ export function useMapController() {
     onFindParking: handleFindParking,
     onFinishArrival: handleFinishArrival,
     onMapError: stable.onMapError,
+    onMapLayout: stable.onMapLayout,
     onMapLongPress: stable.onMapLongPress,
     onMapPress: stable.onMapPress,
     onRegionDidChange: stable.onRegionDidChange,

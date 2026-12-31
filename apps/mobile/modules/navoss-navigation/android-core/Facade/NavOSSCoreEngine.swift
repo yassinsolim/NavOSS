@@ -168,7 +168,7 @@ public final class NavOSSCoreEngine: @unchecked Sendable {
       throw NavOSSCoreError.invalidJSON(error)
     }
     do {
-      try engine.startNavigation(record.trip)
+      try engine.startNavigation(record.trip, simulated: record.simulated)
     } catch {
       throw NavOSSCoreError.from(error)
     }
