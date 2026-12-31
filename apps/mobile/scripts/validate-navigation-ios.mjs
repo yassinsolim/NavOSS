@@ -247,7 +247,9 @@ async function setLocationPrivacy(action) {
       { timeoutMs: 30_000 },
     ).catch(() => undefined);
     await run('xcrun', ['simctl', 'boot', simulatorId], { timeoutMs: 30_000 });
-    await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], { timeoutMs: 120_000 });
+    // A boot on a busy hosted runner can take minutes: the nightly run 53050906530 hit this
+    // cap after a 15-minute cold build while the runner was still shedding its load.
+    await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], { timeoutMs: 300_000 });
     await run('xcrun', command, { timeoutMs: 30_000 });
   }
   if (action === 'grant') {
@@ -268,7 +270,7 @@ async function installSimulatorApp() {
       () => undefined,
     );
     await run('xcrun', ['simctl', 'boot', simulatorId], { timeoutMs: 30_000 });
-    await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], { timeoutMs: 120_000 });
+    await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], { timeoutMs: 300_000 });
     await run('xcrun', command, { timeoutMs: 60_000 });
   }
 }
@@ -315,7 +317,7 @@ async function runMaestroFlow(flowPath, logPath, timeoutMs) {
       timeoutMs: 30_000,
     }).catch(() => undefined);
     await run('xcrun', ['simctl', 'boot', simulatorId], { timeoutMs: 30_000 });
-    await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], { timeoutMs: 120_000 });
+    await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], { timeoutMs: 300_000 });
     await run('xcrun', ['simctl', 'launch', simulatorId, 'org.navoss.mobile'], {
       timeoutMs: 30_000,
     });
@@ -328,7 +330,7 @@ async function runMaestroFlow(flowPath, logPath, timeoutMs) {
 const carPlayMapFrames = {};
 const carPlayProofCaptures = [];
 
-async function waitForCarPlayScenarioReady(name, scenario, outputPath, timeoutMs = 120_000) {
+async function waitForCarPlayScenarioReady(name, scenario, outputPath, timeoutMs = 300_000) {
   const token = `NAVOSS_CARPLAY_VISUAL_READY ${scenario}`;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -385,14 +387,15 @@ async function launchCarPlayScenario(name, scenario, appearance, extraEnvironmen
         ...extraEnvironment,
       },
       logPath: join(logsDirectory, 'carplay.log'),
-      // The first launch on a newly created hosted-runner simulator can exceed 30 s.
-      timeoutMs: 120_000,
+      // The first launch on a newly created hosted-runner simulator can exceed 30 s, and on a
+      // busy runner (run 53050906530) much longer: give the whole scenario launch the budget.
+      timeoutMs: 300_000,
     },
   );
   return outputPath;
 }
 
-async function captureCarPlayScenario(name, scenario, appearance, readyTimeoutMs = 120_000) {
+async function captureCarPlayScenario(name, scenario, appearance, readyTimeoutMs = 300_000) {
   const outputPath = await launchCarPlayScenario(name, scenario, appearance);
   carPlayMapFrames[`${name}.png`] = await waitForCarPlayScenarioReady(
     name,
@@ -416,7 +419,7 @@ function readCarPlayProofOutput(output) {
   };
 }
 
-async function waitForCarPlayProofState(outputPath, predicate, checkpoint, timeoutMs = 120_000) {
+async function waitForCarPlayProofState(outputPath, predicate, checkpoint, timeoutMs = 300_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const observed = readCarPlayProofOutput(await readFile(outputPath, 'utf8').catch(() => ''));
@@ -687,7 +690,11 @@ try {
     await phase('native-tests', async () => {
       await run('corepack', ['pnpm', '--filter', '@navoss/mobile', 'test:native:ios'], {
         logPath: join(logsDirectory, 'native-tests.log'),
-        timeoutMs: 180_000,
+        // The full suite compiles for about two minutes and runs for more than three on a
+        // loaded macos-26 runner (the generated-route invariants alone take over 30 s), so
+        // the whole thing no longer fits in three minutes: nightly run 53050906530 was
+        // killed here with 446 cases green and most suites never reached.
+        timeoutMs: 600_000,
       });
     });
   }
@@ -781,7 +788,7 @@ try {
       await run('xcrun', ['simctl', 'boot', simulatorId], { timeoutMs: 30_000 }).catch(
         () => undefined,
       );
-      await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], { timeoutMs: 120_000 });
+      await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], { timeoutMs: 300_000 });
     },
     { critical: true },
   );
@@ -795,7 +802,7 @@ try {
         }).catch(() => undefined);
         await run('xcrun', ['simctl', 'boot', simulatorId], { timeoutMs: 30_000 });
         await run('xcrun', ['simctl', 'bootstatus', simulatorId, '-b'], {
-          timeoutMs: 120_000,
+          timeoutMs: 300_000,
         });
         await resetSimulatorApp();
         await setLocationPrivacy('reset');
@@ -1057,7 +1064,9 @@ try {
       ],
       {
         logPath: join(logsDirectory, 'pixel-validation.log'),
-        timeoutMs: 120_000,
+        // Every screenshot of the run is analyzed at once; on a loaded runner that grows
+        // past two minutes (dec25 run timed out here at 30 s for one screenshot alone).
+        timeoutMs: 300_000,
       },
     );
     const metrics = JSON.parse(result.stdout);
