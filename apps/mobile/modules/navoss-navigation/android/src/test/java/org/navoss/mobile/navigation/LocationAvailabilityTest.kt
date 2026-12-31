@@ -26,7 +26,6 @@ class LocationAvailabilityTest {
   }
 
   @Test
-  @Test
   fun `last-known fix filtering enforces age and accuracy bounds`() {
     val now = 1_000_000L
     assertTrue(isUsableLastKnown(timeMs = now - 5_000L, accuracyMeters = 12f, nowMs = now, maxAgeMs = 15_000L, requiredAccuracyMeters = 100.0))
