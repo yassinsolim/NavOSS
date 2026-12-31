@@ -582,7 +582,7 @@ function locationWithRegion(
   const isAmbiguous =
     category === 'address' ||
     category === 'street' ||
-    result.address?.country_code?.toLowerCase() !== 'ca';
+    (result.address?.country_code?.toLowerCase() ?? 'ca') !== 'ca';
   return isAmbiguous &&
     location.subtitle !== '' &&
     !normalizeSearchText(location.subtitle).endsWith(normalizeSearchText(region))
