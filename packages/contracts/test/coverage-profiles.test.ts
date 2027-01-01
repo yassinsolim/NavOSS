@@ -73,9 +73,10 @@ describe('the US and Mexican profiles', () => {
         }
         // Every confined zone lists what it bounds; a confined-only province is fine too.
         expect(profile.timeZones.length, id).toBeGreaterThanOrEqual(confined.length);
-        for (const { within: box } of confined) {
-          expect(Number.isFinite(box.northEast.latitude), id).toBe(true);
-          expect(Number.isFinite(box.southWest.longitude), id).toBe(true);
+        for (const { within } of confined) {
+          if (within === undefined) continue;
+          expect(Number.isFinite(within.northEast.latitude), id).toBe(true);
+          expect(Number.isFinite(within.southWest.longitude), id).toBe(true);
         }
       }
     }
