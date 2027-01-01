@@ -6,7 +6,7 @@ It excludes development-only and optional packages, downloaded map/routing data,
 native build-tool dependencies, and external services. Those components retain
 their own licenses and attribution requirements.
 
-Lockfile SHA-256: `758c6bc855c2a7f016878812254c1b987637121abec02a1d578689933b51731d`
+Lockfile SHA-256: `d6d0b90da33e0d0138d1975b8439745c337514377775dabd54628790b4cc37d7`
 
 Regenerate with:
 
@@ -236,7 +236,7 @@ corepack pnpm licenses:generate
 - `@fastify/forwarded` - `3.0.1` - <https://github.com/fastify/forwarded#readme>
 - `@fastify/merge-json-schemas` - `0.2.1` - <https://github.com/fastify/merge-json-schemas#readme>
 - `@fastify/proxy-addr` - `5.1.0` - <https://github.com/fastify/proxy-addr#readme>
-- `@fastify/swagger` - `9.9.5` - <https://github.com/fastify/fastify-swagger#readme>
+- `@fastify/swagger` - `9.10.0` - <https://github.com/fastify/fastify-swagger#readme>
 - `@jest/schemas` - `29.6.3` - <https://github.com/jestjs/jest#readme>
 - `@jest/types` - `29.6.3` - <https://github.com/jestjs/jest#readme>
 - `@jridgewell/gen-mapping` - `0.3.13` - <https://github.com/jridgewell/sourcemaps/tree/main/packages/gen-mapping>
@@ -412,7 +412,7 @@ corepack pnpm licenses:generate
 - `fast-deep-equal` - `3.1.3` - <https://github.com/epoberezkin/fast-deep-equal#readme>
 - `fast-json-stringify` - `7.0.1` - <https://github.com/fastify/fast-json-stringify#readme>
 - `fast-querystring` - `1.1.2` - <https://github.com/anonrig/fast-querystring#readme>
-- `fastify` - `5.12.8` - <https://fastify.dev/>
+- `fastify` - `5.12.10` - <https://fastify.dev/>
 - `fastify-plugin` - `6.0.0` - <https://github.com/fastify/fastify-plugin#readme>
 - `fastify-type-provider-zod` - `7.0.0` - <https://github.com/turkerdev/fastify-type-provider-zod>
 - `fbjs` - `3.0.5` - <https://github.com/facebook/fbjs#readme>
