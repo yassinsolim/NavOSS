@@ -7,36 +7,42 @@ import {
   type GraphIdentity,
 } from '../../../infra/offline/manifest.mjs';
 import fixture from '../../../infra/offline/test/manifest-fixture.json' with { type: 'json' };
+import type { OfflineBundleManifest } from '../../../packages/contracts/src/offline-bundle.js';
+import { validateManifest } from '../../../infra/offline/tools.mjs';
 
+const data = { dataDate: '2026-11-11', osmTimestamp: '2026-11-11T21:22:47Z' };
 const SHA = (digit: string) => digit.repeat(64);
 const artifact = (digit: string, byteSize: number) => ({ byteSize, sha256: SHA(digit) });
 const graph: GraphIdentity = {
   graphId: SHA('a'),
+  dataDate: data.dataDate,
   routingEngineVersion: '3.9.1',
   tileFormat: 'valhalla-gph',
   tileFormatVersion: '3.9.1',
   speedProfileSha256: SHA('b'),
 };
-const data = { dataDate: '2026-11-11', osmTimestamp: '2026-11-11T21:22:47Z' };
 const resources: BuiltResources = {
   key: 'test',
   directory: '/unused',
-  file: { ...artifact('f', 1000), unpackedByteSize: 5000 },
+  file: artifact('f', 1000),
   unpackedByteSize: 5000,
 };
 
 const builtRegion = (id: string, name: string, shaDigit: string): BuiltRegion => {
   const fixtureRegion = fixture.regions[0];
   if (fixtureRegion === undefined) throw new Error('Missing region fixture');
+  // The JSON import widens the fixture's literal types; the fixture is validated below.
+  const region = validateManifest(fixture as unknown as OfflineBundleManifest).regions[0];
+  if (!region) throw new Error('Fixture is not a valid manifest');
   return {
     feature: {
       type: 'Feature',
-      geometry: fixtureRegion.polygon,
+      geometry: region.polygon,
       properties: {
         id,
         name,
-        bounds: fixtureRegion.bounds,
-        overlapMeters: fixtureRegion.overlapMeters,
+        bounds: region.bounds,
+        overlapMeters: region.overlapMeters,
         bulk: false,
       },
     },
