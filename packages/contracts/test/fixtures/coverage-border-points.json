@@ -1,7 +1,7 @@
 {
   "source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Digital_boundary_files/MapServer/0",
   "licenseUrl": "https://open.canada.ca/en/open-government-licence-canada",
-  "description": "Public city anchors, islands, shorelines and points on each side of the source province and territory boundaries, with the province each lies in by geography (null: outside Canada). Points near a border are at least 300 m from the simplified boundary. No route results.",
+  "description": "Public city anchors, islands, shorelines and points on each side of the source province, territory and state boundaries, with the province or state each lies in by geography (null: outside every registered country). Points near a border are at least 300 m from the simplified boundary. No route results.",
   "cases": [
     {
       "id": "calgary",
@@ -137,7 +137,7 @@
         "latitude": 48.98,
         "longitude": -112
       },
-      "provinceId": null
+      "provinceId": "montana"
     },
     {
       "id": "bc-north-inside",
@@ -169,7 +169,7 @@
         "latitude": 48.98,
         "longitude": -122.75
       },
-      "provinceId": null
+      "provinceId": "washington"
     },
     {
       "id": "point-roberts-outside",
@@ -177,7 +177,7 @@
         "latitude": 48.985,
         "longitude": -123.052
       },
-      "provinceId": null
+      "provinceId": "washington"
     },
     {
       "id": "san-juan-island-outside",
@@ -185,7 +185,7 @@
         "latitude": 48.5343,
         "longitude": -123.0171
       },
-      "provinceId": null
+      "provinceId": "washington"
     },
     {
       "id": "port-angeles-outside",
@@ -193,7 +193,7 @@
         "latitude": 48.1181,
         "longitude": -123.4307
       },
-      "provinceId": null
+      "provinceId": "washington"
     },
     {
       "id": "seattle-outside",
@@ -201,7 +201,7 @@
         "latitude": 47.6062,
         "longitude": -122.3321
       },
-      "provinceId": null
+      "provinceId": "washington"
     },
     {
       "id": "stewart-bc-inside",
@@ -217,7 +217,7 @@
         "latitude": 55.9177,
         "longitude": -130.0241
       },
-      "provinceId": null
+      "provinceId": "alaska"
     },
     {
       "id": "toronto",
@@ -321,7 +321,7 @@
         "latitude": 58,
         "longitude": -133.089483
       },
-      "provinceId": null
+      "provinceId": "alaska"
     },
     {
       "id": "bc-nwt-north-inside",
@@ -465,7 +465,7 @@
         "latitude": 42.3314,
         "longitude": -83.0458
       },
-      "provinceId": null
+      "provinceId": "michigan"
     },
     {
       "id": "windsor-riverside",
@@ -481,7 +481,7 @@
         "latitude": 42.342,
         "longitude": -82.98
       },
-      "provinceId": null
+      "provinceId": "michigan"
     },
     {
       "id": "sault-ste-marie-on",
@@ -497,7 +497,7 @@
         "latitude": 46.4953,
         "longitude": -84.3453
       },
-      "provinceId": null
+      "provinceId": "michigan"
     },
     {
       "id": "niagara-falls-on",
@@ -513,7 +513,7 @@
         "latitude": 43.0962,
         "longitude": -79.0377
       },
-      "provinceId": null
+      "provinceId": "new-york"
     },
     {
       "id": "cobourg-lake-ontario-shore",
@@ -529,7 +529,7 @@
         "latitude": 43.35,
         "longitude": -78
       },
-      "provinceId": null
+      "provinceId": "new-york"
     },
     {
       "id": "port-stanley-lake-erie-shore",
@@ -545,7 +545,7 @@
         "latitude": 42.15,
         "longitude": -81
       },
-      "provinceId": null
+      "provinceId": "ohio"
     },
     {
       "id": "marathon-lake-superior-shore",
@@ -561,7 +561,7 @@
         "latitude": 47.3,
         "longitude": -87
       },
-      "provinceId": null
+      "provinceId": "michigan"
     },
     {
       "id": "southampton-lake-huron-shore",
@@ -577,7 +577,7 @@
         "latitude": 44.6,
         "longitude": -82.9
       },
-      "provinceId": null
+      "provinceId": "michigan"
     },
     {
       "id": "manitoulin-island",
@@ -617,7 +617,7 @@
         "latitude": 41.6,
         "longitude": -82.7
       },
-      "provinceId": null
+      "provinceId": "ohio"
     },
     {
       "id": "drummond-island-mi",
@@ -625,7 +625,7 @@
         "latitude": 46,
         "longitude": -83.7
       },
-      "provinceId": null
+      "provinceId": "michigan"
     },
     {
       "id": "isle-royale-mi",
@@ -633,7 +633,7 @@
         "latitude": 48,
         "longitude": -88.9
       },
-      "provinceId": null
+      "provinceId": "michigan"
     },
     {
       "id": "montreal",
@@ -841,7 +841,7 @@
         "latitude": 58.3019,
         "longitude": -134.4197
       },
-      "provinceId": null
+      "provinceId": "alaska"
     }
   ]
 }

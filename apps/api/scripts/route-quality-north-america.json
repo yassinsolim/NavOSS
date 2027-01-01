@@ -1,0 +1,2529 @@
+{
+  "benchmarkId": "north-america-202",
+  "description": "202 directed public-anchor routes for the United States and Mexico: one corridor inside every state (the single-state route check-coverage.sh runs), and cross-border and interstate routes. Run it with the Canada matrix for a North America graph. Except where a note says otherwise, ranges are 12% around the distances the public FOSSGIS Valhalla server (https://valhalla1.openstreetmap.de) answered for these anchors on 2026-12-26: review gates against a wrong or broken graph, not verified distances. City anchors are street points nearest the OpenStreetMap place, not verified entrances. Requires a server that declares every area on the route.",
+  "expectedCaseCount": 202,
+  "licenseUrl": "https://www.openstreetmap.org/copyright",
+  "routePath": "/v2/routes",
+  "anchors": {
+    "birmingham-alabama": {
+      "coordinate": {
+        "latitude": 33.5186,
+        "longitude": -86.8104
+      },
+      "label": "Birmingham, Alabama downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/33.5186/-86.8104"
+    },
+    "montgomery-alabama": {
+      "coordinate": {
+        "latitude": 32.37751,
+        "longitude": -86.30914
+      },
+      "label": "Montgomery, Alabama street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/32.37751/-86.30914"
+    },
+    "anchorage-alaska": {
+      "coordinate": {
+        "latitude": 61.2176,
+        "longitude": -149.8953
+      },
+      "label": "Anchorage, Alaska downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/61.2176/-149.8953"
+    },
+    "wasilla-alaska": {
+      "coordinate": {
+        "latitude": 61.58227,
+        "longitude": -149.44256
+      },
+      "label": "Wasilla, Alaska street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/61.58227/-149.44256"
+    },
+    "phoenix-arizona": {
+      "coordinate": {
+        "latitude": 33.4484,
+        "longitude": -112.074
+      },
+      "label": "Phoenix, Arizona downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/33.4484/-112.074"
+    },
+    "tucson-arizona": {
+      "coordinate": {
+        "latitude": 32.22311,
+        "longitude": -110.97495
+      },
+      "label": "Tucson, Arizona street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/32.22311/-110.97495"
+    },
+    "little-rock-arkansas": {
+      "coordinate": {
+        "latitude": 34.7465,
+        "longitude": -92.2896
+      },
+      "label": "Little Rock, Arkansas downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/34.7465/-92.2896"
+    },
+    "hot-springs-arkansas": {
+      "coordinate": {
+        "latitude": 34.50372,
+        "longitude": -93.05527
+      },
+      "label": "Hot Springs, Arkansas street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/34.50372/-93.05527"
+    },
+    "los-angeles-california": {
+      "coordinate": {
+        "latitude": 34.0537,
+        "longitude": -118.2428
+      },
+      "label": "Los Angeles, California downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/34.0537/-118.2428"
+    },
+    "san-diego-california": {
+      "coordinate": {
+        "latitude": 32.71571,
+        "longitude": -117.16379
+      },
+      "label": "San Diego, California street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/32.71571/-117.16379"
+    },
+    "denver-colorado": {
+      "coordinate": {
+        "latitude": 39.7392,
+        "longitude": -104.9903
+      },
+      "label": "Denver, Colorado downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.7392/-104.9903"
+    },
+    "colorado-springs-colorado": {
+      "coordinate": {
+        "latitude": 38.83391,
+        "longitude": -104.82535
+      },
+      "label": "Colorado Springs, Colorado street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.83391/-104.82535"
+    },
+    "hartford-connecticut": {
+      "coordinate": {
+        "latitude": 41.7658,
+        "longitude": -72.6734
+      },
+      "label": "Hartford, Connecticut downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.7658/-72.6734"
+    },
+    "new-haven-connecticut": {
+      "coordinate": {
+        "latitude": 41.30853,
+        "longitude": -72.92481
+      },
+      "label": "New Haven, Connecticut street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.30853/-72.92481"
+    },
+    "wilmington-delaware": {
+      "coordinate": {
+        "latitude": 39.7459,
+        "longitude": -75.5466
+      },
+      "label": "Wilmington, Delaware downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.7459/-75.5466"
+    },
+    "dover-delaware": {
+      "coordinate": {
+        "latitude": 39.15814,
+        "longitude": -75.52435
+      },
+      "label": "Dover, Delaware street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.15814/-75.52435"
+    },
+    "washington-district-of-columbia": {
+      "coordinate": {
+        "latitude": 38.9007,
+        "longitude": -77.0365
+      },
+      "label": "Washington, District of Columbia downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.9007/-77.0365"
+    },
+    "georgetown-district-of-columbia": {
+      "coordinate": {
+        "latitude": 38.90547,
+        "longitude": -77.0631
+      },
+      "label": "Georgetown, District of Columbia street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.90547/-77.0631"
+    },
+    "miami-florida": {
+      "coordinate": {
+        "latitude": 25.7743,
+        "longitude": -80.1937
+      },
+      "label": "Miami, Florida downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/25.7743/-80.1937"
+    },
+    "orlando-florida": {
+      "coordinate": {
+        "latitude": 28.54212,
+        "longitude": -81.37905
+      },
+      "label": "Orlando, Florida street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/28.54212/-81.37905"
+    },
+    "atlanta-georgia": {
+      "coordinate": {
+        "latitude": 33.749,
+        "longitude": -84.388
+      },
+      "label": "Atlanta, Georgia downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/33.749/-84.388"
+    },
+    "macon-georgia": {
+      "coordinate": {
+        "latitude": 32.84071,
+        "longitude": -83.63239
+      },
+      "label": "Macon, Georgia street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/32.84071/-83.63239"
+    },
+    "honolulu-hawaii": {
+      "coordinate": {
+        "latitude": 21.3069,
+        "longitude": -157.8583
+      },
+      "label": "Honolulu, Hawaii downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/21.3069/-157.8583"
+    },
+    "kailua-hawaii": {
+      "coordinate": {
+        "latitude": 21.39252,
+        "longitude": -157.73943
+      },
+      "label": "Kailua, Hawaii street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/21.39252/-157.73943"
+    },
+    "boise-idaho": {
+      "coordinate": {
+        "latitude": 43.615,
+        "longitude": -116.2023
+      },
+      "label": "Boise, Idaho downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/43.615/-116.2023"
+    },
+    "twin-falls-idaho": {
+      "coordinate": {
+        "latitude": 42.55586,
+        "longitude": -114.47007
+      },
+      "label": "Twin Falls, Idaho street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.55586/-114.47007"
+    },
+    "chicago-illinois": {
+      "coordinate": {
+        "latitude": 41.8781,
+        "longitude": -87.6298
+      },
+      "label": "Chicago, Illinois downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.8781/-87.6298"
+    },
+    "springfield-illinois": {
+      "coordinate": {
+        "latitude": 39.79881,
+        "longitude": -89.64396
+      },
+      "label": "Springfield, Illinois street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.79881/-89.64396"
+    },
+    "indianapolis-indiana": {
+      "coordinate": {
+        "latitude": 39.7684,
+        "longitude": -86.1581
+      },
+      "label": "Indianapolis, Indiana downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.7684/-86.1581"
+    },
+    "bloomington-indiana": {
+      "coordinate": {
+        "latitude": 39.1666,
+        "longitude": -86.53429
+      },
+      "label": "Bloomington, Indiana street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.1666/-86.53429"
+    },
+    "des-moines-iowa": {
+      "coordinate": {
+        "latitude": 41.5868,
+        "longitude": -93.625
+      },
+      "label": "Des Moines, Iowa downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.5868/-93.625"
+    },
+    "ames-iowa": {
+      "coordinate": {
+        "latitude": 42.02676,
+        "longitude": -93.61692
+      },
+      "label": "Ames, Iowa street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.02676/-93.61692"
+    },
+    "wichita-kansas": {
+      "coordinate": {
+        "latitude": 37.6872,
+        "longitude": -97.3301
+      },
+      "label": "Wichita, Kansas downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/37.6872/-97.3301"
+    },
+    "topeka-kansas": {
+      "coordinate": {
+        "latitude": 39.049,
+        "longitude": -95.67756
+      },
+      "label": "Topeka, Kansas street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.049/-95.67756"
+    },
+    "louisville-kentucky": {
+      "coordinate": {
+        "latitude": 38.2527,
+        "longitude": -85.7585
+      },
+      "label": "Louisville, Kentucky downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.2527/-85.7585"
+    },
+    "lexington-kentucky": {
+      "coordinate": {
+        "latitude": 38.04642,
+        "longitude": -84.49708
+      },
+      "label": "Lexington, Kentucky street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.04642/-84.49708"
+    },
+    "new-orleans-louisiana": {
+      "coordinate": {
+        "latitude": 29.9511,
+        "longitude": -90.0715
+      },
+      "label": "New Orleans, Louisiana downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/29.9511/-90.0715"
+    },
+    "baton-rouge-louisiana": {
+      "coordinate": {
+        "latitude": 30.44935,
+        "longitude": -91.18696
+      },
+      "label": "Baton Rouge, Louisiana street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/30.44935/-91.18696"
+    },
+    "portland-maine": {
+      "coordinate": {
+        "latitude": 43.6591,
+        "longitude": -70.2568
+      },
+      "label": "Portland, Maine downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/43.6591/-70.2568"
+    },
+    "bangor-maine": {
+      "coordinate": {
+        "latitude": 44.80161,
+        "longitude": -68.77133
+      },
+      "label": "Bangor, Maine street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/44.80161/-68.77133"
+    },
+    "baltimore-maryland": {
+      "coordinate": {
+        "latitude": 39.2904,
+        "longitude": -76.6122
+      },
+      "label": "Baltimore, Maryland downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.2904/-76.6122"
+    },
+    "annapolis-maryland": {
+      "coordinate": {
+        "latitude": 38.97876,
+        "longitude": -76.49278
+      },
+      "label": "Annapolis, Maryland street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.97876/-76.49278"
+    },
+    "boston-massachusetts": {
+      "coordinate": {
+        "latitude": 42.3601,
+        "longitude": -71.0589
+      },
+      "label": "Boston, Massachusetts downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.3601/-71.0589"
+    },
+    "worcester-massachusetts": {
+      "coordinate": {
+        "latitude": 42.26248,
+        "longitude": -71.80155
+      },
+      "label": "Worcester, Massachusetts street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.26248/-71.80155"
+    },
+    "detroit-michigan": {
+      "coordinate": {
+        "latitude": 42.3314,
+        "longitude": -83.0458
+      },
+      "label": "Detroit, Michigan downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.3314/-83.0458"
+    },
+    "lansing-michigan": {
+      "coordinate": {
+        "latitude": 42.73382,
+        "longitude": -84.55389
+      },
+      "label": "Lansing, Michigan street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.73382/-84.55389"
+    },
+    "minneapolis-minnesota": {
+      "coordinate": {
+        "latitude": 44.9778,
+        "longitude": -93.265
+      },
+      "label": "Minneapolis, Minnesota downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/44.9778/-93.265"
+    },
+    "rochester-minnesota": {
+      "coordinate": {
+        "latitude": 44.02349,
+        "longitude": -92.46302
+      },
+      "label": "Rochester, Minnesota street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/44.02349/-92.46302"
+    },
+    "jackson-mississippi": {
+      "coordinate": {
+        "latitude": 32.2988,
+        "longitude": -90.1848
+      },
+      "label": "Jackson, Mississippi downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/32.2988/-90.1848"
+    },
+    "hattiesburg-mississippi": {
+      "coordinate": {
+        "latitude": 31.3271,
+        "longitude": -89.29032
+      },
+      "label": "Hattiesburg, Mississippi street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/31.3271/-89.29032"
+    },
+    "kansas-city-missouri": {
+      "coordinate": {
+        "latitude": 39.0997,
+        "longitude": -94.5786
+      },
+      "label": "Kansas City, Missouri downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.0997/-94.5786"
+    },
+    "columbia-missouri": {
+      "coordinate": {
+        "latitude": 38.95189,
+        "longitude": -92.33368
+      },
+      "label": "Columbia, Missouri street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.95189/-92.33368"
+    },
+    "billings-montana": {
+      "coordinate": {
+        "latitude": 45.7833,
+        "longitude": -108.5007
+      },
+      "label": "Billings, Montana downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/45.7833/-108.5007"
+    },
+    "bozeman-montana": {
+      "coordinate": {
+        "latitude": 45.6793,
+        "longitude": -111.04405
+      },
+      "label": "Bozeman, Montana street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/45.6793/-111.04405"
+    },
+    "omaha-nebraska": {
+      "coordinate": {
+        "latitude": 41.2565,
+        "longitude": -95.9345
+      },
+      "label": "Omaha, Nebraska downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.2565/-95.9345"
+    },
+    "lincoln-nebraska": {
+      "coordinate": {
+        "latitude": 40.80921,
+        "longitude": -96.70777
+      },
+      "label": "Lincoln, Nebraska street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/40.80921/-96.70777"
+    },
+    "las-vegas-nevada": {
+      "coordinate": {
+        "latitude": 36.1716,
+        "longitude": -115.1391
+      },
+      "label": "Las Vegas, Nevada downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/36.1716/-115.1391"
+    },
+    "mesquite-nevada": {
+      "coordinate": {
+        "latitude": 36.80377,
+        "longitude": -114.06707
+      },
+      "label": "Mesquite, Nevada street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/36.80377/-114.06707"
+    },
+    "manchester-new-hampshire": {
+      "coordinate": {
+        "latitude": 42.9956,
+        "longitude": -71.4548
+      },
+      "label": "Manchester, New Hampshire downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.9956/-71.4548"
+    },
+    "concord-new-hampshire": {
+      "coordinate": {
+        "latitude": 43.20743,
+        "longitude": -71.53759
+      },
+      "label": "Concord, New Hampshire street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/43.20743/-71.53759"
+    },
+    "newark-new-jersey": {
+      "coordinate": {
+        "latitude": 40.7357,
+        "longitude": -74.1724
+      },
+      "label": "Newark, New Jersey downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/40.7357/-74.1724"
+    },
+    "trenton-new-jersey": {
+      "coordinate": {
+        "latitude": 40.2203,
+        "longitude": -74.76589
+      },
+      "label": "Trenton, New Jersey street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/40.2203/-74.76589"
+    },
+    "albuquerque-new-mexico": {
+      "coordinate": {
+        "latitude": 35.0844,
+        "longitude": -106.6504
+      },
+      "label": "Albuquerque, New Mexico downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/35.0844/-106.6504"
+    },
+    "santa-fe-new-mexico": {
+      "coordinate": {
+        "latitude": 35.6875,
+        "longitude": -105.93799
+      },
+      "label": "Santa Fe, New Mexico street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/35.6875/-105.93799"
+    },
+    "new-york": {
+      "coordinate": {
+        "latitude": 40.7128,
+        "longitude": -74.006
+      },
+      "label": "New York, New York downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/40.7128/-74.006"
+    },
+    "albany-new-york": {
+      "coordinate": {
+        "latitude": 42.65107,
+        "longitude": -73.75505
+      },
+      "label": "Albany, New York street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.65107/-73.75505"
+    },
+    "charlotte-north-carolina": {
+      "coordinate": {
+        "latitude": 35.2271,
+        "longitude": -80.8431
+      },
+      "label": "Charlotte, North Carolina downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/35.2271/-80.8431"
+    },
+    "greensboro-north-carolina": {
+      "coordinate": {
+        "latitude": 36.07257,
+        "longitude": -79.79198
+      },
+      "label": "Greensboro, North Carolina street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/36.07257/-79.79198"
+    },
+    "fargo-north-dakota": {
+      "coordinate": {
+        "latitude": 46.8772,
+        "longitude": -96.7898
+      },
+      "label": "Fargo, North Dakota downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/46.8772/-96.7898"
+    },
+    "bismarck-north-dakota": {
+      "coordinate": {
+        "latitude": 46.80854,
+        "longitude": -100.78374
+      },
+      "label": "Bismarck, North Dakota street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/46.80854/-100.78374"
+    },
+    "columbus-ohio": {
+      "coordinate": {
+        "latitude": 39.9612,
+        "longitude": -82.9988
+      },
+      "label": "Columbus, Ohio downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.9612/-82.9988"
+    },
+    "dayton-ohio": {
+      "coordinate": {
+        "latitude": 39.75896,
+        "longitude": -84.19166
+      },
+      "label": "Dayton, Ohio street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.75896/-84.19166"
+    },
+    "oklahoma-city-oklahoma": {
+      "coordinate": {
+        "latitude": 35.4676,
+        "longitude": -97.5164
+      },
+      "label": "Oklahoma City, Oklahoma downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/35.4676/-97.5164"
+    },
+    "tulsa-oklahoma": {
+      "coordinate": {
+        "latitude": 36.15635,
+        "longitude": -95.99264
+      },
+      "label": "Tulsa, Oklahoma street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/36.15635/-95.99264"
+    },
+    "portland-oregon": {
+      "coordinate": {
+        "latitude": 45.5152,
+        "longitude": -122.6784
+      },
+      "label": "Portland, Oregon downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/45.5152/-122.6784"
+    },
+    "salem-oregon": {
+      "coordinate": {
+        "latitude": 44.9393,
+        "longitude": -123.0337
+      },
+      "label": "Salem, Oregon street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/44.9393/-123.0337"
+    },
+    "philadelphia-pennsylvania": {
+      "coordinate": {
+        "latitude": 39.9526,
+        "longitude": -75.1652
+      },
+      "label": "Philadelphia, Pennsylvania downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/39.9526/-75.1652"
+    },
+    "harrisburg-pennsylvania": {
+      "coordinate": {
+        "latitude": 40.26643,
+        "longitude": -76.8862
+      },
+      "label": "Harrisburg, Pennsylvania street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/40.26643/-76.8862"
+    },
+    "providence-rhode-island": {
+      "coordinate": {
+        "latitude": 41.824,
+        "longitude": -71.4128
+      },
+      "label": "Providence, Rhode Island downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.824/-71.4128"
+    },
+    "newport-rhode-island": {
+      "coordinate": {
+        "latitude": 41.4898,
+        "longitude": -71.3138
+      },
+      "label": "Newport, Rhode Island street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.4898/-71.3138"
+    },
+    "columbia-south-carolina": {
+      "coordinate": {
+        "latitude": 34.0007,
+        "longitude": -81.0348
+      },
+      "label": "Columbia, South Carolina downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/34.0007/-81.0348"
+    },
+    "greenville-south-carolina": {
+      "coordinate": {
+        "latitude": 34.85149,
+        "longitude": -82.39842
+      },
+      "label": "Greenville, South Carolina street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/34.85149/-82.39842"
+    },
+    "sioux-falls-south-dakota": {
+      "coordinate": {
+        "latitude": 43.546,
+        "longitude": -96.7313
+      },
+      "label": "Sioux Falls, South Dakota downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/43.546/-96.7313"
+    },
+    "mitchell-south-dakota": {
+      "coordinate": {
+        "latitude": 43.70953,
+        "longitude": -98.02549
+      },
+      "label": "Mitchell, South Dakota street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/43.70953/-98.02549"
+    },
+    "nashville-tennessee": {
+      "coordinate": {
+        "latitude": 36.1627,
+        "longitude": -86.7816
+      },
+      "label": "Nashville, Tennessee downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/36.1627/-86.7816"
+    },
+    "chattanooga-tennessee": {
+      "coordinate": {
+        "latitude": 35.04576,
+        "longitude": -85.30949
+      },
+      "label": "Chattanooga, Tennessee street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/35.04576/-85.30949"
+    },
+    "austin-texas": {
+      "coordinate": {
+        "latitude": 30.2672,
+        "longitude": -97.7431
+      },
+      "label": "Austin, Texas downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/30.2672/-97.7431"
+    },
+    "san-antonio-texas": {
+      "coordinate": {
+        "latitude": 29.42453,
+        "longitude": -98.49539
+      },
+      "label": "San Antonio, Texas street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/29.42453/-98.49539"
+    },
+    "salt-lake-city-utah": {
+      "coordinate": {
+        "latitude": 40.7608,
+        "longitude": -111.891
+      },
+      "label": "Salt Lake City, Utah downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/40.7608/-111.891"
+    },
+    "provo-utah": {
+      "coordinate": {
+        "latitude": 40.23379,
+        "longitude": -111.65871
+      },
+      "label": "Provo, Utah street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/40.23379/-111.65871"
+    },
+    "burlington-vermont": {
+      "coordinate": {
+        "latitude": 44.4759,
+        "longitude": -73.2121
+      },
+      "label": "Burlington, Vermont downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/44.4759/-73.2121"
+    },
+    "montpelier-vermont": {
+      "coordinate": {
+        "latitude": 44.26011,
+        "longitude": -72.57511
+      },
+      "label": "Montpelier, Vermont street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/44.26011/-72.57511"
+    },
+    "richmond-virginia": {
+      "coordinate": {
+        "latitude": 37.5407,
+        "longitude": -77.436
+      },
+      "label": "Richmond, Virginia downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/37.5407/-77.436"
+    },
+    "charlottesville-virginia": {
+      "coordinate": {
+        "latitude": 38.02952,
+        "longitude": -78.47656
+      },
+      "label": "Charlottesville, Virginia street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.02952/-78.47656"
+    },
+    "seattle-washington": {
+      "coordinate": {
+        "latitude": 47.6062,
+        "longitude": -122.3321
+      },
+      "label": "Seattle, Washington downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/47.6062/-122.3321"
+    },
+    "olympia-washington": {
+      "coordinate": {
+        "latitude": 47.04535,
+        "longitude": -122.89505
+      },
+      "label": "Olympia, Washington street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/47.04535/-122.89505"
+    },
+    "charleston-west-virginia": {
+      "coordinate": {
+        "latitude": 38.3498,
+        "longitude": -81.6326
+      },
+      "label": "Charleston, West Virginia downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.3498/-81.6326"
+    },
+    "huntington-west-virginia": {
+      "coordinate": {
+        "latitude": 38.41923,
+        "longitude": -82.44524
+      },
+      "label": "Huntington, West Virginia street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/38.41923/-82.44524"
+    },
+    "milwaukee-wisconsin": {
+      "coordinate": {
+        "latitude": 43.0389,
+        "longitude": -87.9065
+      },
+      "label": "Milwaukee, Wisconsin downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/43.0389/-87.9065"
+    },
+    "madison-wisconsin": {
+      "coordinate": {
+        "latitude": 43.07442,
+        "longitude": -89.38382
+      },
+      "label": "Madison, Wisconsin street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/43.07442/-89.38382"
+    },
+    "cheyenne-wyoming": {
+      "coordinate": {
+        "latitude": 41.14,
+        "longitude": -104.8202
+      },
+      "label": "Cheyenne, Wyoming downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.14/-104.8202"
+    },
+    "laramie-wyoming": {
+      "coordinate": {
+        "latitude": 41.31163,
+        "longitude": -105.59158
+      },
+      "label": "Laramie, Wyoming street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/41.31163/-105.59158"
+    },
+    "aguascalientes": {
+      "coordinate": {
+        "latitude": 21.8818,
+        "longitude": -102.2916
+      },
+      "label": "Aguascalientes, Aguascalientes downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/21.8818/-102.2916"
+    },
+    "rincon-de-romos-aguascalientes": {
+      "coordinate": {
+        "latitude": 22.22936,
+        "longitude": -102.32291
+      },
+      "label": "Rincón de Romos, Aguascalientes street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/22.22936/-102.32291"
+    },
+    "tijuana-baja-california": {
+      "coordinate": {
+        "latitude": 32.5332,
+        "longitude": -117.0193
+      },
+      "label": "Tijuana, Baja California downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/32.5332/-117.0193"
+    },
+    "ensenada-baja-california": {
+      "coordinate": {
+        "latitude": 31.86597,
+        "longitude": -116.60247
+      },
+      "label": "Ensenada, Baja California street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/31.86597/-116.60247"
+    },
+    "la-paz-baja-california-sur": {
+      "coordinate": {
+        "latitude": 24.1426,
+        "longitude": -110.3128
+      },
+      "label": "La Paz, Baja California Sur downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/24.1426/-110.3128"
+    },
+    "todos-santos-baja-california-sur": {
+      "coordinate": {
+        "latitude": 23.44999,
+        "longitude": -110.22527
+      },
+      "label": "Todos Santos, Baja California Sur street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/23.44999/-110.22527"
+    },
+    "campeche": {
+      "coordinate": {
+        "latitude": 19.8454,
+        "longitude": -90.5237
+      },
+      "label": "Campeche, Campeche downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.8454/-90.5237"
+    },
+    "champoton-campeche": {
+      "coordinate": {
+        "latitude": 19.34355,
+        "longitude": -90.72436
+      },
+      "label": "Champotón, Campeche street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.34355/-90.72436"
+    },
+    "saltillo-coahuila": {
+      "coordinate": {
+        "latitude": 25.4232,
+        "longitude": -101.0053
+      },
+      "label": "Saltillo, Coahuila downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/25.4232/-101.0053"
+    },
+    "monclova-coahuila": {
+      "coordinate": {
+        "latitude": 26.9,
+        "longitude": -101.41711
+      },
+      "label": "Monclova, Coahuila street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/26.9/-101.41711"
+    },
+    "colima": {
+      "coordinate": {
+        "latitude": 19.2433,
+        "longitude": -103.725
+      },
+      "label": "Colima, Colima downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.2433/-103.725"
+    },
+    "manzanillo-colima": {
+      "coordinate": {
+        "latitude": 19.05087,
+        "longitude": -104.31588
+      },
+      "label": "Manzanillo, Colima street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.05087/-104.31588"
+    },
+    "tuxtla-gutierrez-chiapas": {
+      "coordinate": {
+        "latitude": 16.7528,
+        "longitude": -93.1152
+      },
+      "label": "Tuxtla Gutiérrez, Chiapas downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/16.7528/-93.1152"
+    },
+    "san-cristobal-de-las-casas-chiapas": {
+      "coordinate": {
+        "latitude": 16.73538,
+        "longitude": -92.63888
+      },
+      "label": "San Cristóbal de las Casas, Chiapas street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/16.73538/-92.63888"
+    },
+    "chihuahua": {
+      "coordinate": {
+        "latitude": 28.6353,
+        "longitude": -106.0889
+      },
+      "label": "Chihuahua, Chihuahua downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/28.6353/-106.0889"
+    },
+    "delicias-chihuahua": {
+      "coordinate": {
+        "latitude": 28.19137,
+        "longitude": -105.46987
+      },
+      "label": "Delicias, Chihuahua street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/28.19137/-105.46987"
+    },
+    "mexico-city": {
+      "coordinate": {
+        "latitude": 19.4326,
+        "longitude": -99.1332
+      },
+      "label": "Mexico City, Mexico City downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.4326/-99.1332"
+    },
+    "xochimilco-mexico-city": {
+      "coordinate": {
+        "latitude": 19.26308,
+        "longitude": -99.10481
+      },
+      "label": "Xochimilco, Mexico City street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.26308/-99.10481"
+    },
+    "durango": {
+      "coordinate": {
+        "latitude": 24.0277,
+        "longitude": -104.6532
+      },
+      "label": "Durango, Durango downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/24.0277/-104.6532"
+    },
+    "vicente-guerrero-durango": {
+      "coordinate": {
+        "latitude": 23.73262,
+        "longitude": -103.98386
+      },
+      "label": "Vicente Guerrero, Durango street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/23.73262/-103.98386"
+    },
+    "leon-guanajuato": {
+      "coordinate": {
+        "latitude": 21.1221,
+        "longitude": -101.684
+      },
+      "label": "León, Guanajuato downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/21.1221/-101.684"
+    },
+    "irapuato-guanajuato": {
+      "coordinate": {
+        "latitude": 20.676,
+        "longitude": -101.35191
+      },
+      "label": "Irapuato, Guanajuato street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.676/-101.35191"
+    },
+    "acapulco-guerrero": {
+      "coordinate": {
+        "latitude": 16.8531,
+        "longitude": -99.8237
+      },
+      "label": "Acapulco, Guerrero downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/16.8531/-99.8237"
+    },
+    "chilpancingo-de-los-bravo-guerrero": {
+      "coordinate": {
+        "latitude": 17.55407,
+        "longitude": -99.50476
+      },
+      "label": "Chilpancingo de los Bravo, Guerrero street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/17.55407/-99.50476"
+    },
+    "pachuca-hidalgo": {
+      "coordinate": {
+        "latitude": 20.1011,
+        "longitude": -98.7591
+      },
+      "label": "Pachuca, Hidalgo downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.1011/-98.7591"
+    },
+    "tulancingo-hidalgo": {
+      "coordinate": {
+        "latitude": 20.08414,
+        "longitude": -98.3639
+      },
+      "label": "Tulancingo, Hidalgo street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.08414/-98.3639"
+    },
+    "guadalajara-jalisco": {
+      "coordinate": {
+        "latitude": 20.6736,
+        "longitude": -103.344
+      },
+      "label": "Guadalajara, Jalisco downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.6736/-103.344"
+    },
+    "tepatitlan-de-morelos-jalisco": {
+      "coordinate": {
+        "latitude": 20.81493,
+        "longitude": -102.75881
+      },
+      "label": "Tepatitlán de Morelos, Jalisco street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.81493/-102.75881"
+    },
+    "toluca-mexico-state": {
+      "coordinate": {
+        "latitude": 19.2826,
+        "longitude": -99.6557
+      },
+      "label": "Toluca, State of Mexico downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.2826/-99.6557"
+    },
+    "atlacomulco-mexico-state": {
+      "coordinate": {
+        "latitude": 19.79942,
+        "longitude": -99.87359
+      },
+      "label": "Atlacomulco, State of Mexico street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.79942/-99.87359"
+    },
+    "morelia-michoacan": {
+      "coordinate": {
+        "latitude": 19.7008,
+        "longitude": -101.1844
+      },
+      "label": "Morelia, Michoacán downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.7008/-101.1844"
+    },
+    "patzcuaro-michoacan": {
+      "coordinate": {
+        "latitude": 19.51366,
+        "longitude": -101.60987
+      },
+      "label": "Pátzcuaro, Michoacán street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.51366/-101.60987"
+    },
+    "cuernavaca-morelos": {
+      "coordinate": {
+        "latitude": 18.9242,
+        "longitude": -99.2216
+      },
+      "label": "Cuernavaca, Morelos downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/18.9242/-99.2216"
+    },
+    "cuautla-morelos": {
+      "coordinate": {
+        "latitude": 18.82909,
+        "longitude": -98.94286
+      },
+      "label": "Cuautla, Morelos street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/18.82909/-98.94286"
+    },
+    "tepic-nayarit": {
+      "coordinate": {
+        "latitude": 21.5042,
+        "longitude": -104.8946
+      },
+      "label": "Tepic, Nayarit downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/21.5042/-104.8946"
+    },
+    "santiago-ixcuintla-nayarit": {
+      "coordinate": {
+        "latitude": 21.8126,
+        "longitude": -105.20766
+      },
+      "label": "Santiago Ixcuintla, Nayarit street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/21.8126/-105.20766"
+    },
+    "monterrey-nuevo-leon": {
+      "coordinate": {
+        "latitude": 25.6866,
+        "longitude": -100.3161
+      },
+      "label": "Monterrey, Nuevo León downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/25.6866/-100.3161"
+    },
+    "linares-nuevo-leon": {
+      "coordinate": {
+        "latitude": 24.8595,
+        "longitude": -99.56809
+      },
+      "label": "Linares, Nuevo León street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/24.8595/-99.56809"
+    },
+    "oaxaca": {
+      "coordinate": {
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      },
+      "label": "Oaxaca, Oaxaca downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/17.0732/-96.7266"
+    },
+    "tlacolula-de-matamoros-oaxaca": {
+      "coordinate": {
+        "latitude": 16.95559,
+        "longitude": -96.47581
+      },
+      "label": "Tlacolula de Matamoros, Oaxaca street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/16.95559/-96.47581"
+    },
+    "puebla": {
+      "coordinate": {
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      },
+      "label": "Puebla, Puebla downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.0414/-98.2063"
+    },
+    "tehuacan-puebla": {
+      "coordinate": {
+        "latitude": 18.46078,
+        "longitude": -97.39034
+      },
+      "label": "Tehuacán, Puebla street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/18.46078/-97.39034"
+    },
+    "queretaro": {
+      "coordinate": {
+        "latitude": 20.5888,
+        "longitude": -100.3899
+      },
+      "label": "Querétaro, Querétaro downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.5888/-100.3899"
+    },
+    "san-juan-del-rio-queretaro": {
+      "coordinate": {
+        "latitude": 20.39524,
+        "longitude": -99.98572
+      },
+      "label": "San Juan del Río, Querétaro street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.39524/-99.98572"
+    },
+    "cancun-quintana-roo": {
+      "coordinate": {
+        "latitude": 21.1619,
+        "longitude": -86.8515
+      },
+      "label": "Cancún, Quintana Roo downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/21.1619/-86.8515"
+    },
+    "playa-del-carmen-quintana-roo": {
+      "coordinate": {
+        "latitude": 20.64634,
+        "longitude": -87.08076
+      },
+      "label": "Playa del Carmen, Quintana Roo street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.64634/-87.08076"
+    },
+    "san-luis-potosi": {
+      "coordinate": {
+        "latitude": 22.1565,
+        "longitude": -100.9855
+      },
+      "label": "San Luis Potosí, San Luis Potosí downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/22.1565/-100.9855"
+    },
+    "matehuala-san-luis-potosi": {
+      "coordinate": {
+        "latitude": 23.64666,
+        "longitude": -100.64354
+      },
+      "label": "Matehuala, San Luis Potosí street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/23.64666/-100.64354"
+    },
+    "culiacan-sinaloa": {
+      "coordinate": {
+        "latitude": 24.8091,
+        "longitude": -107.394
+      },
+      "label": "Culiacán, Sinaloa downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/24.8091/-107.394"
+    },
+    "los-mochis-sinaloa": {
+      "coordinate": {
+        "latitude": 25.79274,
+        "longitude": -108.99023
+      },
+      "label": "Los Mochis, Sinaloa street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/25.79274/-108.99023"
+    },
+    "hermosillo-sonora": {
+      "coordinate": {
+        "latitude": 29.0729,
+        "longitude": -110.9559
+      },
+      "label": "Hermosillo, Sonora downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/29.0729/-110.9559"
+    },
+    "guaymas-sonora": {
+      "coordinate": {
+        "latitude": 27.92159,
+        "longitude": -110.89896
+      },
+      "label": "Guaymas, Sonora street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/27.92159/-110.89896"
+    },
+    "villahermosa-tabasco": {
+      "coordinate": {
+        "latitude": 17.9892,
+        "longitude": -92.9475
+      },
+      "label": "Villahermosa, Tabasco downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/17.9892/-92.9475"
+    },
+    "cardenas-tabasco": {
+      "coordinate": {
+        "latitude": 17.98875,
+        "longitude": -93.3772
+      },
+      "label": "Cárdenas, Tabasco street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/17.98875/-93.3772"
+    },
+    "ciudad-victoria-tamaulipas": {
+      "coordinate": {
+        "latitude": 23.7369,
+        "longitude": -99.1411
+      },
+      "label": "Ciudad Victoria, Tamaulipas downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/23.7369/-99.1411"
+    },
+    "ciudad-mante-tamaulipas": {
+      "coordinate": {
+        "latitude": 22.74067,
+        "longitude": -98.9715
+      },
+      "label": "Ciudad Mante, Tamaulipas street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/22.74067/-98.9715"
+    },
+    "tlaxcala": {
+      "coordinate": {
+        "latitude": 19.3182,
+        "longitude": -98.2375
+      },
+      "label": "Tlaxcala, Tlaxcala downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.3182/-98.2375"
+    },
+    "huamantla-tlaxcala": {
+      "coordinate": {
+        "latitude": 19.31359,
+        "longitude": -97.92306
+      },
+      "label": "Huamantla, Tlaxcala street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.31359/-97.92306"
+    },
+    "veracruz": {
+      "coordinate": {
+        "latitude": 19.1738,
+        "longitude": -96.1342
+      },
+      "label": "Veracruz, Veracruz downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.1738/-96.1342"
+    },
+    "xalapa-veracruz": {
+      "coordinate": {
+        "latitude": 19.541,
+        "longitude": -96.91481
+      },
+      "label": "Xalapa, Veracruz street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/19.541/-96.91481"
+    },
+    "merida-yucatan": {
+      "coordinate": {
+        "latitude": 20.9674,
+        "longitude": -89.5926
+      },
+      "label": "Mérida, Yucatán downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.9674/-89.5926"
+    },
+    "valladolid-yucatan": {
+      "coordinate": {
+        "latitude": 20.69077,
+        "longitude": -88.20175
+      },
+      "label": "Valladolid, Yucatán street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/20.69077/-88.20175"
+    },
+    "zacatecas": {
+      "coordinate": {
+        "latitude": 22.7709,
+        "longitude": -102.5832
+      },
+      "label": "Zacatecas, Zacatecas downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/22.7709/-102.5832"
+    },
+    "fresnillo-zacatecas": {
+      "coordinate": {
+        "latitude": 23.18115,
+        "longitude": -102.87292
+      },
+      "label": "Fresnillo, Zacatecas street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/23.18115/-102.87292"
+    },
+    "windsor-downtown": {
+      "coordinate": {
+        "latitude": 42.3149,
+        "longitude": -83.0364
+      },
+      "label": "Windsor downtown street anchor (Ouellette Avenue)",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.3149/-83.0364"
+    },
+    "vancouver-downtown": {
+      "coordinate": {
+        "latitude": 49.2827,
+        "longitude": -123.1207
+      },
+      "label": "Vancouver downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/49.2827/-123.1207"
+    },
+    "montreal-downtown": {
+      "coordinate": {
+        "latitude": 45.5019,
+        "longitude": -73.5674
+      },
+      "label": "Montreal downtown street anchor (rue Sainte-Catherine Ouest)",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/45.5019/-73.5674"
+    },
+    "laredo-texas": {
+      "coordinate": {
+        "latitude": 27.50279,
+        "longitude": -99.50612
+      },
+      "label": "Laredo, Texas street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/27.50279/-99.50612"
+    },
+    "el-paso-texas": {
+      "coordinate": {
+        "latitude": 31.76006,
+        "longitude": -106.48704
+      },
+      "label": "El Paso, Texas street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/31.76006/-106.48704"
+    },
+    "ciudad-juarez-chihuahua": {
+      "coordinate": {
+        "latitude": 31.73897,
+        "longitude": -106.48321
+      },
+      "label": "Ciudad Juárez, Chihuahua street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/31.73897/-106.48321"
+    },
+    "toronto-downtown": {
+      "coordinate": {
+        "latitude": 43.6525,
+        "longitude": -79.3832
+      },
+      "label": "Toronto downtown street anchor (Queen Street West at Bay Street)",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/43.6525/-79.3832"
+    },
+    "buffalo-new-york": {
+      "coordinate": {
+        "latitude": 42.88652,
+        "longitude": -78.87878
+      },
+      "label": "Buffalo, New York street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/42.88652/-78.87878"
+    },
+    "calgary-downtown": {
+      "coordinate": {
+        "latitude": 51.04427,
+        "longitude": -114.06309
+      },
+      "label": "Calgary downtown street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/51.04427/-114.06309"
+    },
+    "great-falls-montana": {
+      "coordinate": {
+        "latitude": 47.50497,
+        "longitude": -111.29184
+      },
+      "label": "Great Falls, Montana street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/47.50497/-111.29184"
+    },
+    "calais-maine": {
+      "coordinate": {
+        "latitude": 45.18896,
+        "longitude": -67.27814
+      },
+      "label": "Calais, Maine street anchor",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/45.18896/-67.27814"
+    },
+    "saint-john-downtown": {
+      "coordinate": {
+        "latitude": 45.2733,
+        "longitude": -66.0633
+      },
+      "label": "Saint John uptown street anchor (King Street)",
+      "sourceUrl": "https://www.openstreetmap.org/#map=18/45.2733/-66.0633"
+    }
+  },
+  "corridors": [
+    {
+      "destinationAnchorId": "montgomery-alabama",
+      "distanceRangeKm": [125, 165],
+      "id": "birmingham-montgomery",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 120,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "birmingham-alabama",
+      "tags": ["alabama", "birmingham", "montgomery"]
+    },
+    {
+      "destinationAnchorId": "wasilla-alaska",
+      "distanceRangeKm": [60, 80],
+      "id": "anchorage-wasilla",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 70,
+      "originAnchorId": "anchorage-alaska",
+      "tags": ["alaska", "anchorage", "wasilla"]
+    },
+    {
+      "destinationAnchorId": "tucson-arizona",
+      "distanceRangeKm": [160, 210],
+      "id": "phoenix-tucson",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 150,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "phoenix-arizona",
+      "tags": ["arizona", "phoenix", "tucson"]
+    },
+    {
+      "destinationAnchorId": "hot-springs-arkansas",
+      "distanceRangeKm": [75, 100],
+      "id": "little-rock-hot-springs",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "little-rock-arkansas",
+      "tags": ["arkansas", "little-rock", "hot-springs"]
+    },
+    {
+      "destinationAnchorId": "san-diego-california",
+      "distanceRangeKm": [170, 220],
+      "id": "los-angeles-san-diego",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 170,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "los-angeles-california",
+      "tags": ["california", "los-angeles", "san-diego"]
+    },
+    {
+      "destinationAnchorId": "colorado-springs-colorado",
+      "distanceRangeKm": [95, 130],
+      "id": "denver-colorado-springs",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "denver-colorado",
+      "tags": ["colorado", "denver", "colorado-springs"]
+    },
+    {
+      "destinationAnchorId": "new-haven-connecticut",
+      "distanceRangeKm": [50, 75],
+      "id": "hartford-new-haven",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 60,
+      "originAnchorId": "hartford-connecticut",
+      "tags": ["connecticut", "hartford", "new-haven"]
+    },
+    {
+      "destinationAnchorId": "dover-delaware",
+      "distanceRangeKm": [70, 95],
+      "id": "wilmington-dover",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "wilmington-delaware",
+      "tags": ["delaware", "wilmington", "dover"]
+    },
+    {
+      "destinationAnchorId": "georgetown-district-of-columbia",
+      "distanceRangeKm": [1, 5],
+      "id": "washington-dc-georgetown",
+      "lengthBand": "short",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 30,
+      "minimumGeometryPoints": 10,
+      "originAnchorId": "washington-district-of-columbia",
+      "tags": ["district-of-columbia", "washington-dc", "georgetown"]
+    },
+    {
+      "destinationAnchorId": "orlando-florida",
+      "distanceRangeKm": [330, 425],
+      "id": "miami-orlando",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 300,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "miami-florida",
+      "tags": ["florida", "miami", "orlando"]
+    },
+    {
+      "destinationAnchorId": "macon-georgia",
+      "distanceRangeKm": [115, 155],
+      "id": "atlanta-macon",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "atlanta-georgia",
+      "tags": ["georgia", "atlanta", "macon"]
+    },
+    {
+      "destinationAnchorId": "kailua-hawaii",
+      "distanceRangeKm": [16, 22],
+      "id": "honolulu-kailua",
+      "lengthBand": "short",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 30,
+      "originAnchorId": "honolulu-hawaii",
+      "tags": ["hawaii", "honolulu", "kailua"]
+    },
+    {
+      "destinationAnchorId": "twin-falls-idaho",
+      "distanceRangeKm": [180, 235],
+      "id": "boise-twin-falls",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 170,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "boise-idaho",
+      "tags": ["idaho", "boise", "twin-falls"]
+    },
+    {
+      "destinationAnchorId": "springfield-illinois",
+      "distanceRangeKm": [280, 365],
+      "id": "chicago-springfield",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 260,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "chicago-illinois",
+      "tags": ["illinois", "chicago", "springfield"]
+    },
+    {
+      "destinationAnchorId": "bloomington-indiana",
+      "distanceRangeKm": [70, 100],
+      "id": "indianapolis-bloomington",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "indianapolis-indiana",
+      "tags": ["indiana", "indianapolis", "bloomington"]
+    },
+    {
+      "destinationAnchorId": "ames-iowa",
+      "distanceRangeKm": [45, 65],
+      "id": "des-moines-ames",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 60,
+      "originAnchorId": "des-moines-iowa",
+      "tags": ["iowa", "des-moines", "ames"]
+    },
+    {
+      "destinationAnchorId": "topeka-kansas",
+      "distanceRangeKm": [200, 265],
+      "id": "wichita-topeka",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 180,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "wichita-kansas",
+      "tags": ["kansas", "wichita", "topeka"]
+    },
+    {
+      "destinationAnchorId": "lexington-kentucky",
+      "distanceRangeKm": [105, 145],
+      "id": "louisville-lexington",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "louisville-kentucky",
+      "tags": ["kentucky", "louisville", "lexington"]
+    },
+    {
+      "destinationAnchorId": "baton-rouge-louisiana",
+      "distanceRangeKm": [115, 150],
+      "id": "new-orleans-baton-rouge",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "new-orleans-louisiana",
+      "tags": ["louisiana", "new-orleans", "baton-rouge"]
+    },
+    {
+      "destinationAnchorId": "bangor-maine",
+      "distanceRangeKm": [180, 235],
+      "id": "portland-bangor",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 170,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "portland-maine",
+      "tags": ["maine", "portland", "bangor"]
+    },
+    {
+      "destinationAnchorId": "annapolis-maryland",
+      "distanceRangeKm": [40, 60],
+      "id": "baltimore-annapolis",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 60,
+      "originAnchorId": "baltimore-maryland",
+      "tags": ["maryland", "baltimore", "annapolis"]
+    },
+    {
+      "destinationAnchorId": "worcester-massachusetts",
+      "distanceRangeKm": [60, 85],
+      "id": "boston-worcester",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "boston-massachusetts",
+      "tags": ["massachusetts", "boston", "worcester"]
+    },
+    {
+      "destinationAnchorId": "lansing-michigan",
+      "distanceRangeKm": [125, 165],
+      "id": "detroit-lansing",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 120,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "detroit-michigan",
+      "tags": ["michigan", "detroit", "lansing"]
+    },
+    {
+      "destinationAnchorId": "rochester-minnesota",
+      "distanceRangeKm": [120, 160],
+      "id": "minneapolis-rochester",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 120,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "minneapolis-minnesota",
+      "tags": ["minnesota", "minneapolis", "rochester"]
+    },
+    {
+      "destinationAnchorId": "hattiesburg-mississippi",
+      "distanceRangeKm": [125, 165],
+      "id": "jackson-hattiesburg",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 130,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "jackson-mississippi",
+      "tags": ["mississippi", "jackson", "hattiesburg"]
+    },
+    {
+      "destinationAnchorId": "columbia-missouri",
+      "distanceRangeKm": [175, 230],
+      "id": "kansas-city-columbia",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 170,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "kansas-city-missouri",
+      "tags": ["missouri", "kansas-city", "columbia"]
+    },
+    {
+      "destinationAnchorId": "bozeman-montana",
+      "distanceRangeKm": [200, 260],
+      "id": "billings-bozeman",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 180,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "billings-montana",
+      "tags": ["montana", "billings", "bozeman"]
+    },
+    {
+      "destinationAnchorId": "lincoln-nebraska",
+      "distanceRangeKm": [80, 110],
+      "id": "omaha-lincoln",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "omaha-nebraska",
+      "tags": ["nebraska", "omaha", "lincoln"]
+    },
+    {
+      "destinationAnchorId": "mesquite-nevada",
+      "distanceRangeKm": [115, 150],
+      "id": "las-vegas-mesquite",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "las-vegas-nevada",
+      "tags": ["nevada", "las-vegas", "mesquite"]
+    },
+    {
+      "destinationAnchorId": "concord-new-hampshire",
+      "distanceRangeKm": [24, 32],
+      "id": "manchester-concord",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 40,
+      "originAnchorId": "manchester-new-hampshire",
+      "tags": ["new-hampshire", "manchester", "concord"]
+    },
+    {
+      "destinationAnchorId": "trenton-new-jersey",
+      "distanceRangeKm": [80, 110],
+      "id": "newark-trenton",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "newark-new-jersey",
+      "tags": ["new-jersey", "newark", "trenton"]
+    },
+    {
+      "destinationAnchorId": "santa-fe-new-mexico",
+      "distanceRangeKm": [90, 120],
+      "id": "albuquerque-santa-fe",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 90,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "albuquerque-new-mexico",
+      "tags": ["new-mexico", "albuquerque", "santa-fe"]
+    },
+    {
+      "destinationAnchorId": "albany-new-york",
+      "distanceRangeKm": [220, 285],
+      "id": "new-york-albany",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 220,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "new-york",
+      "tags": ["new-york", "albany"]
+    },
+    {
+      "destinationAnchorId": "greensboro-north-carolina",
+      "distanceRangeKm": [130, 170],
+      "id": "charlotte-greensboro",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 130,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "charlotte-north-carolina",
+      "tags": ["north-carolina", "charlotte", "greensboro"]
+    },
+    {
+      "destinationAnchorId": "bismarck-north-dakota",
+      "distanceRangeKm": [275, 355],
+      "id": "fargo-bismarck",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 240,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "fargo-north-dakota",
+      "tags": ["north-dakota", "fargo", "bismarck"]
+    },
+    {
+      "destinationAnchorId": "dayton-ohio",
+      "distanceRangeKm": [100, 130],
+      "id": "columbus-dayton",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "columbus-ohio",
+      "tags": ["ohio", "columbus", "dayton"]
+    },
+    {
+      "destinationAnchorId": "tulsa-oklahoma",
+      "distanceRangeKm": [150, 195],
+      "id": "oklahoma-city-tulsa",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 140,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "oklahoma-city-oklahoma",
+      "tags": ["oklahoma", "oklahoma-city", "tulsa"]
+    },
+    {
+      "destinationAnchorId": "salem-oregon",
+      "distanceRangeKm": [65, 90],
+      "id": "portland-salem",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "portland-oregon",
+      "tags": ["oregon", "portland", "salem"]
+    },
+    {
+      "destinationAnchorId": "harrisburg-pennsylvania",
+      "distanceRangeKm": [150, 195],
+      "id": "philadelphia-harrisburg",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 160,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "philadelphia-pennsylvania",
+      "tags": ["pennsylvania", "philadelphia", "harrisburg"]
+    },
+    {
+      "destinationAnchorId": "newport-rhode-island",
+      "distanceRangeKm": [45, 65],
+      "id": "providence-newport",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 60,
+      "originAnchorId": "providence-rhode-island",
+      "tags": ["rhode-island", "providence", "newport"]
+    },
+    {
+      "destinationAnchorId": "greenville-south-carolina",
+      "distanceRangeKm": [145, 190],
+      "id": "columbia-greenville",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 140,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "columbia-south-carolina",
+      "tags": ["south-carolina", "columbia", "greenville"]
+    },
+    {
+      "destinationAnchorId": "mitchell-south-dakota",
+      "distanceRangeKm": [100, 135],
+      "id": "sioux-falls-mitchell",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "sioux-falls-south-dakota",
+      "tags": ["south-dakota", "sioux-falls", "mitchell"]
+    },
+    {
+      "destinationAnchorId": "chattanooga-tennessee",
+      "distanceRangeKm": [185, 245],
+      "id": "nashville-chattanooga",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 180,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "nashville-tennessee",
+      "tags": ["tennessee", "nashville", "chattanooga"]
+    },
+    {
+      "destinationAnchorId": "san-antonio-texas",
+      "distanceRangeKm": [110, 145],
+      "id": "austin-san-antonio",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "austin-texas",
+      "tags": ["texas", "austin", "san-antonio"]
+    },
+    {
+      "destinationAnchorId": "provo-utah",
+      "distanceRangeKm": [60, 85],
+      "id": "salt-lake-city-provo",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 70,
+      "originAnchorId": "salt-lake-city-utah",
+      "tags": ["utah", "salt-lake-city", "provo"]
+    },
+    {
+      "destinationAnchorId": "montpelier-vermont",
+      "distanceRangeKm": [55, 75],
+      "id": "burlington-montpelier",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 60,
+      "originAnchorId": "burlington-vermont",
+      "tags": ["vermont", "burlington", "montpelier"]
+    },
+    {
+      "destinationAnchorId": "charlottesville-virginia",
+      "distanceRangeKm": [95, 130],
+      "id": "richmond-charlottesville",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "richmond-virginia",
+      "tags": ["virginia", "richmond", "charlottesville"]
+    },
+    {
+      "destinationAnchorId": "olympia-washington",
+      "distanceRangeKm": [85, 115],
+      "id": "seattle-olympia",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 90,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "seattle-washington",
+      "tags": ["washington", "seattle", "olympia"]
+    },
+    {
+      "destinationAnchorId": "huntington-west-virginia",
+      "distanceRangeKm": [70, 100],
+      "id": "charleston-huntington",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "charleston-west-virginia",
+      "tags": ["west-virginia", "charleston", "huntington"]
+    },
+    {
+      "destinationAnchorId": "madison-wisconsin",
+      "distanceRangeKm": [110, 145],
+      "id": "milwaukee-madison",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "milwaukee-wisconsin",
+      "tags": ["wisconsin", "milwaukee", "madison"]
+    },
+    {
+      "destinationAnchorId": "laramie-wyoming",
+      "distanceRangeKm": [70, 95],
+      "id": "cheyenne-laramie",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 70,
+      "originAnchorId": "cheyenne-wyoming",
+      "tags": ["wyoming", "cheyenne", "laramie"]
+    },
+    {
+      "destinationAnchorId": "rincon-de-romos-aguascalientes",
+      "distanceRangeKm": [35, 50],
+      "id": "aguascalientes-rincon-de-romos",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "aguascalientes",
+      "tags": ["aguascalientes", "rincon-de-romos"]
+    },
+    {
+      "destinationAnchorId": "ensenada-baja-california",
+      "distanceRangeKm": [100, 130],
+      "id": "tijuana-ensenada",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 130,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "tijuana-baja-california",
+      "tags": ["baja-california", "tijuana", "ensenada"]
+    },
+    {
+      "destinationAnchorId": "todos-santos-baja-california-sur",
+      "distanceRangeKm": [70, 95],
+      "id": "la-paz-todos-santos",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "originAnchorId": "la-paz-baja-california-sur",
+      "tags": ["baja-california-sur", "la-paz", "todos-santos"]
+    },
+    {
+      "destinationAnchorId": "champoton-campeche",
+      "distanceRangeKm": [55, 75],
+      "id": "campeche-champoton",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 90,
+      "originAnchorId": "campeche",
+      "tags": ["campeche", "champoton"]
+    },
+    {
+      "destinationAnchorId": "monclova-coahuila",
+      "distanceRangeKm": [175, 230],
+      "id": "saltillo-monclova",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 210,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "saltillo-coahuila",
+      "tags": ["coahuila", "saltillo", "monclova"]
+    },
+    {
+      "destinationAnchorId": "manzanillo-colima",
+      "distanceRangeKm": [80, 110],
+      "id": "colima-manzanillo",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 130,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "colima",
+      "tags": ["colima", "manzanillo"]
+    },
+    {
+      "destinationAnchorId": "san-cristobal-de-las-casas-chiapas",
+      "distanceRangeKm": [50, 70],
+      "id": "tuxtla-gutierrez-san-cristobal-de-las-casas",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "originAnchorId": "tuxtla-gutierrez-chiapas",
+      "tags": ["chiapas", "tuxtla-gutierrez", "san-cristobal-de-las-casas"]
+    },
+    {
+      "destinationAnchorId": "delicias-chihuahua",
+      "distanceRangeKm": [75, 105],
+      "id": "chihuahua-delicias",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "chihuahua",
+      "tags": ["chihuahua", "delicias"]
+    },
+    {
+      "destinationAnchorId": "xochimilco-mexico-city",
+      "distanceRangeKm": [19, 26],
+      "id": "mexico-city-xochimilco",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "mexico-city",
+      "tags": ["mexico-city", "xochimilco"]
+    },
+    {
+      "destinationAnchorId": "vicente-guerrero-durango",
+      "distanceRangeKm": [70, 110],
+      "id": "durango-vicente-guerrero",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "durango",
+      "tags": ["durango", "vicente-guerrero"]
+    },
+    {
+      "destinationAnchorId": "irapuato-guanajuato",
+      "distanceRangeKm": [60, 90],
+      "id": "leon-irapuato",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 120,
+      "originAnchorId": "leon-guanajuato",
+      "tags": ["guanajuato", "leon", "irapuato"]
+    },
+    {
+      "destinationAnchorId": "chilpancingo-de-los-bravo-guerrero",
+      "distanceRangeKm": [90, 135],
+      "id": "acapulco-chilpancingo-de-los-bravo",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 130,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "acapulco-guerrero",
+      "tags": ["guerrero", "acapulco", "chilpancingo-de-los-bravo"]
+    },
+    {
+      "destinationAnchorId": "tulancingo-hidalgo",
+      "distanceRangeKm": [40, 60],
+      "id": "pachuca-tulancingo",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 130,
+      "originAnchorId": "pachuca-hidalgo",
+      "tags": ["hidalgo", "pachuca", "tulancingo"]
+    },
+    {
+      "destinationAnchorId": "tepatitlan-de-morelos-jalisco",
+      "distanceRangeKm": [60, 90],
+      "id": "guadalajara-tepatitlan-de-morelos",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "originAnchorId": "guadalajara-jalisco",
+      "tags": ["jalisco", "guadalajara", "tepatitlan-de-morelos"]
+    },
+    {
+      "destinationAnchorId": "atlacomulco-mexico-state",
+      "distanceRangeKm": [55, 75],
+      "id": "toluca-atlacomulco",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 90,
+      "originAnchorId": "toluca-mexico-state",
+      "tags": ["mexico-state", "toluca", "atlacomulco"]
+    },
+    {
+      "destinationAnchorId": "patzcuaro-michoacan",
+      "distanceRangeKm": [50, 70],
+      "id": "morelia-patzcuaro",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "originAnchorId": "morelia-michoacan",
+      "tags": ["michoacan", "morelia", "patzcuaro"]
+    },
+    {
+      "destinationAnchorId": "cuautla-morelos",
+      "distanceRangeKm": [45, 60],
+      "id": "cuernavaca-cuautla",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "cuernavaca-morelos",
+      "tags": ["morelos", "cuernavaca", "cuautla"]
+    },
+    {
+      "destinationAnchorId": "santiago-ixcuintla-nayarit",
+      "distanceRangeKm": [50, 70],
+      "id": "tepic-santiago-ixcuintla",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 90,
+      "originAnchorId": "tepic-nayarit",
+      "tags": ["nayarit", "tepic", "santiago-ixcuintla"]
+    },
+    {
+      "destinationAnchorId": "linares-nuevo-leon",
+      "distanceRangeKm": [115, 150],
+      "id": "monterrey-linares",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 140,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "monterrey-nuevo-leon",
+      "tags": ["nuevo-leon", "monterrey", "linares"]
+    },
+    {
+      "destinationAnchorId": "tlacolula-de-matamoros-oaxaca",
+      "distanceRangeKm": [25, 40],
+      "id": "oaxaca-tlacolula-de-matamoros",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 70,
+      "originAnchorId": "oaxaca",
+      "tags": ["oaxaca", "tlacolula-de-matamoros"]
+    },
+    {
+      "destinationAnchorId": "tehuacan-puebla",
+      "distanceRangeKm": [115, 160],
+      "id": "puebla-tehuacan",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 160,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "puebla",
+      "tags": ["puebla", "tehuacan"]
+    },
+    {
+      "destinationAnchorId": "san-juan-del-rio-queretaro",
+      "distanceRangeKm": [45, 65],
+      "id": "queretaro-san-juan-del-rio",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 80,
+      "originAnchorId": "queretaro",
+      "tags": ["queretaro", "san-juan-del-rio"]
+    },
+    {
+      "destinationAnchorId": "playa-del-carmen-quintana-roo",
+      "distanceRangeKm": [55, 80],
+      "id": "cancun-playa-del-carmen",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "originAnchorId": "cancun-quintana-roo",
+      "tags": ["quintana-roo", "cancun", "playa-del-carmen"]
+    },
+    {
+      "destinationAnchorId": "matehuala-san-luis-potosi",
+      "distanceRangeKm": [170, 220],
+      "id": "san-luis-potosi-matehuala",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 200,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "san-luis-potosi",
+      "tags": ["san-luis-potosi", "matehuala"]
+    },
+    {
+      "destinationAnchorId": "los-mochis-sinaloa",
+      "distanceRangeKm": [195, 255],
+      "id": "culiacan-los-mochis",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 240,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "culiacan-sinaloa",
+      "tags": ["sinaloa", "culiacan", "los-mochis"]
+    },
+    {
+      "destinationAnchorId": "guaymas-sonora",
+      "distanceRangeKm": [115, 155],
+      "id": "hermosillo-guaymas",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 160,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "hermosillo-sonora",
+      "tags": ["sonora", "hermosillo", "guaymas"]
+    },
+    {
+      "destinationAnchorId": "cardenas-tabasco",
+      "distanceRangeKm": [40, 55],
+      "id": "villahermosa-cardenas",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 70,
+      "originAnchorId": "villahermosa-tabasco",
+      "tags": ["tabasco", "villahermosa", "cardenas"]
+    },
+    {
+      "destinationAnchorId": "ciudad-mante-tamaulipas",
+      "distanceRangeKm": [120, 155],
+      "id": "ciudad-victoria-ciudad-mante",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 170,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "ciudad-victoria-tamaulipas",
+      "tags": ["tamaulipas", "ciudad-victoria", "ciudad-mante"]
+    },
+    {
+      "destinationAnchorId": "huamantla-tlaxcala",
+      "distanceRangeKm": [40, 55],
+      "id": "tlaxcala-huamantla",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 70,
+      "originAnchorId": "tlaxcala",
+      "tags": ["tlaxcala", "huamantla"]
+    },
+    {
+      "destinationAnchorId": "xalapa-veracruz",
+      "distanceRangeKm": [90, 125],
+      "id": "veracruz-xalapa",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 150,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "veracruz",
+      "tags": ["veracruz", "xalapa"]
+    },
+    {
+      "destinationAnchorId": "valladolid-yucatan",
+      "distanceRangeKm": [140, 180],
+      "id": "merida-valladolid",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 150,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "merida-yucatan",
+      "tags": ["yucatan", "merida", "valladolid"]
+    },
+    {
+      "destinationAnchorId": "fresnillo-zacatecas",
+      "distanceRangeKm": [55, 75],
+      "id": "zacatecas-fresnillo",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 100,
+      "originAnchorId": "zacatecas",
+      "tags": ["zacatecas", "fresnillo"]
+    },
+    {
+      "destinationAnchorId": "windsor-downtown",
+      "distanceRangeKm": [1, 5],
+      "id": "detroit-windsor",
+      "lengthBand": "short",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 30,
+      "minimumGeometryPoints": 10,
+      "originAnchorId": "detroit-michigan",
+      "tags": ["michigan", "ontario", "detroit", "windsor", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "vancouver-downtown",
+      "distanceRangeKm": [200, 260],
+      "id": "seattle-vancouver",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 230,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "seattle-washington",
+      "tags": [
+        "washington",
+        "british-columbia",
+        "seattle",
+        "vancouver",
+        "inter-provincial",
+        "cross-border"
+      ]
+    },
+    {
+      "destinationAnchorId": "tijuana-baja-california",
+      "distanceRangeKm": [25, 34],
+      "id": "san-diego-tijuana",
+      "lengthBand": "medium",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 50,
+      "originAnchorId": "san-diego-california",
+      "tags": [
+        "california",
+        "baja-california",
+        "san-diego",
+        "tijuana",
+        "inter-provincial",
+        "cross-border"
+      ]
+    },
+    {
+      "destinationAnchorId": "montreal-downtown",
+      "distanceRangeKm": [530, 680],
+      "id": "new-york-montreal",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 510,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "new-york",
+      "tags": ["new-york", "quebec", "montreal", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "monterrey-nuevo-leon",
+      "distanceRangeKm": [195, 255],
+      "id": "laredo-monterrey",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 220,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "laredo-texas",
+      "tags": ["texas", "nuevo-leon", "laredo", "monterrey", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "ciudad-juarez-chihuahua",
+      "distanceRangeKm": [1, 5],
+      "id": "el-paso-ciudad-juarez",
+      "lengthBand": "short",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 30,
+      "minimumGeometryPoints": 10,
+      "originAnchorId": "el-paso-texas",
+      "tags": ["texas", "chihuahua", "el-paso", "ciudad-juarez", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "buffalo-new-york",
+      "distanceRangeKm": [135, 180],
+      "id": "toronto-buffalo",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 160,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "toronto-downtown",
+      "tags": ["ontario", "new-york", "toronto", "buffalo", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "great-falls-montana",
+      "distanceRangeKm": [450, 590],
+      "id": "calgary-great-falls",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 440,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "calgary-downtown",
+      "tags": ["alberta", "montana", "calgary", "great-falls", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "saint-john-downtown",
+      "distanceRangeKm": [100, 130],
+      "id": "calais-saint-john",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 110,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "calais-maine",
+      "tags": ["maine", "new-brunswick", "calais", "saint-john", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "toronto-downtown",
+      "distanceRangeKm": [730, 950],
+      "id": "chicago-toronto",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 670,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "chicago-illinois",
+      "tags": ["illinois", "ontario", "chicago", "toronto", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "washington-district-of-columbia",
+      "distanceRangeKm": [315, 420],
+      "id": "new-york-washington-dc",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 330,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "new-york",
+      "tags": ["new-york", "district-of-columbia", "washington-dc", "inter-provincial"]
+    },
+    {
+      "destinationAnchorId": "las-vegas-nevada",
+      "distanceRangeKm": [380, 490],
+      "id": "los-angeles-las-vegas",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 360,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "los-angeles-california",
+      "tags": ["california", "nevada", "los-angeles", "las-vegas", "inter-provincial"]
+    },
+    {
+      "destinationAnchorId": "portland-oregon",
+      "distanceRangeKm": [255, 330],
+      "id": "seattle-portland",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 250,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "seattle-washington",
+      "tags": ["washington", "oregon", "seattle", "portland", "inter-provincial"]
+    },
+    {
+      "destinationAnchorId": "milwaukee-wisconsin",
+      "distanceRangeKm": [130, 170],
+      "id": "chicago-milwaukee",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 130,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "chicago-illinois",
+      "tags": ["illinois", "wisconsin", "chicago", "milwaukee", "inter-provincial"]
+    },
+    {
+      "destinationAnchorId": "atlanta-georgia",
+      "distanceRangeKm": [930, 1200],
+      "id": "miami-atlanta",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 810,
+      "maximumSegmentMeters": 5000,
+      "maximumLatencyMs": 10000,
+      "originAnchorId": "miami-florida",
+      "tags": ["florida", "georgia", "miami", "atlanta", "inter-provincial"]
+    },
+    {
+      "destinationAnchorId": "puebla",
+      "distanceRangeKm": [115, 150],
+      "id": "mexico-city-puebla",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 180,
+      "maximumSegmentMeters": 5000,
+      "originAnchorId": "mexico-city",
+      "tags": ["mexico-city", "puebla", "inter-provincial"]
+    },
+    {
+      "destinationAnchorId": "mexico-city",
+      "distanceRangeKm": [1320, 1700],
+      "id": "austin-mexico-city",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 1350,
+      "maximumSegmentMeters": 5000,
+      "maximumLatencyMs": 10000,
+      "originAnchorId": "austin-texas",
+      "tags": ["texas", "mexico-city", "austin", "inter-provincial", "cross-border"]
+    },
+    {
+      "destinationAnchorId": "los-angeles-california",
+      "distanceRangeKm": [4300, 4900],
+      "id": "new-york-los-angeles",
+      "lengthBand": "long",
+      "maximumEndpointOffsetMeters": 250,
+      "maximumDurationMinutes": 3600,
+      "maximumLatencyMs": 20000,
+      "maximumSegmentMeters": 10000,
+      "notes": "Coast-to-coast stress case. The public server that measured the other corridors refuses paths over 1,500 km, so this range is a structural review gate, not a measurement. Valhalla refuses routes over 5,000 km by default.",
+      "originAnchorId": "new-york",
+      "tags": ["new-york", "california", "los-angeles", "inter-provincial", "stress"]
+    }
+  ]
+}

@@ -1,27 +1,34 @@
 #!/bin/sh
-# Checks that a NavOSS API serves exactly the provinces it is told to declare, from data that holds
-# them. Used by check-stack.sh (live) and against a staged API before a cutover:
+# Checks that a NavOSS API serves exactly the provinces and states it is told to declare, from data
+# that holds them. Used by check-stack.sh (live) and against a staged API before a cutover:
 #
 #   NAVOSS_BASE_URL=http://127.0.0.1:18300 NAVOSS_SERVICE_AREAS=alberta,british-columbia,ontario \
 #     ./check-coverage.sh
 #
-# Every request uses committed public anchors (route-quality-canada.json), never private trips.
+# NAVOSS_SERVICE_AREAS takes the same ids and country groups as the API. Every request uses committed
+# public anchors (route-quality-canada.json, route-quality-north-america.json), never private trips.
 set -eu
+script_dir=$(cd "$(dirname "$0")" && pwd)
+. "${script_dir}/coverage-areas.sh"
 
 base_url="${NAVOSS_BASE_URL:-http://127.0.0.1:8080}"
-env_file="$(dirname "$0")/.env"
+env_file="${script_dir}/.env"
 if [ -z "${NAVOSS_SERVICE_AREAS:-}" ] && [ -r "${env_file}" ]; then
   NAVOSS_SERVICE_AREAS=$(sed -n 's/^NAVOSS_SERVICE_AREAS=//p' "${env_file}" | tail -n 1)
 fi
 areas="${NAVOSS_SERVICE_AREAS:-alberta,british-columbia}"
-matrix="${ROUTE_QUALITY_CANADA:-$(dirname "$0")/../../apps/api/scripts/route-quality-canada.json}"
+canada_matrix="${ROUTE_QUALITY_CANADA:-${script_dir}/../../apps/api/scripts/route-quality-canada.json}"
+north_america_matrix="${ROUTE_QUALITY_NORTH_AMERICA:-${script_dir}/../../apps/api/scripts/route-quality-north-america.json}"
 
 fail() {
   echo "check-coverage: $*" >&2
   exit 1
 }
 
-expected=$(printf '%s' "${areas}" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | sort | jq -R . | jq -cs .)
+# shellcheck disable=SC2046 # area ids hold no spaces
+area_list=$(coverage_areas $(printf '%s' "${areas}" | tr ',' ' '))
+expected=$(printf '%s\n' "${area_list}" | jq -R . | jq -cs sort)
+registered=$(coverage_areas north-america | jq -R . | jq -cs .)
 
 # Shipped v1 clients keep the strict Calgary configuration whatever is declared.
 curl --fail --silent --show-error "${base_url}/v1/config" |
@@ -37,18 +44,19 @@ printf '%s' "${ready}" | jq -e '.status == "ready" and ((.checks.coverage.status
 # One route per declared province: the first matrix corridor tagged with it and with no other
 # province, else one wholly inside the declaration; none fails the check, except for Nunavut.
 # Lanes are required where the matrix requires them.
-for area in $(printf '%s' "${areas}" | tr ',' ' '); do
-  corridor=$(jq -c --arg area "${area}" --argjson declared "${expected}" '
-    def provinces: ["alberta", "british-columbia", "ontario", "quebec", "manitoba", "saskatchewan",
-      "new-brunswick", "nova-scotia", "prince-edward-island", "newfoundland-and-labrador", "yukon",
-      "northwest-territories", "nunavut"];
+for area in ${area_list}; do
+  case "$(coverage_field "${area}" country)" in
+    CA) matrix=${canada_matrix} ;;
+    *) matrix=${north_america_matrix} ;;
+  esac
+  corridor=$(jq -c --arg area "${area}" --argjson declared "${expected}" --argjson registered "${registered}" '
     [.corridors[] | select(.tags | index($area))] as $tagged
     | [$tagged[] | select(.tags | index("inter-provincial") | not)]
-      + [$tagged[] | select(([.tags[] | select(. as $tag | provinces | index($tag))] - $declared) == [])]
+      + [$tagged[] | select(([.tags[] | select(. as $tag | $registered | index($tag))] - $declared) == [])]
     | first // empty' "${matrix}")
   if [ -z "${corridor}" ]; then
     # Nunavut has no road between communities; the readiness probe above covers its data. Every
-    # other province has a corridor inside it, so a missing one is a matrix or declaration error.
+    # other province or state has a corridor inside it, so a missing one is a matrix or declaration error.
     [ "${area}" = nunavut ] && continue
     fail "${area}: no route case in $(basename "${matrix}") applies to this declaration"
   fi

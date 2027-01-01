@@ -52,6 +52,8 @@ export const AppConfigResponseSchema = z
     coverage: z
       .object({
         boundarySource: CoverageBoundarySourceSchema,
+        /** Every source, when the declared areas come from more than one country. */
+        boundarySources: z.array(CoverageBoundarySourceSchema).min(2).optional(),
         displayName: z.string().min(1),
         id: z.string().min(1),
         modes: z.array(z.literal('driving')).min(1),

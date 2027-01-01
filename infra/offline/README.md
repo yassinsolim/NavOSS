@@ -2,8 +2,8 @@
 
 Build tools run in Docker on macOS/OrbStack or Linux. Nothing here deploys to the production VM,
 changes the online Valhalla service, or downloads tiles from OpenFreeMap's public tile endpoint.
-The app (build 75 onward) installs these bundles from a published manifest; one release is hosted on
-Cloudflare R2 ([Hosting](#hosting)), but production does not serve its manifest yet.
+The app (build 75 onward) installs these bundles from a published manifest; one release, with All Alberta
+and the Calgary area, is hosted on Cloudflare R2 ([Hosting](#hosting)).
 
 ## Prerequisites
 
@@ -22,9 +22,10 @@ From the repository root, with the pinned Node in `PATH`:
 ./infra/offline/build.sh --date 261111 --regions calgary --base-url http://127.0.0.1:3021
 ```
 
-`--date` is an explicit **YYMMDD Geofabrik snapshot**, not `latest`. Alberta and BC are always
+`--date` is an explicit **YYMMDD Geofabrik snapshot**, not `latest`. Alberta and BC are
 checksum-verified, have matching OSM timestamps, and are merged once. Both provinces feed one
-connected routing graph even when only Calgary is requested.
+connected routing graph even when only Calgary is requested. A request with only
+[North America packs](#north-america-packs) uses their own extracts instead.
 
 For the measured Calgary + all-Alberta build:
 
@@ -83,6 +84,104 @@ Retain the locked downloads or set `NAVOSS_OFFLINE_SOURCE_MIRROR` to an HTTPS sn
 One build per artifact root is enforced with `.build-lock`. Failed work remains in `.work/` for
 inspection. After confirming a crashed process is no longer running, remove its lock and failed
 work; never remove another build's lock. No production directories are used by default.
+
+## North America packs
+
+`regions/packs.json` adds 45 regions for the rest of Canada and the United States. **None has been built
+or published.** `--list-regions` prints all 58 and `--estimate` prints what a selection would take:
+
+```sh
+./infra/offline/build.sh --estimate --regions calgary,alberta,seattle-tacoma,portland
+./infra/offline/build.sh --date 261225 --regions seattle-tacoma,portland --base-url http://127.0.0.1:3021
+```
+
+**Provinces, states and regions**
+
+| Pack                   | Covers                                       | OSM data | Estimated download |
+| ---------------------- | -------------------------------------------- | -------: | -----------------: |
+| `ontario`              | Ontario                                      |   1.0 GB |             2.9 GB |
+| `quebec`               | Quebec                                       |   1.2 GB |             3.3 GB |
+| `manitoba`             | Manitoba                                     |   209 MB |             711 MB |
+| `saskatchewan`         | Saskatchewan                                 |   119 MB |             464 MB |
+| `atlantic-canada`      | Atlantic Canada                              |   439 MB |             1.3 GB |
+| `northern-canada`      | Yukon, Northwest Territories & Nunavut       |   2.0 GB |             5.6 GB |
+| `california`           | California                                   |   1.3 GB |             3.8 GB |
+| `texas`                | Texas                                        |   733 MB |             2.1 GB |
+| `pacific-northwest`    | Pacific Northwest: Washington & Oregon       |   624 MB |             1.8 GB |
+| `northeast-corridor`   | Northeast Corridor: Boston to Washington, DC |   1.9 GB |             5.3 GB |
+| `northern-new-england` | Northern New England                         |   212 MB |             718 MB |
+| `midwest`              | Midwest                                      |   2.6 GB |             7.2 GB |
+| `southeast`            | Southeast                                    |   3.0 GB |             8.4 GB |
+| `mountain-west`        | Mountain West                                |   1.5 GB |             4.2 GB |
+| `oklahoma`             | Oklahoma                                     |   172 MB |             609 MB |
+| `alaska`               | Alaska                                       |   145 MB |             534 MB |
+| `hawaii`               | Hawaii                                       |    28 MB |             215 MB |
+
+**City packs**, each a box around the city plus 20 km
+
+| Pack                     | Covers                                     | OSM data | Estimated download |
+| ------------------------ | ------------------------------------------ | -------: | -----------------: |
+| `greater-toronto`        | Greater Toronto, Hamilton & Niagara        |   227 MB |             759 MB |
+| `ottawa-gatineau`        | Ottawa & Gatineau                          |    67 MB |             321 MB |
+| `montreal`               | Montréal & surrounding communities         |   107 MB |             431 MB |
+| `quebec-city`            | Québec City & Lévis                        |    27 MB |             213 MB |
+| `winnipeg`               | Winnipeg & surrounding communities         |    21 MB |             195 MB |
+| `halifax`                | Halifax & Dartmouth                        |    26 MB |             210 MB |
+| `new-york-city`          | New York City & northern New Jersey        |   335 MB |             1.1 GB |
+| `los-angeles`            | Los Angeles, Orange County & Inland Empire |   451 MB |             1.4 GB |
+| `chicago`                | Chicago & northwest Indiana                |   225 MB |             754 MB |
+| `houston`                | Houston & Galveston                        |   121 MB |             468 MB |
+| `dallas-fort-worth`      | Dallas & Fort Worth                        |   192 MB |             663 MB |
+| `austin-san-antonio`     | Austin & San Antonio                       |   135 MB |             508 MB |
+| `south-florida`          | Miami, Fort Lauderdale & West Palm Beach   |   121 MB |             469 MB |
+| `tampa-orlando`          | Tampa Bay & Orlando                        |   216 MB |             730 MB |
+| `atlanta`                | Atlanta                                    |   168 MB |             599 MB |
+| `washington-baltimore`   | Washington, DC & Baltimore                 |   280 MB |             904 MB |
+| `philadelphia`           | Philadelphia, Camden & Wilmington          |   133 MB |             501 MB |
+| `boston`                 | Boston & surrounding communities           |   223 MB |             748 MB |
+| `detroit`                | Detroit, Ann Arbor & Windsor               |   136 MB |             510 MB |
+| `minneapolis-saint-paul` | Minneapolis & Saint Paul                   |   109 MB |             435 MB |
+| `denver`                 | Denver & Boulder                           |   123 MB |             474 MB |
+| `salt-lake-city`         | Salt Lake City, Ogden & Provo              |    91 MB |             387 MB |
+| `phoenix`                | Phoenix, Scottsdale & Mesa                 |   136 MB |             511 MB |
+| `las-vegas`              | Las Vegas & Henderson                      |    40 MB |             249 MB |
+| `san-francisco-bay-area` | San Francisco Bay Area                     |   251 MB |             827 MB |
+| `san-diego`              | San Diego                                  |    82 MB |             363 MB |
+| `seattle-tacoma`         | Seattle, Tacoma & Everett                  |   158 MB |             571 MB |
+| `portland`               | Portland & Vancouver, Washington           |   105 MB |             427 MB |
+
+With Calgary and All Alberta, the city packs together would take about 17 GB and everything about 66 GB.
+
+- **How to read it.** "OSM data" is measured from Geofabrik's 261225 files. City packs were cut from the
+  North America file with `osmium extract --strategy simple`; the builder uses `smart`, which keeps
+  slightly more. "Estimated download" is a straight line through the two packs that were released (Calgary
+  and All Alberta). It is for planning storage. The app shows only the real sizes in the manifest.
+- **Inputs.** `prepare-inputs.sh` downloads the extracts a selection needs, checks each MD5, and refuses to
+  merge different OSM timestamps. `--regions all` still means the eleven Alberta and BC parts.
+- **Build limits** come from the environment and are recorded in `build-report.json`. The defaults suit
+  Alberta and BC. A large state needs more memory; how much has not been measured.
+
+  | Variable                           | Default | Applies to                        |
+  | ---------------------------------- | ------- | --------------------------------- |
+  | `NAVOSS_OFFLINE_EXTRACT_MEMORY_GB` | 2       | cutting each pack from the merge  |
+  | `NAVOSS_OFFLINE_GRAPH_CPUS`        | 2       | routing graph                     |
+  | `NAVOSS_OFFLINE_GRAPH_MEMORY_GB`   | 3       | routing graph                     |
+  | `NAVOSS_OFFLINE_MAPS_CPUS`         | 6       | map tiles                         |
+  | `NAVOSS_OFFLINE_MAPS_MEMORY_GB`    | 6       | map tiles (2 GB is kept off heap) |
+
+- **Regenerate the coverage** after editing `packs.json`, in a virtual environment with Shapely 2.2.0 and
+  pyproj:
+
+  ```sh
+  cd infra/offline && python generate-packs.py
+  ```
+
+  It verifies each checked-in Geofabrik polygon (`regions/sources/*.poly`, ODbL 1.0) against the SHA-256 in
+  `packs.json`. The phone's city names and country filter are in
+  `packages/contracts/src/offline-catalog.ts`; a test fails when the two lists differ.
+
+- **Before publishing,** read the storage budget in the
+  [rollout runbook](../../docs/operations/north-america-rollout.md#6-publish-offline-packs).
 
 ## Verification
 
@@ -255,7 +354,9 @@ node infra/offline/hosting.mts cache-check artifacts/offline/manifest.json
 ```
 
 **Allow the new paths in the WAF rule before anything points at them.** Until the rule lists a
-release's paths, every download of it is refused (403): the release fails closed. Generate the
+release's paths, every download of it is refused (403): the release fails closed. When the paths of
+the served manifests no longer fit one rule, `waf-rule` says so; use `waf-rules` and create the five
+rules it prints ([Zone rules](../../docs/architecture/offline.md#zone-rules)). Generate the
 rule from the manifests that should be served (old and new together during a replacement) and
 update it with a temporary API token that has `Zone WAF: Edit` on `yassin.app` only, revoked
 afterwards:

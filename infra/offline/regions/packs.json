@@ -1,0 +1,641 @@
+{
+  "schemaVersion": 1,
+  "overlapMeters": 20000,
+  "boundarySource": "https://download.geofabrik.de/north-america.html",
+  "boundaryLicense": "ODbL-1.0",
+  "sourceDate": "2026-12-26",
+  "measuredVersion": "261225",
+  "extracts": {
+    "north-america/canada": {
+      "bytes": 6470390582
+    },
+    "north-america/us/alabama": {
+      "polySha256": "9ee780850b271e7bca6c3b1ab5a447bfed29f69e92d4e227418d34ec0b2fd24e",
+      "bytes": 153752761
+    },
+    "north-america/us/alaska": {
+      "polySha256": "1d5eaf56504caf1605fdd6b82fc0b5b654b29b99bab8dd1a8360897fc071bda3",
+      "bytes": 144559528
+    },
+    "north-america/us/arizona": {
+      "polySha256": "6b51b0ad2601cf92480063a9f334066a951baa223c1daa0b137ce64f004177a1",
+      "bytes": 308621820
+    },
+    "north-america/us/arkansas": {
+      "polySha256": "fb305e9f4599a5a697912ec00e2dad237da1c5a9ab06b1f4aa87f5d806c7b12e",
+      "bytes": 101535701
+    },
+    "north-america/us/california": {
+      "polySha256": "5c1531044f1559a584f1435035d7bc7a81c0a72a33677f422e9fb64b2c91fcbf",
+      "bytes": 1342365670
+    },
+    "north-america/us/colorado": {
+      "polySha256": "c4c84e42a59d2322b4f711a6da3426c0763f918543e53520cd8ae85f3d032f76",
+      "bytes": 391371006
+    },
+    "north-america/us/connecticut": {
+      "polySha256": "36c962dac819729224c83a00016c2989b0ab3ad934beb7dac47c6e1b9d7c1acd",
+      "bytes": 218069632
+    },
+    "north-america/us/delaware": {
+      "polySha256": "37a33abb6a61106d318ac9a5bb55943189e54358c64a53582ae77f3a648990e6",
+      "bytes": 22371912
+    },
+    "north-america/us/district-of-columbia": {
+      "polySha256": "4114731247b45d7ba7dc40897f9bc34b90af72a3f9406def633c6a7d77bd0a13",
+      "bytes": 21152988
+    },
+    "north-america/us/florida": {
+      "polySha256": "7e728481a66543d18fcde6ae45d70e3bc3c0fbd467f2ebdfa26bf066c8903c90",
+      "bytes": 665074951
+    },
+    "north-america/us/georgia": {
+      "polySha256": "7f2f6e5074a26ece7c4eb80576de69439ce576262165501dda38d0c042f2c799",
+      "bytes": 359961005
+    },
+    "north-america/us/hawaii": {
+      "polySha256": "b6b749b705870adff705cd486ada9171f49b171196424e57cf62a175a6e26956",
+      "bytes": 28007088
+    },
+    "north-america/us/idaho": {
+      "polySha256": "0f11b22300271079bbf5c181da408b88fb6a569827adf740e2ba24c92ceb2482",
+      "bytes": 131586880
+    },
+    "north-america/us/illinois": {
+      "polySha256": "c81147880ec6551ea2272cbaf1c0a3e33c4578dbaf184591eab21899cfabb7a3",
+      "bytes": 368037243
+    },
+    "north-america/us/indiana": {
+      "polySha256": "198de568771ad8d45eeb7d5304f76a896d565c2b4e5c546a6809b374d73c78c8",
+      "bytes": 205166944
+    },
+    "north-america/us/iowa": {
+      "polySha256": "d3a6848d59c6b3bfff4426da1cea3e2bab4c72c1477b902d280f45b27365d296",
+      "bytes": 135100268
+    },
+    "north-america/us/kansas": {
+      "polySha256": "1e86321648540f95c114c23915c2b398c5de57d4744322aec1edc594b00bd48c",
+      "bytes": 118925397
+    },
+    "north-america/us/kentucky": {
+      "polySha256": "db9fb0920a564a46fdb8a3c9b0da5a54d772ec57cbffa48448790fd85badb64f",
+      "bytes": 156715823
+    },
+    "north-america/us/louisiana": {
+      "polySha256": "9e2e3830c503258846e2e92462c2b03a74a7d02aa2cf3310210264ec5e372b4d",
+      "bytes": 148272763
+    },
+    "north-america/us/maine": {
+      "polySha256": "d350920858567f28fa8b69a78c089695ee711ddc3d42f38c85e02831fbc174d0",
+      "bytes": 91558946
+    },
+    "north-america/us/maryland": {
+      "polySha256": "ac78cfc0b1416d88f02828745d4622df4258500aaba30d6400a8f6fa4362dffd",
+      "bytes": 218458252
+    },
+    "north-america/us/massachusetts": {
+      "polySha256": "488c681268a93b17ad6b5f50d2938ab691f910ef305e1b20b9212e05a092ec55",
+      "bytes": 313149971
+    },
+    "north-america/us/michigan": {
+      "polySha256": "e12f3b6f379fd811e4c8605241049cb95e0da411318081c6a14f974e5eea3a3c",
+      "bytes": 320802695
+    },
+    "north-america/us/minnesota": {
+      "polySha256": "9c9006e216defa6fd983313337e337f298d23cafb873e048fb8b4c9fd8a3b13f",
+      "bytes": 296132991
+    },
+    "north-america/us/mississippi": {
+      "polySha256": "3071fb5e79704841bb2a1e21038ff41b9483acec1daa7cd4fb191e8b7be02983",
+      "bytes": 95588496
+    },
+    "north-america/us/missouri": {
+      "polySha256": "6a219b5309466d5b005a37df2d4606e5a581a33e091e7b2aa3585c582b2de9fe",
+      "bytes": 202738158
+    },
+    "north-america/us/montana": {
+      "polySha256": "4ef43cd229801d7bb629fe1c30b2957b7931fd705a4b68737f770c788c046cee",
+      "bytes": 102181096
+    },
+    "north-america/us/nebraska": {
+      "polySha256": "9fbe2b0cdf6ff099305dbf312f293d871d2ab4326c7a22d82110cb6628b06fc9",
+      "bytes": 102168091
+    },
+    "north-america/us/nevada": {
+      "polySha256": "e9285bcee0de758c7211ca7431ac96b0d0b53b42a6bf33be4c23668120ba358b",
+      "bytes": 124668720
+    },
+    "north-america/us/new-hampshire": {
+      "polySha256": "669d3240d1f8aa93ab4d28b8e1be623c4950dcc30d15ef3bc9f6942fce64ef37",
+      "bytes": 73500723
+    },
+    "north-america/us/new-jersey": {
+      "polySha256": "dc0e7efc499774642cbcdd3bc5455dbbbd885988259aaa3f8d793d823333c5fd",
+      "bytes": 167363215
+    },
+    "north-america/us/new-mexico": {
+      "polySha256": "28ee7a24d4c52eaa0b15101de9e426f017113df387ffe04e34f6f9e108445be7",
+      "bytes": 137289390
+    },
+    "north-america/us/new-york": {
+      "polySha256": "7e32ddbb9f558b05c85aebeee15f80c62f175f19aac6865f82e2b36569b6fac9",
+      "bytes": 501309915
+    },
+    "north-america/us/north-carolina": {
+      "polySha256": "eea171b7dc2eae6eb35fdbf1585439371ae899f32868698a2a717478160587f4",
+      "bytes": 432876691
+    },
+    "north-america/us/north-dakota": {
+      "polySha256": "6173f03fd45f3155630e47cf5af592340fc491d4b7e02d239901b9d25a818ae4",
+      "bytes": 128727222
+    },
+    "north-america/us/ohio": {
+      "polySha256": "3ec77ef22ef62587f6e4a617dcc97836e46830fbea427a861bb9d7f2e886e9d2",
+      "bytes": 332713239
+    },
+    "north-america/us/oklahoma": {
+      "polySha256": "d0e42973780698554916894d6347459e1c31a3d612cf5bf45d477c9d435911d4",
+      "bytes": 171791563
+    },
+    "north-america/us/oregon": {
+      "polySha256": "096b7b714628e4fae8085c561003cfa01dcb34e84fec4daa118c17c99cd48bf5",
+      "bytes": 256645504
+    },
+    "north-america/us/pennsylvania": {
+      "polySha256": "ffda3b671649492d8f43d689160c8d90212a840020c4aaa9fede764668cc9737",
+      "bytes": 352593063
+    },
+    "north-america/us/rhode-island": {
+      "polySha256": "ca9deb86ddd55b954d712fe6b63c8b4ad79c459dbabcf96b30e69dd9b1892b1e",
+      "bytes": 52661274
+    },
+    "north-america/us/south-carolina": {
+      "polySha256": "6c40d2612ce1435628a1914ce7f6efc0623bdf83663b93a39f745a94dde1bbf5",
+      "bytes": 168064438
+    },
+    "north-america/us/south-dakota": {
+      "polySha256": "5fa4cbdc46e9fa221fb41a19ee7087b9cab3e244262ad287ce59a5f92f968c6b",
+      "bytes": 51471488
+    },
+    "north-america/us/tennessee": {
+      "polySha256": "3bed5783e82f694393bd14e8813b72d044fd81f8dd44bcb0b28d3a7e9fbd90e3",
+      "bytes": 192722753
+    },
+    "north-america/us/texas": {
+      "polySha256": "4496207da0c33830916a05a2772933a8ebd3dd6d6d06b4279d5e2ff7550a3b23",
+      "bytes": 732658194
+    },
+    "north-america/us/utah": {
+      "polySha256": "186ff0b720f65a9032df6a8afe472b4b556ae6964f486fe7cae09d2d7e0d7975",
+      "bytes": 173519112
+    },
+    "north-america/us/vermont": {
+      "polySha256": "626b7e712af56b4c0b1101c90c8a96d9caa7589abfae404d4b0dfbdc1c213ec6",
+      "bytes": 46521316
+    },
+    "north-america/us/virginia": {
+      "polySha256": "640e100ebd0bbdeabae4de90d7660247a0b77f90f63ffdb2e2c22cc1a6ae01f3",
+      "bytes": 430976711
+    },
+    "north-america/us/washington": {
+      "polySha256": "9b61b3551b35e747adae77d57a7f299998be331815afbac8ec4dcd44f9dfdd59",
+      "bytes": 367790322
+    },
+    "north-america/us/west-virginia": {
+      "polySha256": "77f69773cfec297ea15d32b81bac3520c1047629c77777ae2972d0fd485df5b2",
+      "bytes": 100150241
+    },
+    "north-america/us/wisconsin": {
+      "polySha256": "32097bf789c681a59bc34a4bae5aeb172a2de843304bc945c7486cc08de8dde3",
+      "bytes": 297322685
+    },
+    "north-america/us/wyoming": {
+      "polySha256": "e9663f51a96e4cf70ed2175abdc23f01d54b9db4e9c9e94c39c811224d6b6495",
+      "bytes": 96773225
+    },
+    "north-america/canada/alberta": {
+      "polySha256": "73107224d9615f29b0c80b7b932c17a17fe18f523bba2014729f46a648024308",
+      "bytes": 353296135
+    },
+    "north-america/canada/british-columbia": {
+      "polySha256": "fce9475100adfe7030b6cad9a58759ff8c09473a78b339fe3452e240e976b408",
+      "bytes": 1249441476
+    },
+    "north-america/canada/manitoba": {
+      "polySha256": "a9b0e849b766f7d8bde87c8055a7f32e58e3ba9596c19815bc81c693743b143f",
+      "bytes": 208959326
+    },
+    "north-america/canada/new-brunswick": {
+      "polySha256": "a625da219cdc11e34cad75c9ba355dc359dd7139d2818748b47b4b001666a00f",
+      "bytes": 66837092
+    },
+    "north-america/canada/newfoundland-and-labrador": {
+      "polySha256": "461cac1e8b806b4590086526c186d2d8640047c76e1a78c8c454015a02f6c53b",
+      "bytes": 260302570
+    },
+    "north-america/canada/northwest-territories": {
+      "polySha256": "6930f679c8132599cc6c3a683e910865c9e3b7795f8f5ed6df69c4dcd82b1daf",
+      "bytes": 385171955
+    },
+    "north-america/canada/nova-scotia": {
+      "polySha256": "5c8075ec5b4280a852a33b48ebb11ff866047cc42eaea418d1907fc4e3be24dd",
+      "bytes": 99995211
+    },
+    "north-america/canada/nunavut": {
+      "polySha256": "aca0ba9ce216e47cee4b27f60f2a55734f707a0c3ff1600ccdb4e4d7e985159f",
+      "bytes": 1527851068
+    },
+    "north-america/canada/ontario": {
+      "polySha256": "fa7d70729c3b5cdf4b9b32485444b2ac2df86dc56c52435e39e14c6e61d7bdea",
+      "bytes": 1021743303
+    },
+    "north-america/canada/prince-edward-island": {
+      "polySha256": "cf82eb5db24067be8e4783c93df71ac1d4d026eb8dbb1ced83f2648cb84d66e7",
+      "bytes": 11651321
+    },
+    "north-america/canada/quebec": {
+      "polySha256": "93b5443a83f74424f410e263ac77f26f72174a5f485e6c2258f408c21309d8cd",
+      "bytes": 1170019017
+    },
+    "north-america/canada/saskatchewan": {
+      "polySha256": "6d346b357814cc2564b3f20d870457e07dba5dfd531840e9b05990e433608958",
+      "bytes": 118841220
+    },
+    "north-america/canada/yukon": {
+      "polySha256": "c5076ebb81a78afea75fef50852d47928e82fb704ebf81a6374d51e6ada6c38a",
+      "bytes": 67301346
+    }
+  },
+  "packs": [
+    {
+      "id": "ontario",
+      "name": "Ontario",
+      "kind": "region",
+      "boundaries": ["north-america/canada/ontario"]
+    },
+    {
+      "id": "quebec",
+      "name": "Quebec",
+      "kind": "region",
+      "boundaries": ["north-america/canada/quebec"]
+    },
+    {
+      "id": "manitoba",
+      "name": "Manitoba",
+      "kind": "region",
+      "boundaries": ["north-america/canada/manitoba"]
+    },
+    {
+      "id": "saskatchewan",
+      "name": "Saskatchewan",
+      "kind": "region",
+      "boundaries": ["north-america/canada/saskatchewan"]
+    },
+    {
+      "id": "atlantic-canada",
+      "name": "Atlantic Canada",
+      "kind": "region",
+      "boundaries": [
+        "north-america/canada/new-brunswick",
+        "north-america/canada/nova-scotia",
+        "north-america/canada/prince-edward-island",
+        "north-america/canada/newfoundland-and-labrador"
+      ]
+    },
+    {
+      "id": "northern-canada",
+      "name": "Yukon, Northwest Territories & Nunavut",
+      "kind": "region",
+      "boundaries": [
+        "north-america/canada/yukon",
+        "north-america/canada/northwest-territories",
+        "north-america/canada/nunavut"
+      ],
+      "extracts": ["north-america/canada"]
+    },
+    {
+      "id": "greater-toronto",
+      "name": "Greater Toronto, Hamilton & Niagara",
+      "kind": "metro",
+      "bounds": [-80.3, 42.95, -78.7, 44.2],
+      "sourceBytes": 226628224
+    },
+    {
+      "id": "ottawa-gatineau",
+      "name": "Ottawa & Gatineau",
+      "kind": "metro",
+      "bounds": [-76.2, 45.1, -75.2, 45.65],
+      "sourceBytes": 66869098
+    },
+    {
+      "id": "montreal",
+      "name": "Montréal & surrounding communities",
+      "kind": "metro",
+      "bounds": [-74.3, 45.2, -73.1, 45.85],
+      "sourceBytes": 106950700
+    },
+    {
+      "id": "quebec-city",
+      "name": "Québec City & Lévis",
+      "kind": "metro",
+      "bounds": [-71.7, 46.6, -70.9, 47.05],
+      "sourceBytes": 27407954
+    },
+    {
+      "id": "winnipeg",
+      "name": "Winnipeg & surrounding communities",
+      "kind": "metro",
+      "bounds": [-97.5, 49.6, -96.8, 50.15],
+      "sourceBytes": 20746327
+    },
+    {
+      "id": "halifax",
+      "name": "Halifax & Dartmouth",
+      "kind": "metro",
+      "bounds": [-64.0, 44.45, -63.2, 44.95],
+      "sourceBytes": 26397286
+    },
+    {
+      "id": "california",
+      "name": "California",
+      "kind": "region",
+      "boundaries": ["north-america/us/california"]
+    },
+    {
+      "id": "texas",
+      "name": "Texas",
+      "kind": "region",
+      "boundaries": ["north-america/us/texas"]
+    },
+    {
+      "id": "pacific-northwest",
+      "name": "Pacific Northwest: Washington & Oregon",
+      "kind": "region",
+      "boundaries": ["north-america/us/washington", "north-america/us/oregon"]
+    },
+    {
+      "id": "northeast-corridor",
+      "name": "Northeast Corridor: Boston to Washington, DC",
+      "kind": "region",
+      "boundaries": [
+        "north-america/us/massachusetts",
+        "north-america/us/rhode-island",
+        "north-america/us/connecticut",
+        "north-america/us/new-york",
+        "north-america/us/new-jersey",
+        "north-america/us/pennsylvania",
+        "north-america/us/delaware",
+        "north-america/us/maryland",
+        "north-america/us/district-of-columbia"
+      ]
+    },
+    {
+      "id": "northern-new-england",
+      "name": "Northern New England",
+      "kind": "region",
+      "boundaries": [
+        "north-america/us/maine",
+        "north-america/us/new-hampshire",
+        "north-america/us/vermont"
+      ]
+    },
+    {
+      "id": "midwest",
+      "name": "Midwest",
+      "kind": "region",
+      "boundaries": [
+        "north-america/us/ohio",
+        "north-america/us/michigan",
+        "north-america/us/indiana",
+        "north-america/us/illinois",
+        "north-america/us/wisconsin",
+        "north-america/us/minnesota",
+        "north-america/us/iowa",
+        "north-america/us/missouri",
+        "north-america/us/north-dakota",
+        "north-america/us/south-dakota",
+        "north-america/us/nebraska",
+        "north-america/us/kansas"
+      ]
+    },
+    {
+      "id": "southeast",
+      "name": "Southeast",
+      "kind": "region",
+      "boundaries": [
+        "north-america/us/virginia",
+        "north-america/us/west-virginia",
+        "north-america/us/north-carolina",
+        "north-america/us/south-carolina",
+        "north-america/us/georgia",
+        "north-america/us/florida",
+        "north-america/us/alabama",
+        "north-america/us/mississippi",
+        "north-america/us/tennessee",
+        "north-america/us/kentucky",
+        "north-america/us/louisiana",
+        "north-america/us/arkansas"
+      ]
+    },
+    {
+      "id": "mountain-west",
+      "name": "Mountain West",
+      "kind": "region",
+      "boundaries": [
+        "north-america/us/idaho",
+        "north-america/us/montana",
+        "north-america/us/wyoming",
+        "north-america/us/nevada",
+        "north-america/us/utah",
+        "north-america/us/colorado",
+        "north-america/us/arizona",
+        "north-america/us/new-mexico"
+      ]
+    },
+    {
+      "id": "oklahoma",
+      "name": "Oklahoma",
+      "kind": "region",
+      "boundaries": ["north-america/us/oklahoma"]
+    },
+    {
+      "id": "alaska",
+      "name": "Alaska",
+      "kind": "region",
+      "boundaries": ["north-america/us/alaska"],
+      "clip": [-180, 49, -129, 73]
+    },
+    {
+      "id": "hawaii",
+      "name": "Hawaii",
+      "kind": "region",
+      "boundaries": ["north-america/us/hawaii"]
+    },
+    {
+      "id": "new-york-city",
+      "name": "New York City & northern New Jersey",
+      "kind": "metro",
+      "bounds": [-74.5, 40.4, -73.3, 41.2],
+      "sourceBytes": 335141079
+    },
+    {
+      "id": "los-angeles",
+      "name": "Los Angeles, Orange County & Inland Empire",
+      "kind": "metro",
+      "bounds": [-118.95, 33.55, -117.1, 34.4],
+      "sourceBytes": 450609466
+    },
+    {
+      "id": "chicago",
+      "name": "Chicago & northwest Indiana",
+      "kind": "metro",
+      "bounds": [-88.5, 41.4, -87.2, 42.5],
+      "sourceBytes": 224772409
+    },
+    {
+      "id": "houston",
+      "name": "Houston & Galveston",
+      "kind": "metro",
+      "bounds": [-95.95, 29.1, -94.7, 30.4],
+      "sourceBytes": 120541038
+    },
+    {
+      "id": "dallas-fort-worth",
+      "name": "Dallas & Fort Worth",
+      "kind": "metro",
+      "bounds": [-97.65, 32.45, -96.4, 33.35],
+      "sourceBytes": 191508202
+    },
+    {
+      "id": "austin-san-antonio",
+      "name": "Austin & San Antonio",
+      "kind": "metro",
+      "bounds": [-98.85, 29.15, -97.35, 30.75],
+      "sourceBytes": 135024257
+    },
+    {
+      "id": "south-florida",
+      "name": "Miami, Fort Lauderdale & West Palm Beach",
+      "kind": "metro",
+      "bounds": [-80.55, 25.35, -80.0, 26.95],
+      "sourceBytes": 120772880
+    },
+    {
+      "id": "tampa-orlando",
+      "name": "Tampa Bay & Orlando",
+      "kind": "metro",
+      "bounds": [-82.9, 27.5, -81.0, 28.95],
+      "sourceBytes": 216146859
+    },
+    {
+      "id": "atlanta",
+      "name": "Atlanta",
+      "kind": "metro",
+      "bounds": [-84.9, 33.35, -83.85, 34.25],
+      "sourceBytes": 168386966
+    },
+    {
+      "id": "washington-baltimore",
+      "name": "Washington, DC & Baltimore",
+      "kind": "metro",
+      "bounds": [-77.6, 38.6, -76.3, 39.5],
+      "sourceBytes": 279608693
+    },
+    {
+      "id": "philadelphia",
+      "name": "Philadelphia, Camden & Wilmington",
+      "kind": "metro",
+      "bounds": [-75.7, 39.7, -74.8, 40.3],
+      "sourceBytes": 132524802
+    },
+    {
+      "id": "boston",
+      "name": "Boston & surrounding communities",
+      "kind": "metro",
+      "bounds": [-71.6, 42.0, -70.6, 42.75],
+      "sourceBytes": 222694790
+    },
+    {
+      "id": "detroit",
+      "name": "Detroit, Ann Arbor & Windsor",
+      "kind": "metro",
+      "bounds": [-83.85, 41.95, -82.7, 42.8],
+      "sourceBytes": 135682345
+    },
+    {
+      "id": "minneapolis-saint-paul",
+      "name": "Minneapolis & Saint Paul",
+      "kind": "metro",
+      "bounds": [-93.8, 44.6, -92.7, 45.4],
+      "sourceBytes": 108577716
+    },
+    {
+      "id": "denver",
+      "name": "Denver & Boulder",
+      "kind": "metro",
+      "bounds": [-105.35, 39.4, -104.6, 40.15],
+      "sourceBytes": 122586840
+    },
+    {
+      "id": "salt-lake-city",
+      "name": "Salt Lake City, Ogden & Provo",
+      "kind": "metro",
+      "bounds": [-112.2, 40.1, -111.6, 41.35],
+      "sourceBytes": 90921921
+    },
+    {
+      "id": "phoenix",
+      "name": "Phoenix, Scottsdale & Mesa",
+      "kind": "metro",
+      "bounds": [-112.75, 33.1, -111.5, 33.85],
+      "sourceBytes": 136188324
+    },
+    {
+      "id": "las-vegas",
+      "name": "Las Vegas & Henderson",
+      "kind": "metro",
+      "bounds": [-115.45, 35.9, -114.85, 36.4],
+      "sourceBytes": 40428117
+    },
+    {
+      "id": "san-francisco-bay-area",
+      "name": "San Francisco Bay Area",
+      "kind": "metro",
+      "bounds": [-123.0, 37.1, -121.55, 38.35],
+      "sourceBytes": 251299462
+    },
+    {
+      "id": "san-diego",
+      "name": "San Diego",
+      "kind": "metro",
+      "bounds": [-117.35, 32.5, -116.8, 33.3],
+      "sourceBytes": 82151593
+    },
+    {
+      "id": "seattle-tacoma",
+      "name": "Seattle, Tacoma & Everett",
+      "kind": "metro",
+      "bounds": [-122.75, 47.0, -121.8, 48.1],
+      "sourceBytes": 158119564
+    },
+    {
+      "id": "portland",
+      "name": "Portland & Vancouver, Washington",
+      "kind": "metro",
+      "bounds": [-123.2, 45.2, -122.2, 45.85],
+      "sourceBytes": 105413501
+    }
+  ],
+  "calibration": [
+    {
+      "id": "calgary",
+      "sourceBytes": 53444781,
+      "downloadBytes": 284360731
+    },
+    {
+      "id": "alberta",
+      "sourceBytes": 353296135,
+      "downloadBytes": 1106214181
+    }
+  ]
+}

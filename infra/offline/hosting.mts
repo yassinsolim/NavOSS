@@ -1,6 +1,7 @@
 // Hosting rules derived from published manifests. Plain Node runs it (type stripping):
 //   node infra/offline/hosting.mts waf-expression MANIFEST [MANIFEST…]   prints the WAF expression
 //   node infra/offline/hosting.mts waf-rule MANIFEST [MANIFEST…]         prints the rule JSON body
+//   node infra/offline/hosting.mts waf-rules MANIFEST [MANIFEST…]        prints one or more rules
 //   node infra/offline/hosting.mts cache-check MANIFEST                  exit 1 if a file is too big
 // Pass the old and the new manifest together while both releases are served (grace period).
 import { readFile } from 'node:fs/promises';
@@ -11,6 +12,12 @@ import { pathToFileURL } from 'node:url';
  * 524,743,452-byte all-Alberta maps file is served from cache, so the limit is 512 MiB.
  */
 export const CACHE_LIMIT_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Cloudflare's longest rule expression, in characters
+ * (https://developers.cloudflare.com/ruleset-engine/rules-language/expressions/).
+ */
+export const WAF_EXPRESSION_LIMIT = 4096;
 
 export const WAF_RULE_DESCRIPTION =
   'navoss-offline: only published files, GET, no query, no cache-key headers';
@@ -85,6 +92,22 @@ export function artifactsOf(manifests: unknown[]): { url: URL; byteSize: number 
  * cache) then never reach R2.
  */
 export function wafExpression(manifests: unknown[]): string {
+  const { host, paths } = publishedPaths(manifests);
+  const expression = `(http.host eq "${host}" and (not http.request.uri.path in {${quoted(paths)}} or ${NOT_PLAIN_GET}))`;
+  if (expression.length > WAF_EXPRESSION_LIMIT)
+    throw new Error(
+      `The rule needs ${expression.length} characters and Cloudflare allows ${WAF_EXPRESSION_LIMIT}: use waf-rules`,
+    );
+  return expression;
+}
+
+const quoted = (values: readonly string[]) => values.map((value) => `"${value}"`).join(' ');
+
+const NOT_PLAIN_GET =
+  'http.request.uri.query ne "" or http.request.method ne "GET" or ' +
+  `any(http.request.headers.names[*] in {${quoted(CACHE_KEY_HEADERS)}})`;
+
+function publishedPaths(manifests: unknown[]): { host: string; paths: string[] } {
   const artifacts = artifactsOf(manifests);
   const hosts = new Set(artifacts.map(({ url }) => url.host));
   if (hosts.size !== 1)
@@ -96,13 +119,7 @@ export function wafExpression(manifests: unknown[]): string {
     if (!/^\/[A-Za-z0-9._/-]+$/.test(url.pathname))
       throw new Error(`Unexpected path ${url.pathname}`);
   }
-  const host = [...hosts][0]!;
-  const paths = artifacts.map(({ url }) => `"${url.pathname}"`).join(' ');
-  return (
-    `(http.host eq "${host}" and (not http.request.uri.path in {${paths}} or ` +
-    `http.request.uri.query ne "" or http.request.method ne "GET" or ` +
-    `any(http.request.headers.names[*] in {${CACHE_KEY_HEADERS.map((name) => `"${name}"`).join(' ')}})))`
-  );
+  return { host: [...hosts][0]!, paths: artifacts.map(({ url }) => url.pathname) };
 }
 
 /** Rules API body for the zone's `http_request_firewall_custom` phase. */
@@ -113,6 +130,43 @@ export function wafRule(manifests: unknown[]) {
     action: 'block',
     enabled: true,
   };
+}
+
+/**
+ * The same allowlist when one expression cannot hold every path: one rule for the request itself
+ * and for unknown file names, then one per published file name with the paths of that name. A
+ * request passes only when no rule blocks it, so together they allow exactly the published paths.
+ */
+export function wafRules(manifests: unknown[]) {
+  const { host, paths } = publishedPaths(manifests);
+  const single = `(http.host eq "${host}" and (not http.request.uri.path in {${quoted(paths)}} or ${NOT_PLAIN_GET}))`;
+  if (single.length <= WAF_EXPRESSION_LIMIT) return [wafRule(manifests)];
+  const names = [...new Set(paths.map((path) => path.slice(path.lastIndexOf('/'))))].sort();
+  const rules = [
+    {
+      name: 'file names, GET, no query, no cache-key headers',
+      expression: `(http.host eq "${host}" and (not (${names
+        .map((name) => `ends_with(http.request.uri.path, "${name}")`)
+        .join(' or ')}) or ${NOT_PLAIN_GET}))`,
+    },
+    ...names.map((name) => ({
+      name: `published ${name.slice(1)}`,
+      expression: `(http.host eq "${host}" and ends_with(http.request.uri.path, "${name}") and not http.request.uri.path in {${quoted(
+        paths.filter((path) => path.endsWith(name)),
+      )}})`,
+    })),
+  ];
+  const tooLong = rules.find(({ expression }) => expression.length > WAF_EXPRESSION_LIMIT);
+  if (tooLong)
+    throw new Error(
+      `The rule for ${tooLong.name} needs ${tooLong.expression.length} characters and Cloudflare allows ${WAF_EXPRESSION_LIMIT}: publish fewer packs at once`,
+    );
+  return rules.map(({ name, expression }) => ({
+    description: `navoss-offline: ${name}`,
+    expression,
+    action: 'block',
+    enabled: true,
+  }));
 }
 
 /** Artifacts too large for the CDN cache: every download of them would reach R2. */
@@ -127,10 +181,10 @@ export async function main(args: string[]): Promise<number> {
   if (
     !command ||
     paths.length === 0 ||
-    !['waf-expression', 'waf-rule', 'cache-check'].includes(command)
+    !['waf-expression', 'waf-rule', 'waf-rules', 'cache-check'].includes(command)
   ) {
     console.error(
-      'Usage: node infra/offline/hosting.mts waf-expression|waf-rule|cache-check MANIFEST…',
+      'Usage: node infra/offline/hosting.mts waf-expression|waf-rule|waf-rules|cache-check MANIFEST…',
     );
     return 2;
   }
@@ -139,6 +193,7 @@ export async function main(args: string[]): Promise<number> {
   );
   if (command === 'waf-expression') console.log(wafExpression(manifests));
   else if (command === 'waf-rule') console.log(JSON.stringify(wafRule(manifests), null, 2));
+  else if (command === 'waf-rules') console.log(JSON.stringify(wafRules(manifests), null, 2));
   else {
     const oversized = oversizedArtifacts(manifests);
     for (const { url, byteSize } of oversized)

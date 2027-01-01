@@ -5,6 +5,7 @@ import {
   SearchQuerySchema,
   SearchResponseSchema,
   type SearchResponse,
+  type ServiceCoverage,
 } from '@navoss/contracts';
 import { z } from 'zod/v4';
 
@@ -156,37 +157,62 @@ export const CANADA_NOMINATIM_RECORDING = CanadaNominatimRecordingSchema.parse(
   ),
 );
 
-export const CANADA_COVERAGE = createServiceCoverage(registeredServiceAreas().map(({ id }) => id));
+export const CANADA_COVERAGE = createServiceCoverage(
+  registeredServiceAreas('CA').map(({ id }) => id),
+);
 
-export interface CanadaSearchRun {
+// The same for an 11-city sample of Canada, the United States and Mexico; see its `note`.
+export const NORTH_AMERICA_NOMINATIM_RECORDING = CanadaNominatimRecordingSchema.parse(
+  JSON.parse(
+    readFileSync(
+      new URL('../fixtures/north-america-search-nominatim.json', import.meta.url),
+      'utf8',
+    ),
+  ),
+);
+
+export const NORTH_AMERICA_COVERAGE = createServiceCoverage(
+  registeredServiceAreas().map(({ id }) => id),
+);
+
+export interface RecordedSearchRun {
   requestedUrls: string[];
   response: SearchResponse;
+}
+
+interface Origin {
+  latitude: number;
+  longitude: number;
 }
 
 /**
  * The production search pipeline (fixtures, Nominatim provider, merge and presentation) over the
  * recorded raw responses. A URL the recording does not hold fails that pool, as an outage would.
  */
-export async function searchRecordedCanada(
+async function searchRecorded(
+  recording: z.infer<typeof CanadaNominatimRecordingSchema>,
+  coverage: ServiceCoverage,
   q: string,
-  origin: { latitude: number; longitude: number },
-): Promise<CanadaSearchRun> {
-  const recorded = CANADA_NOMINATIM_RECORDING.cases.find(
+  origin: Origin,
+): Promise<RecordedSearchRun> {
+  const recorded = recording.cases.find(
     (entry) =>
       entry.query.q === q &&
       entry.query.latitude === origin.latitude &&
       entry.query.longitude === origin.longitude,
   );
   if (recorded === undefined) throw new Error(`Missing raw Nominatim recording for ${q}.`);
-  const bodies = new Map(recorded.pools.map((pool) => [pool.url, pool.body]));
+  // The Canadian recording predates `namedetails=1`, which only adds a field to each result.
+  const poolKey = (url: string) => url.replace('&namedetails=1', '');
+  const bodies = new Map(recorded.pools.map((pool) => [poolKey(pool.url), pool.body]));
   const requestedUrls: string[] = [];
   const nominatim = createNominatimSearchProvider({
-    coverage: CANADA_COVERAGE,
+    coverage,
     endpoint: 'https://nominatim.openstreetmap.org/',
     fetchImplementation: (input) => {
       const url = input instanceof Request ? input.url : String(input);
       requestedUrls.push(url);
-      const body = bodies.get(url);
+      const body = bodies.get(poolKey(url));
       return Promise.resolve(
         body === undefined
           ? new Response('[]', { status: 404 })
@@ -198,7 +224,7 @@ export async function searchRecordedCanada(
     undefined,
     nominatim,
     undefined,
-    CANADA_COVERAGE,
+    coverage,
   ).search(
     SearchQuerySchema.parse({
       includeDetails: true,
@@ -210,4 +236,12 @@ export async function searchRecordedCanada(
     }),
   );
   return { requestedUrls, response };
+}
+
+export function searchRecordedCanada(q: string, origin: Origin): Promise<RecordedSearchRun> {
+  return searchRecorded(CANADA_NOMINATIM_RECORDING, CANADA_COVERAGE, q, origin);
+}
+
+export function searchRecordedNorthAmerica(q: string, origin: Origin): Promise<RecordedSearchRun> {
+  return searchRecorded(NORTH_AMERICA_NOMINATIM_RECORDING, NORTH_AMERICA_COVERAGE, q, origin);
 }
