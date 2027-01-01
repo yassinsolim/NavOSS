@@ -45,6 +45,20 @@ export const react = {
   useCallback: (callback: unknown) => callback,
   useEffect,
   useLayoutEffect: useEffect,
+  // `useMemo` keeps a slot so its value recomputes only when its dependencies change, the way
+  // React treats it: a fresh mount computes, later passes reuse until the deps differ.
+  useMemo: (compute: () => unknown, deps: readonly unknown[] | undefined) => {
+    const { fresh, slot: current } = slot();
+    if (fresh || changed(current, deps)) {
+      current.deps = deps;
+      current.value = compute();
+    }
+    return current.value;
+  },
+  // Transitions are synchronous here: the hook re-renders through `dirty` either way.
+  startTransition: (update: () => void) => {
+    update();
+  },
   useRef: (initial: unknown) => {
     const { fresh, slot: current } = slot();
     if (fresh) current.value = { current: initial };
