@@ -88,7 +88,8 @@ case "$command" in
     done
     if [ -n "$remove" ]; then
       case " $* " in
-        *" --entrypoint spatialite "*) echo 9 ;;
+        # Every time zone the query names is in the database.
+        *" --entrypoint spatialite "*) printf '%s' "$*" | grep -o "'[A-Z][A-Za-z_]*/[A-Za-z_]*'" | wc -l ;;
         *" --entrypoint rm "*)
           # A root container: removes what it was given inside its single mount.
           mount=
@@ -180,7 +181,7 @@ async function createFixture(context, labels = ['new-brunswick']) {
   // The fake daemon must accept Docker calls from both users, regardless of who started it.
   await chmod(state, 0o777);
   for (const file of await readdir(composeSource)) {
-    if (file.endsWith('.sh')) await copyFile(join(composeSource, file), join(compose, file));
+    if (/\.(?:sh|tsv)$/u.test(file)) await copyFile(join(composeSource, file), join(compose, file));
   }
   await writeFile(
     join(compose, '.env'),
@@ -264,12 +265,7 @@ echo admins >"$1/admins.sqlite"
     await writeFile(join(fixture.compose, name), content);
   }
   await writeFile(join(fixture.liveValhalla, 'timezones.sqlite'), 'zones');
-}
-
-test('a mixed-user root import stays resumable', options, async (context) => {
-  const fixture = await mixedFixture(context);
-  await fakeBuildHelpers(fixture);
-  // Fake the files the graph container produces; the real parent script still makes its markers.
+  // The files the graph container produces; the real parent script still makes its markers.
   const docker = join(fixture.env.PATH.split(':')[0], 'docker');
   const original = await readFile(docker, 'utf8');
   await writeFile(
@@ -285,6 +281,11 @@ test('a mixed-user root import stays resumable', options, async (context) => {
     if [ -n "$remove" ]; then`,
     ),
   );
+}
+
+test('a mixed-user root import stays resumable', options, async (context) => {
+  const fixture = await mixedFixture(context);
+  await fakeBuildHelpers(fixture);
   for (const step of ['inputs', 'valhalla']) {
     const result = stageAs(fixture, [step, 'new-brunswick'], false);
     assert.equal(result.status, 0, `${step}: ${result.stderr}`);
@@ -976,3 +977,114 @@ test('stop treats a holder record from another boot as no holder', options, asyn
   assert.equal(locker.exitCode, null);
   assert.equal(locker.signalCode, null);
 });
+
+async function workstation(context, label, helpers = {}) {
+  const fixture = await createFixture(context, [label]);
+  await rm(join(fixture.compose, '.env'));
+  await fakeBuildHelpers(fixture);
+  await rm(fixture.liveValhalla, { recursive: true });
+  const scripts = {
+    'prepare-valhalla-timezones.sh': '#!/bin/sh\necho zones >"$1/timezones.sqlite"\n',
+    'repair-valhalla-admins.sh': `#!/bin/sh
+echo "$VALHALLA_ADMIN_PROVINCES" >"$1/admins.sqlite"
+`,
+    'prepare-valhalla-speeds.sh': `#!/bin/sh
+echo "hybrid:$VALHALLA_HYBRID_PROVINCES" >"$1/default_speeds.json"
+echo provenance >"$1/default_speeds.provenance"
+`,
+    'check-coverage.sh': '#!/bin/sh\necho "declared $NAVOSS_SERVICE_AREAS"\n',
+    ...helpers,
+  };
+  for (const [name, content] of Object.entries(scripts)) {
+    await writeFile(join(fixture.compose, name), content);
+  }
+  fixture.env.NAVOSS_STAGE_HOST = 'workstation';
+  return fixture;
+}
+
+test(
+  'a workstation without live data stages a cross-border graph from its own time zones',
+  options,
+  async (context) => {
+    const label = 'washington-british-columbia-baja-california';
+    const areas = ['washington', 'british-columbia', 'baja-california'];
+    const fixture = await workstation(context, label);
+    await writeFile(
+      join(fixture.root, 'imports', `${label}-${VERSION}.routing.osm.pbf`),
+      'routing extract',
+    );
+
+    const built = stage(fixture, ['valhalla', ...areas]);
+
+    assert.equal(built.status, 0, built.stderr);
+    const graph = join(fixture.root, `valhalla-${label}-${VERSION}`);
+    assert.equal(await readFile(join(graph, 'timezones.sqlite'), 'utf8'), 'zones\n');
+    assert.equal(await readFile(join(graph, 'admins.sqlite'), 'utf8'), 'WA BC BCN\n');
+    assert.equal(await exists(join(graph, '.navoss-stage-complete')), true);
+    const queries = (await calls(fixture)).filter((call) => call.includes('TZID'));
+    // One query for each country in the graph.
+    assert.equal(queries.length, 3);
+    for (const zone of ['America/Vancouver', 'Pacific/Honolulu', 'America/Tijuana']) {
+      assert.equal(queries.filter((query) => query.includes(`'${zone}'`)).length, 1, zone);
+    }
+  },
+);
+
+test('verify names the matrix for the staged countries', options, async (context) => {
+  const fixture = await workstation(context, 'texas');
+  const verified = stage(fixture, ['verify', 'texas']);
+  assert.equal(verified.status, 0, verified.stderr);
+  assert.match(verified.stdout, /declared texas/u);
+  assert.match(verified.stdout, /test:routes:north-america/u);
+  assert.doesNotMatch(verified.stdout, /ssh/u);
+  assert.match(stage(fixture, ['verify', 'ontario']).stdout, /test:routes:canada/u);
+  const all = stage(fixture, ['verify', 'north-america']).stdout;
+  const declared = /declared (\S+)/u.exec(all)?.[1].split(',') ?? [];
+  assert.equal(declared.length, 96);
+  assert.equal(new Set(declared).size, 96);
+});
+
+test('workstation mode is refused beside a deployed .env', options, async (context) => {
+  const fixture = await createFixture(context);
+  const refused = stage(fixture, ['status', 'new-brunswick'], {
+    NAVOSS_STAGE_HOST: 'workstation',
+  });
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /workstation/u);
+  assert.deepEqual(await calls(fixture), []);
+});
+
+test('unknown and repeated areas are refused before any container', options, async (context) => {
+  const fixture = await createFixture(context);
+  for (const [areas, message] of [
+    [['puerto-rico'], /Unknown area: puerto-rico/u],
+    [['united-states', 'texas'], /Area listed twice: texas/u],
+  ]) {
+    const refused = stage(fixture, ['inputs', ...areas]);
+    assert.equal(refused.status, 64);
+    assert.match(refused.stderr, message);
+  }
+  assert.deepEqual(await calls(fixture), []);
+});
+
+test(
+  'an import mounts the optional United States postcode and house-number data',
+  options,
+  async (context) => {
+    const fixture = await workstation(context, 'texas');
+    const postcodes = join(fixture.directory, 'us_postcodes.csv.gz');
+    const tiger = join(fixture.directory, 'tiger.csv.tar.gz');
+    await writeFile(postcodes, 'zip');
+    await writeFile(tiger, 'tiger');
+
+    const imported = stage(fixture, ['nominatim', 'texas'], {
+      NOMINATIM_US_POSTCODES: postcodes,
+      NOMINATIM_TIGER_ADDRESSES: tiger,
+    });
+
+    assert.equal(imported.status, 0, imported.stderr);
+    const created = (await calls(fixture)).find((call) => call.startsWith('create'));
+    assert.match(created, new RegExp(`${postcodes}:[^ ]+:ro`, 'u'));
+    assert.match(created, new RegExp(`${tiger}:[^ ]+:ro`, 'u'));
+  },
+);

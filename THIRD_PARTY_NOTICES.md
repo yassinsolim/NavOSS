@@ -6,7 +6,7 @@ It excludes development-only and optional packages, downloaded map/routing data,
 native build-tool dependencies, and external services. Those components retain
 their own licenses and attribution requirements.
 
-Lockfile SHA-256: `758c6bc855c2a7f016878812254c1b987637121abec02a1d578689933b51731d`
+Lockfile SHA-256: `692bdfc91b07cfb94cae158386ef1b749df1e38a0ac7c05b710dd3ee90690ab8`
 
 Regenerate with:
 
@@ -296,7 +296,7 @@ corepack pnpm licenses:generate
 - `@types/istanbul-lib-coverage` - `2.0.6` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/istanbul-lib-coverage>
 - `@types/istanbul-lib-report` - `3.0.3` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/istanbul-lib-report>
 - `@types/istanbul-reports` - `3.0.4` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/istanbul-reports>
-- `@types/node` - `24.19.2` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node>
+- `@types/node` - `24.19.5, 26.4.1` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node>
 - `@types/react` - `19.2.17` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react>
 - `@types/react-test-renderer` - `19.1.0` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react-test-renderer>
 - `@types/yargs` - `17.0.35` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/yargs>
@@ -617,7 +617,7 @@ corepack pnpm licenses:generate
 - `toqr` - `0.1.1` - <https://github.com/kitten/toqr#readme>
 - `tr46` - `0.0.3` - <https://github.com/Sebmaster/tr46.js#readme>
 - `ua-parser-js` - `0.7.41, 1.0.41` - <https://uaparser.dev>
-- `undici-types` - `7.24.6` - <https://undici.nodejs.org>
+- `undici-types` - `7.24.6, 8.3.0` - <https://undici.nodejs.org>
 - `unicode-canonical-property-names-ecmascript` - `2.0.1` - <https://github.com/mathiasbynens/unicode-canonical-property-names-ecmascript>
 - `unicode-match-property-ecmascript` - `2.0.0` - <https://github.com/mathiasbynens/unicode-match-property-ecmascript>
 - `unicode-match-property-value-ecmascript` - `2.2.1` - <https://github.com/mathiasbynens/unicode-match-property-value-ecmascript>

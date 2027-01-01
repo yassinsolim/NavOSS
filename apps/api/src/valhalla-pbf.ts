@@ -102,6 +102,13 @@ const ErrorStatusSchema = z.object({
 /** Valhalla's "No path could be found for input": the places share no road (or ferry) route. */
 export const VALHALLA_NO_PATH = 442;
 
+/**
+ * Valhalla's "Path distance exceeds the max distance limit": the straight lines between the stops
+ * add up to more than the costing's `max_distance` (5,000 km for `auto` in 3.8.2). Another stop does
+ * not help. Within Canada and the United States only the farthest pairs reach it.
+ */
+export const VALHALLA_PATH_TOO_LONG = 154;
+
 // Valhalla 3.8.2 TurnLane::directions_mask; wire bits and lane order are preserved.
 const LANE_DIRECTIONS: readonly (readonly [number, RouteLaneIndication])[] = [
   [1, 'none'],
