@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { NavOSSUpdater } from '../../../modules/navoss-updater';
-import { type AppUpdates, type AppUpdatesState, createAppUpdates } from './app-updates';
+import { type AppUpdatesState, createAppUpdates } from './app-updates';
 import { releasesUrl } from './update-feed';
 
 const STORAGE_KEY = 'navoss.app-updates.v1';
@@ -12,7 +12,7 @@ const STORAGE_KEY = 'navoss.app-updates.v1';
  * The app's updater, or undefined where there is none (iOS, where the native module is absent,
  * and web). The check is one anonymous GET, made by the native module so its size is capped.
  */
-export const appUpdates: AppUpdates | undefined =
+export const appUpdates =
   NavOSSUpdater === null
     ? undefined
     : createAppUpdates({

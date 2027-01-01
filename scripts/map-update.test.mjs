@@ -59,6 +59,8 @@ async function createFixture(context) {
     'stage-coverage.sh',
     'check-stack.sh',
     'check-coverage.sh',
+    'coverage-areas.sh',
+    'coverage-areas.tsv',
   ]) {
     await copyFile(join(composeSource, file), join(compose, file));
   }

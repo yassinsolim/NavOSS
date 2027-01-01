@@ -14,10 +14,7 @@ import {
   type TrafficStatusResponse,
 } from '@navoss/contracts';
 
-import {
-  createContributionRateLimiter,
-  type ContributionRateLimiter,
-} from '../contribution-rate-limiter.js';
+import { createContributionRateLimiter } from '../contribution-rate-limiter.js';
 import { applyFastestLabel } from '../route-provider.js';
 import { createTrafficCohorts, type CohortContribution, type TrafficRelease } from './cohorts.js';
 import { createTrafficCredentials, type TrafficCredentials } from './credentials.js';
@@ -230,7 +227,7 @@ export function createTrafficService(options: TrafficServiceOptions): TrafficSer
   if (settings.mode !== 'off' && mapMatcher === undefined) {
     throw new Error('Community traffic requires a self-hosted Valhalla map matcher.');
   }
-  const contributorLimiter: ContributionRateLimiter = createContributionRateLimiter({
+  const contributorLimiter = createContributionRateLimiter({
     clock: () => clock().getTime(),
     globalLimit: settings.rateLimitGlobal,
     sourceLimit: settings.rateLimitPerContributor,

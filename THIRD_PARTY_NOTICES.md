@@ -6,7 +6,7 @@ It excludes development-only and optional packages, downloaded map/routing data,
 native build-tool dependencies, and external services. Those components retain
 their own licenses and attribution requirements.
 
-Lockfile SHA-256: `a2d52140e3c7219f655f1647099993303d2f1699b932f5ea47020daa6a2c70a0`
+Lockfile SHA-256: `fa4164fc477a7b907e451d0ab38266acd8a74916bc0b1e338a94f982e98c1fca`
 
 Regenerate with:
 
@@ -236,7 +236,7 @@ corepack pnpm licenses:generate
 - `@fastify/forwarded` - `3.0.1` - <https://github.com/fastify/forwarded#readme>
 - `@fastify/merge-json-schemas` - `0.2.1` - <https://github.com/fastify/merge-json-schemas#readme>
 - `@fastify/proxy-addr` - `5.1.0` - <https://github.com/fastify/proxy-addr#readme>
-- `@fastify/swagger` - `9.10.0` - <https://github.com/fastify/fastify-swagger#readme>
+- `@fastify/swagger` - `9.9.5` - <https://github.com/fastify/fastify-swagger#readme>
 - `@jest/schemas` - `29.6.3` - <https://github.com/jestjs/jest#readme>
 - `@jest/types` - `29.6.3` - <https://github.com/jestjs/jest#readme>
 - `@jridgewell/gen-mapping` - `0.3.13` - <https://github.com/jridgewell/sourcemaps/tree/main/packages/gen-mapping>
@@ -296,7 +296,7 @@ corepack pnpm licenses:generate
 - `@types/istanbul-lib-coverage` - `2.0.6` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/istanbul-lib-coverage>
 - `@types/istanbul-lib-report` - `3.0.3` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/istanbul-lib-report>
 - `@types/istanbul-reports` - `3.0.4` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/istanbul-reports>
-- `@types/node` - `24.19.2` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node>
+- `@types/node` - `24.19.5, 26.4.1` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node>
 - `@types/react` - `19.2.17` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react>
 - `@types/react-test-renderer` - `19.1.0` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react-test-renderer>
 - `@types/yargs` - `17.0.35` - <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/yargs>
@@ -412,7 +412,7 @@ corepack pnpm licenses:generate
 - `fast-deep-equal` - `3.1.3` - <https://github.com/epoberezkin/fast-deep-equal#readme>
 - `fast-json-stringify` - `7.0.1` - <https://github.com/fastify/fast-json-stringify#readme>
 - `fast-querystring` - `1.1.2` - <https://github.com/anonrig/fast-querystring#readme>
-- `fastify` - `5.12.10` - <https://fastify.dev/>
+- `fastify` - `5.12.8` - <https://fastify.dev/>
 - `fastify-plugin` - `6.0.0` - <https://github.com/fastify/fastify-plugin#readme>
 - `fastify-type-provider-zod` - `7.0.0` - <https://github.com/turkerdev/fastify-type-provider-zod>
 - `fbjs` - `3.0.5` - <https://github.com/facebook/fbjs#readme>
@@ -617,7 +617,7 @@ corepack pnpm licenses:generate
 - `toqr` - `0.1.1` - <https://github.com/kitten/toqr#readme>
 - `tr46` - `0.0.3` - <https://github.com/Sebmaster/tr46.js#readme>
 - `ua-parser-js` - `0.7.41, 1.0.41` - <https://uaparser.dev>
-- `undici-types` - `7.24.6` - <https://undici.nodejs.org>
+- `undici-types` - `7.24.6, 8.3.0` - <https://undici.nodejs.org>
 - `unicode-canonical-property-names-ecmascript` - `2.0.1` - <https://github.com/mathiasbynens/unicode-canonical-property-names-ecmascript>
 - `unicode-match-property-ecmascript` - `2.0.0` - <https://github.com/mathiasbynens/unicode-match-property-ecmascript>
 - `unicode-match-property-value-ecmascript` - `2.2.1` - <https://github.com/mathiasbynens/unicode-match-property-value-ecmascript>
