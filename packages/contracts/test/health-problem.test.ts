@@ -2,7 +2,11 @@
 // the schemas must accept what the API answers and reject what it must never answer.
 import { describe, expect, it } from 'vitest';
 
-import { HealthResponseSchema, ReadinessCheckSchema, ReadinessResponseSchema } from '../src/health.js';
+import {
+  HealthResponseSchema,
+  ReadinessCheckSchema,
+  ReadinessResponseSchema,
+} from '../src/health.js';
 import { ProblemCodeSchema, ProblemDetailsSchema } from '../src/problem.js';
 
 const ready = (check: string, status: 'ready' | 'not_ready' = 'ready') => ({
