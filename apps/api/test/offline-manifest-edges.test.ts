@@ -7,7 +7,6 @@ import {
   type GraphIdentity,
 } from '../../../infra/offline/manifest.mjs';
 import fixture from '../../../infra/offline/test/manifest-fixture.json' with { type: 'json' };
-import type { OfflineBundleManifest } from '../../../packages/contracts/src/offline-bundle.js';
 import { validateManifest } from '../../../infra/offline/tools.mjs';
 
 const data = { dataDate: '2026-11-11', osmTimestamp: '2026-11-11T21:22:47Z' };
@@ -31,8 +30,9 @@ const resources: BuiltResources = {
 const builtRegion = (id: string, name: string, shaDigit: string): BuiltRegion => {
   const fixtureRegion = fixture.regions[0];
   if (fixtureRegion === undefined) throw new Error('Missing region fixture');
-  // The JSON import widens the fixture's literal types; the fixture is validated below.
-  const region = validateManifest(fixture as unknown as OfflineBundleManifest).regions[0];
+  // The JSON import widens the fixture's literal types; validateManifest accepts
+  // `unknown` and restores them, so no cast is needed.
+  const region = validateManifest(fixture).regions[0];
   if (!region) throw new Error('Fixture is not a valid manifest');
   return {
     feature: {
