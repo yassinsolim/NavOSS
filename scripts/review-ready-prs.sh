@@ -65,7 +65,10 @@ mkdir -p "$DIAGNOSTIC_DIRECTORY"
         .status == "COMPLETED"
         and (.conclusion == "SUCCESS" or .conclusion == "NEUTRAL" or .conclusion == "SKIPPED")))
     | [.number, .headRefOid]
-    | @tsv' > "$work_directory/candidates.tsv"
+    | @tsv' | tr -d '\r' > "$work_directory/candidates.tsv"
+# The pipe strips carriage returns a Windows build of jq emits after every line: `read` below does
+# not strip them, so a 41-character head SHA would never match its re-checked 40-character value
+# and every ready pull request would be discarded as if it had moved.
 
 # Prints true or false; fails when GitHub does not answer, which is not the same as "not reviewed".
 # Only this account's own comments count, so nobody else can suppress a review by posting a marker.
