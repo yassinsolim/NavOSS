@@ -3,9 +3,22 @@
 // up when it answers, and must not exist at all without PGHOST.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const poolInstances: { query: ReturnType<typeof vi.fn>; on: (event: string, listener: () => void) => void; end: ReturnType<typeof vi.fn> }[] = [];
+import { createConfiguredDatabaseReadiness } from '../src/database-readiness.js';
 
+interface FakePool {
+  end: ReturnType<typeof vi.fn>;
+  on: ReturnType<typeof vi.fn>;
+  query: ReturnType<typeof vi.fn>;
+}
+
+const poolInstances: FakePool[] = [];
 const poolConfigs: unknown[] = [];
+
+function lastPool(): FakePool {
+  const pool = poolInstances.at(-1);
+  if (pool === undefined) throw new Error('no pool was created');
+  return pool;
+}
 
 vi.mock('pg', () => {
   class Pool {
@@ -14,17 +27,16 @@ vi.mock('pg', () => {
     end = vi.fn();
     constructor(config: unknown) {
       poolConfigs.push(config);
-      poolInstances.push(this as never);
+      poolInstances.push(this);
     }
   }
   return { Pool };
 });
 
-import { createConfiguredDatabaseReadiness } from '../src/database-readiness.js';
-
 describe('configured database readiness', () => {
   afterEach(() => {
     poolInstances.length = 0;
+    poolConfigs.length = 0;
     vi.clearAllMocks();
   });
 
@@ -35,10 +47,10 @@ describe('configured database readiness', () => {
 
   it('a database that answers is ready', async () => {
     const readiness = createConfiguredDatabaseReadiness({ PGHOST: 'db.internal' });
-    const pool = poolInstances.at(-1)!;
-    (pool.query as ReturnType<typeof vi.fn>).mockResolvedValue({ rows: [] });
-    expect(await readiness!.isReady()).toBe(true);
-    expect((pool.query as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0]).toBe('SELECT 1');
+    const pool = lastPool();
+    pool.query.mockResolvedValue({ rows: [] });
+    expect(await readiness?.isReady()).toBe(true);
+    expect(pool.query.mock.calls.at(-1)?.[0]).toBe('SELECT 1');
     // one connection, short timeouts: a hung database must not hang the probe
     expect(poolConfigs.at(-1)).toMatchObject({
       connectionTimeoutMillis: 2_000,
@@ -46,15 +58,15 @@ describe('configured database readiness', () => {
       query_timeout: 3_000,
       statement_timeout: 2_000,
     });
-    await readiness!.close();
+    await readiness?.close();
     expect(pool.end).toHaveBeenCalledTimes(1);
   });
 
   it('a database that errors on the query is not ready', async () => {
     const readiness = createConfiguredDatabaseReadiness({ PGHOST: 'db.internal' });
-    const pool = poolInstances.at(-1)!;
-    (pool.query as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('connection refused'));
-    expect(await readiness!.isReady()).toBe(false);
-    await readiness!.close();
+    const pool = lastPool();
+    pool.query.mockRejectedValue(new Error('connection refused'));
+    expect(await readiness?.isReady()).toBe(false);
+    await readiness?.close();
   });
 });

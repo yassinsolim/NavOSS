@@ -41,3 +41,4 @@ data/downloads/
 data/generated/
 *.mbtiles
 *.pmtiles
+__pycache__/

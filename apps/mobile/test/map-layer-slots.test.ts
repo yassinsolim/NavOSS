@@ -2,7 +2,11 @@
 // documented drawing order, and every exported slot name round-trips through its id.
 import { describe, expect, it } from 'vitest';
 
-import { MAP_LAYER_SLOT_IDS, mapLayerSlotId, type MapLayerSlot } from '../src/features/map/map-layer-slots';
+import {
+  MAP_LAYER_SLOT_IDS,
+  mapLayerSlotId,
+  type MapLayerSlot,
+} from '../src/features/map/map-layer-slots';
 
 const DOCUMENTED_ORDER = [
   'traffic-flow',

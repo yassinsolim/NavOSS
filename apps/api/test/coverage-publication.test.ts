@@ -3,7 +3,7 @@
 // published province, and the published view must contain nothing before anything is published.
 import { describe, expect, it, vi } from 'vitest';
 
-import { createServiceCoverage, type ServiceArea, type ServiceCoverage } from '@navoss/contracts';
+import { createServiceCoverage, type ServiceCoverage } from '@navoss/contracts';
 
 import type { CoverageReadiness } from '../src/coverage-readiness.js';
 import {
@@ -16,14 +16,16 @@ const AB_BC = createServiceCoverage(['alberta', 'british-columbia']);
 const allIds = (coverage: ServiceCoverage) => coverage.areas.map(({ id }) => id);
 
 /** A readiness whose missingAreas() answers with the ids named here, one queue entry per call. */
-function fakeReadiness(missingPerCall: readonly (readonly string[])[]): CoverageReadiness & { calls(): number } {
+function fakeReadiness(
+  missingPerCall: readonly (readonly string[])[],
+): CoverageReadiness & { calls(): number } {
   const answered: string[][] = [];
   return {
     calls: () => answered.length,
-    async missingAreas() {
+    missingAreas() {
       const missing = missingPerCall[Math.min(answered.length, missingPerCall.length - 1)] ?? [];
       answered.push([...missing]);
-      return AB_BC.areas.filter(({ id }) => missing.includes(id));
+      return Promise.resolve(AB_BC.areas.filter(({ id }) => missing.includes(id)));
     },
   };
 }
@@ -41,16 +43,18 @@ describe('coverage publication', () => {
   it('a readiness that keeps failing publishes nothing and the retries keep asking', async () => {
     let calls = 0;
     const failing: CoverageReadiness = {
-      missingAreas: async () => {
+      missingAreas() {
         calls += 1;
-        throw new Error('valhalla down');
+        return Promise.reject(new Error('valhalla down'));
       },
     };
     const publication = createCoveragePublication(AB_BC, failing, {
       retryMs: 0,
       startupMs: 0,
     });
+    await publication.start();
     expect(publication.current()).toBeUndefined();
+    expect(calls).toBeGreaterThan(0);
     publication.close();
   });
 
@@ -65,10 +69,14 @@ describe('coverage publication', () => {
       startupMs: 0,
     });
     await publication.start();
-    expect(allIds(publication.current()!)).toEqual(['alberta']);
+    const afterStart = publication.current();
+    if (afterStart === undefined) throw new Error('alberta should be published after startup');
+    expect(allIds(afterStart)).toEqual(['alberta']);
     expect(publication.pending().map(({ id }) => id)).toEqual(['british-columbia']);
     await publication.refresh();
-    expect(allIds(publication.current()!)).toEqual(['alberta', 'british-columbia']);
+    const complete = publication.current();
+    if (complete === undefined) throw new Error('both provinces should be published after refresh');
+    expect(allIds(complete)).toEqual(['alberta', 'british-columbia']);
     expect(publication.pending()).toEqual([]);
     publication.close();
   });
@@ -76,9 +84,9 @@ describe('coverage publication', () => {
   it('a failed check publishes nothing new and the throttled refresh skips the re-check', async () => {
     let calls = 0;
     const failing: CoverageReadiness = {
-      missingAreas: async () => {
+      missingAreas() {
         calls += 1;
-        throw new Error('valhalla down');
+        return Promise.reject(new Error('valhalla down'));
       },
     };
     const now = vi.fn(() => 1_000);
@@ -101,7 +109,9 @@ describe('coverage publication', () => {
     const publication = createCoveragePublication(AB_BC, readiness, { startupMs: 0 });
     const missing = await publication.missingNow();
     expect(missing.map(({ id }) => id)).toEqual(['british-columbia']);
-    expect(allIds(publication.current()!)).toEqual(['alberta']);
+    const published = publication.current();
+    if (published === undefined) throw new Error('alberta should be published after missingNow');
+    expect(allIds(published)).toEqual(['alberta']);
     publication.close();
   });
 
