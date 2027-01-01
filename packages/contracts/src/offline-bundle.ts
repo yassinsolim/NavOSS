@@ -38,7 +38,7 @@ export const OfflineBundlePolygonSchema = z
 const BoundsSchema = z
   .tuple([LongitudeSchema, LatitudeSchema, LongitudeSchema, LatitudeSchema])
   .refine(([west, south, east, north]) => west < east && south < north, {
-    message: 'Bounds must be [west, south, east, north] with positive area',
+    error: 'Bounds must be [west, south, east, north] with positive area',
   });
 
 const ArtifactUrlSchema = z.url().superRefine((value, context) => {
@@ -97,7 +97,7 @@ export const OfflineBundleRegionSchema = z
           })
           .strict()
           .refine((maps) => maps.minZoom <= maps.maxZoom, {
-            message: 'Map zoom range is inverted',
+            error: 'Map zoom range is inverted',
           }),
         routing: z
           .object({
