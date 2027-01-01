@@ -55,8 +55,11 @@ export const react = {
     if (fresh)
       current.value = typeof initial === 'function' ? (initial as () => unknown)() : initial;
     const set = (next: unknown) => {
-      if (Object.is(next, current.value)) return;
-      current.value = next;
+      // `setState` accepts an updater function; resolve it against the current value.
+      const value =
+        typeof next === 'function' ? (next as (previous: unknown) => unknown)(current.value) : next;
+      if (Object.is(value, current.value)) return;
+      current.value = value;
       dirty = true;
     };
     return [current.value, set];
