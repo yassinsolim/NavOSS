@@ -6,7 +6,7 @@ It excludes development-only and optional packages, downloaded map/routing data,
 native build-tool dependencies, and external services. Those components retain
 their own licenses and attribution requirements.
 
-Lockfile SHA-256: `692bdfc91b07cfb94cae158386ef1b749df1e38a0ac7c05b710dd3ee90690ab8`
+Lockfile SHA-256: `fa4164fc477a7b907e451d0ab38266acd8a74916bc0b1e338a94f982e98c1fca`
 
 Regenerate with:
 
@@ -358,7 +358,7 @@ corepack pnpm licenses:generate
 - `cross-spawn` - `7.0.6` - <https://github.com/moxystudio/node-cross-spawn>
 - `css-in-js-utils` - `3.1.0` - <https://github.com/robinweser/css-in-js-utils#readme>
 - `csstype` - `3.2.3` - <https://github.com/frenic/csstype#readme>
-- `csv-parse` - `6.2.1` - <https://csv.js.org/parse>
+- `csv-parse` - `7.0.2` - <https://csv.js.org/parse>
 - `debug` - `2.6.9, 3.2.7, 4.4.3` - <https://github.com/debug-js/debug#readme>
 - `decode-uri-component` - `0.2.2` - <https://github.com/SamVerschueren/decode-uri-component#readme>
 - `defaults` - `1.0.4` - <https://github.com/sindresorhus/node-defaults#readme>
