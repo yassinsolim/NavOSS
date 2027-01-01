@@ -45,7 +45,9 @@ describe('canonicalClosureRoadName edge forms', () => {
   it('normalizes ordinal suffixes and punctuation so a feed name matches the graph name', () => {
     expect(canonicalClosureRoadName('5th Avenue SW')).toBe(canonicalClosureRoadName('5 Avenue SW'));
     expect(canonicalClosureRoadName('22nd Street')).toBe(canonicalClosureRoadName('22 Street'));
-    expect(canonicalClosureRoadName('3rd Street N.W.')).toBe(canonicalClosureRoadName('3 Street N.W.'));
+    expect(canonicalClosureRoadName('3rd Street N.W.')).toBe(
+      canonicalClosureRoadName('3 Street N.W.'),
+    );
   });
 
   it('never invents structure for a name it cannot map', () => {
