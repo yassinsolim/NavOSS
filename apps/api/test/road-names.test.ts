@@ -21,9 +21,7 @@ const ApiType = protobuf.Root.fromJSON(descriptor.schema).lookupType('valhalla.A
 const steps = (fixture: { response: unknown }) =>
   fixtureValue(
     parseValhallaPbf(
-      ApiType.encode(
-        ApiType.fromObject(fixture.response as Record<string, unknown>),
-      ).finish() as Uint8Array<ArrayBuffer>,
+      ApiType.encode(ApiType.fromObject(fixture.response as Record<string, unknown>)).finish(),
     )[0],
   ).steps;
 

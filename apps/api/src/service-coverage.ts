@@ -8,8 +8,7 @@ import {
 } from '@navoss/contracts';
 
 /** The deployed Alberta+BC coverage, used when `NAVOSS_SERVICE_AREAS` is not set. */
-export const DEFAULT_SERVICE_COVERAGE: ServiceCoverage =
-  createServiceCoverage(DEFAULT_SERVICE_AREA_IDS);
+export const DEFAULT_SERVICE_COVERAGE = createServiceCoverage(DEFAULT_SERVICE_AREA_IDS);
 
 const DATASET_VERSION = /^([a-z][a-z0-9-]*)-geofabrik-\d{4}-\d{2}-\d{2}$/u;
 
