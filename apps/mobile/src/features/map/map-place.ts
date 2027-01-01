@@ -34,8 +34,7 @@ function propertyString(
   keys: readonly string[],
 ): string | undefined {
   for (const key of keys) {
-    const value: unknown =
-      properties === null ? undefined : (properties as Record<string, unknown>)[key];
+    const value = properties === null ? undefined : (properties as Record<string, unknown>)[key];
     if (typeof value === 'string' && value.trim().length > 0) {
       return value.trim();
     }
@@ -73,7 +72,7 @@ export function mapPlaceFromRenderedFeatures(
     const category = formatPlaceCategory(
       propertyString(feature.properties, ['subclass', 'class']) ?? 'point of interest',
     );
-    const osmId: unknown =
+    const osmId =
       feature.properties === null
         ? undefined
         : (feature.properties as Record<string, unknown>).osm_id;
